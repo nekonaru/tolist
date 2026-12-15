@@ -1,0 +1,724 @@
+package com.tolist.app.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import com.tolist.app.R
+import com.tolist.app.data.AppSettings
+import com.tolist.app.data.CategoryEntity
+import com.tolist.app.data.TaskEntity
+import com.tolist.app.data.ToListRepository
+import com.tolist.app.domain.ParsedTask
+import com.tolist.app.domain.RepeatLogic
+import com.tolist.app.domain.SmartParser
+import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+
+@Composable
+fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            TextButton(onClick = onBack) {
+                Text(text = "‹", style = MaterialTheme.typography.titleLarge)
+            }
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        if (trailing != null) trailing()
+    }
+}
+
+private enum class TaskFilter { TODAY, UPCOMING, COMPLETED, STARRED, CATEGORY }
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun TaskCard(
+    repo: ToListRepository,
+    task: TaskEntity,
+    category: CategoryEntity?,
+    selected: Boolean,
+    selectionMode: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggleComplete: () -> Unit,
+    onToggleStar: () -> Unit,
+) {
+    val subtasks by repo.subtasksOf(task.id).collectAsState(initial = emptyList())
+    val doneSubs = subtasks.count { it.done }
+    val cardColor = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 5.dp)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            if (selectionMode) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                        .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                        .clickable { onClick() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) Text("✓", color = MaterialTheme.colorScheme.onPrimary)
+                }
+            } else {
+                CircleCheck(
+                    completed = task.completed,
+                    color = category?.colorHex?.toComposeColor() ?: MaterialTheme.colorScheme.primary,
+                    onClick = onToggleComplete,
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = task.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    textDecoration = if (task.completed) TextDecoration.LineThrough else null,
+                    color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                TaskMetaLine(task = task, categoryName = category?.name)
+                if (subtasks.isNotEmpty()) {
+                    Text(
+                        text = "$doneSubs/${subtasks.size}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (task.deadlineEpochDay >= 0 && LocalDate.ofEpochDay(task.deadlineEpochDay).isBefore(LocalDate.now())) {
+                    Text(
+                        text = stringResource(R.string.field_deadline) + ": " + formatDateShort(LocalDate.ofEpochDay(task.deadlineEpochDay)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = if (task.starred) "★" else "☆",
+                    color = if (task.starred) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier
+                        .clickable { onToggleStar() }
+                        .padding(4.dp),
+                )
+                if (task.priority >= 2) {
+                    Text(
+                        text = priorityLabel(task.priority),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = priorityColor(task.priority),
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TodayScreen(
+    repo: ToListRepository,
+    settings: AppSettings,
+    onOpenTask: (Long) -> Unit,
+    onAddTask: (LocalDate?) -> Unit,
+    onOpenSmart: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val allTasks by repo.tasks.collectAsState(initial = emptyList())
+    val categories by repo.categories.collectAsState(initial = emptyList())
+    val categoryById = remember(categories) { categories.associateBy { it.id } }
+    var filter by remember { mutableStateOf(TaskFilter.TODAY) }
+    var filterCategoryId by remember { mutableStateOf(0L) }
+    var query by remember { mutableStateOf("") }
+    var showSearch by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var confirmDeleteSelected by remember { mutableStateOf(false) }
+    val today = LocalDate.now()
+
+    val searching = query.isNotBlank()
+    val todayOpen = allTasks.count { !it.completed && it.dateEpochDay <= today.toEpochDay() }
+    val todayDone = allTasks.count { it.completed && it.dateEpochDay == today.toEpochDay() }
+
+    val overdue = allTasks.filter { !it.completed && it.dateEpochDay < today.toEpochDay() }
+        .sortedWith(compareBy({ it.dateEpochDay }, { it.timeMinutes }, { it.id }))
+    val todayList = allTasks.filter {
+        it.dateEpochDay == today.toEpochDay() && (settings.showCompletedOnToday || !it.completed)
+    }.sortedWith(compareBy({ it.completed }, { if (it.timeMinutes < 0) Int.MAX_VALUE else it.timeMinutes }, { it.id }))
+
+    val filtered: List<TaskEntity> = when {
+        searching -> allTasks.filter {
+            it.title.contains(query, ignoreCase = true) || it.notes.contains(query, ignoreCase = true)
+        }.sortedBy { it.dateEpochDay }
+        filter == TaskFilter.UPCOMING -> allTasks.filter { !it.completed && it.dateEpochDay > today.toEpochDay() }
+            .sortedBy { it.dateEpochDay }
+        filter == TaskFilter.COMPLETED -> allTasks.filter { it.completed }.sortedByDescending { it.completedAtEpochMs }
+        filter == TaskFilter.STARRED -> allTasks.filter { it.starred }.sortedBy { it.dateEpochDay }
+        filter == TaskFilter.CATEGORY -> allTasks.filter { it.categoryId == filterCategoryId }.sortedBy { it.dateEpochDay }
+        else -> todayList
+    }
+
+    fun toggleSelect(task: TaskEntity) {
+        selectedIds = if (selectedIds.contains(task.id)) selectedIds - task.id else selectedIds + task.id
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(text = "tolist", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+            Text(
+                text = formatDate(today),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (!searching && filter == TaskFilter.TODAY) {
+                Text(
+                    text = stringResource(R.string.today_summary, todayOpen, todayDone),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (showSearch) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text(stringResource(R.string.search_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TextButton(onClick = {
+                        showSearch = false
+                        query = ""
+                    }) { Text(stringResource(R.string.clear_word)) }
+                } else {
+                    TextButton(onClick = { showSearch = true }) {
+                        Text("⌕ ${stringResource(R.string.search_hint)}")
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 8.dp),
+            ) {
+                AppChip(stringResource(R.string.seg_today), filter == TaskFilter.TODAY && !searching, {
+                    filter = TaskFilter.TODAY
+                })
+                Spacer(modifier = Modifier.width(8.dp))
+                AppChip(stringResource(R.string.seg_upcoming), filter == TaskFilter.UPCOMING && !searching, {
+                    filter = TaskFilter.UPCOMING
+                })
+                Spacer(modifier = Modifier.width(8.dp))
+                AppChip(stringResource(R.string.seg_completed), filter == TaskFilter.COMPLETED && !searching, {
+                    filter = TaskFilter.COMPLETED
+                })
+                Spacer(modifier = Modifier.width(8.dp))
+                AppChip(stringResource(R.string.seg_starred), filter == TaskFilter.STARRED && !searching, {
+                    filter = TaskFilter.STARRED
+                })
+                categories.forEach { category ->
+                    Spacer(modifier = Modifier.width(8.dp))
+                    AppChip(
+                        text = category.name,
+                        selected = filter == TaskFilter.CATEGORY && filterCategoryId == category.id && !searching,
+                        onClick = {
+                            filter = TaskFilter.CATEGORY
+                            filterCategoryId = category.id
+                        },
+                        dotColor = category.colorHex.toComposeColor(),
+                    )
+                }
+            }
+        }
+
+        if (selectedIds.isNotEmpty()) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.selected_count, selectedIds.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = {
+                        val picked = allTasks.filter { selectedIds.contains(it.id) }
+                        scope.launch {
+                            repo.bulkComplete(picked)
+                            selectedIds = emptySet()
+                        }
+                    }) { Text(stringResource(R.string.complete_word)) }
+                    TextButton(onClick = { confirmDeleteSelected = true }) {
+                        Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
+                    }
+                    TextButton(onClick = { selectedIds = emptySet() }) {
+                        Text(stringResource(R.string.clear_word))
+                    }
+                }
+            }
+        }
+
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            if (!searching && filter == TaskFilter.TODAY) {
+                if (overdue.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.today_overdue),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp),
+                        )
+                    }
+                    items(overdue, key = { "overdue-${it.id}" }) { task ->
+                        TaskCard(
+                            repo = repo,
+                            task = task,
+                            category = categoryById[task.categoryId],
+                            selected = selectedIds.contains(task.id),
+                            selectionMode = selectedIds.isNotEmpty(),
+                            onClick = { if (selectedIds.isNotEmpty()) toggleSelect(task) else onOpenTask(task.id) },
+                            onLongClick = { toggleSelect(task) },
+                            onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
+                            onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
+                        )
+                    }
+                }
+                if (todayList.isEmpty() && overdue.isEmpty()) {
+                    item {
+                        EmptyState(
+                            title = stringResource(R.string.empty_today_title),
+                            body = stringResource(R.string.empty_today_body),
+                            actionLabel = stringResource(R.string.add_task),
+                            onAction = { onAddTask(today) },
+                        )
+                    }
+                } else {
+                    items(todayList, key = { "today-${it.id}-${it.dateEpochDay}" }) { task ->
+                        TaskCard(
+                            repo = repo,
+                            task = task,
+                            category = categoryById[task.categoryId],
+                            selected = selectedIds.contains(task.id),
+                            selectionMode = selectedIds.isNotEmpty(),
+                            onClick = { if (selectedIds.isNotEmpty()) toggleSelect(task) else onOpenTask(task.id) },
+                            onLongClick = { toggleSelect(task) },
+                            onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
+                            onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
+                        )
+                    }
+                }
+            } else if (filtered.isEmpty()) {
+                item {
+                    EmptyState(
+                        title = stringResource(R.string.empty_segment_title),
+                        body = stringResource(R.string.empty_segment_body),
+                    )
+                }
+            } else {
+                items(filtered, key = { "list-${it.id}-${it.dateEpochDay}-${it.completed}" }) { task ->
+                    TaskCard(
+                        repo = repo,
+                        task = task,
+                        category = categoryById[task.categoryId],
+                        selected = selectedIds.contains(task.id),
+                        selectionMode = selectedIds.isNotEmpty(),
+                        onClick = { if (selectedIds.isNotEmpty()) toggleSelect(task) else onOpenTask(task.id) },
+                        onLongClick = { toggleSelect(task) },
+                        onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
+                        onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Button(onClick = { onAddTask(null) }, modifier = Modifier.weight(1f)) {
+                Text("+ ${stringResource(R.string.add_task)}")
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            OutlinedButton(onClick = onOpenSmart, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.smart_create))
+            }
+        }
+    }
+
+    if (confirmDeleteSelected) {
+        ConfirmDialog(
+            title = stringResource(R.string.delete_selected_confirm_title),
+            body = stringResource(R.string.delete_selected_confirm_body),
+            confirmLabel = stringResource(R.string.delete_word),
+            onConfirm = {
+                val picked = allTasks.filter { selectedIds.contains(it.id) }
+                scope.launch {
+                    repo.bulkDelete(picked)
+                    selectedIds = emptySet()
+                }
+                confirmDeleteSelected = false
+            },
+            onDismiss = { confirmDeleteSelected = false },
+        )
+    }
+}
+
+@Composable
+fun CalendarScreen(
+    repo: ToListRepository,
+    onOpenTask: (Long) -> Unit,
+    onAddTask: (LocalDate) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val allTasks by repo.tasks.collectAsState(initial = emptyList())
+    val categories by repo.categories.collectAsState(initial = emptyList())
+    val categoryById = remember(categories) { categories.associateBy { it.id } }
+    var month by remember { mutableStateOf(YearMonth.now()) }
+    var selected by remember { mutableStateOf(LocalDate.now()) }
+
+    val monthStart = month.atDay(1)
+    val monthEnd = month.atEndOfMonth()
+    val occurrencesByDay = remember(allTasks, month) {
+        val map = mutableMapOf<Long, MutableList<TaskEntity>>()
+        allTasks.forEach { task ->
+            val dates = RepeatLogic.expand(
+                start = LocalDate.ofEpochDay(task.dateEpochDay),
+                repeatType = task.repeatType,
+                interval = task.repeatInterval,
+                weekdaysBitmask = task.repeatWeekdays,
+                fromInclusive = monthStart,
+                toInclusive = monthEnd,
+            )
+            dates.forEach { day ->
+                map.getOrPut(day.toEpochDay()) { mutableListOf() }.add(task)
+            }
+        }
+        map
+    }
+    val selectedTasks = remember(occurrencesByDay, selected) {
+        occurrencesByDay[selected.toEpochDay()].orEmpty()
+            .sortedWith(compareBy({ if (it.timeMinutes < 0) Int.MAX_VALUE else it.timeMinutes }, { it.id }))
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = { month = month.minusMonths(1) }) {
+                Text("‹", style = MaterialTheme.typography.titleLarge)
+            }
+            Text(
+                text = formatMonthYear(month),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { month = month.plusMonths(1) }) {
+                Text("›", style = MaterialTheme.typography.titleLarge)
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            DayOfWeek.entries.forEach { day ->
+                Text(
+                    text = weekdayShort(day),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        val firstDay = monthStart
+        val leadingBlanks = firstDay.dayOfWeek.value - 1
+        val cells = remember(month) {
+            val list = mutableListOf<LocalDate?>()
+            repeat(leadingBlanks) { list.add(null) }
+            var day = firstDay
+            while (!day.isAfter(monthEnd)) {
+                list.add(day)
+                day = day.plusDays(1)
+            }
+            list
+        }
+        Column {
+            cells.chunked(7).forEach { week ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    week.forEach { day ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .aspectRatio(1f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (day != null) {
+                                val isSelected = day == selected
+                                val isToday = day == LocalDate.now()
+                                val dayTasks = occurrencesByDay[day.toEpochDay()].orEmpty()
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                        .then(
+                                            if (!isSelected && isToday) {
+                                                Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                        .clickable { selected = day },
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(top = 4.dp)) {
+                                        Text(
+                                            text = day.dayOfMonth.toString(),
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
+                                    if (dayTasks.isNotEmpty()) {
+                                        Row(modifier = Modifier.padding(top = 2.dp)) {
+                                            dayTasks.take(3).forEach { task ->
+                                                val dot = categoryById[task.categoryId]?.colorHex?.toComposeColor()
+                                                    ?: MaterialTheme.colorScheme.primary
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(5.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (isSelected) MaterialTheme.colorScheme.onPrimary else dot),
+                                                )
+                                                Spacer(modifier = Modifier.width(2.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (week.size < 7) {
+                        repeat(7 - week.size) { Spacer(modifier = Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+        Text(
+            text = formatDate(selected),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+        )
+
+        if (selectedTasks.isEmpty()) {
+            Text(
+                text = stringResource(R.string.calendar_empty_day),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+            )
+        }
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            items(selectedTasks, key = { "cal-${selected}-${it.id}" }) { task ->
+                TaskCard(
+                    repo = repo,
+                    task = task,
+                    category = categoryById[task.categoryId],
+                    selected = false,
+                    selectionMode = false,
+                    onClick = { onOpenTask(task.id) },
+                    onLongClick = { onOpenTask(task.id) },
+                    onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
+                    onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
+                )
+            }
+        }
+        Button(
+            onClick = { onAddTask(selected) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp),
+        ) {
+            Text("+ ${stringResource(R.string.calendar_add_for_day)}")
+        }
+    }
+}
+
+@Composable
+fun SmartCreateScreen(
+    onBack: () -> Unit,
+    onUseParsed: (ParsedTask) -> Unit,
+) {
+    var text by remember { mutableStateOf("") }
+    var parsed by remember { mutableStateOf<ParsedTask?>(null) }
+    val examples = listOf(
+        stringResource(R.string.smart_example_1),
+        stringResource(R.string.smart_example_2),
+        stringResource(R.string.smart_example_3),
+        stringResource(R.string.smart_example_4),
+    )
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(title = stringResource(R.string.smart_title), onBack = onBack)
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 16.dp),
+        ) {
+            item {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = {
+                        text = it
+                        parsed = null
+                    },
+                    placeholder = { Text(stringResource(R.string.smart_hint)) },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(
+                    onClick = { parsed = SmartParser.parse(text, LocalDate.now()) },
+                    enabled = text.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.smart_analyze)) }
+                Spacer(modifier = Modifier.height(18.dp))
+                SectionTitle(stringResource(R.string.smart_examples_title))
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            items(examples) { example ->
+                OutlinedButton(
+                    onClick = { text = example },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                ) { Text(example) }
+            }
+            parsed?.let { result ->
+                item {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SectionTitle(stringResource(R.string.smart_preview_title))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(result.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            PreviewRow(stringResource(R.string.smart_field_date), formatDate(LocalDate.ofEpochDay(result.dateEpochDay)))
+                            PreviewRow(
+                                stringResource(R.string.smart_field_time),
+                                if (result.timeMinutes >= 0) formatTimeMinutes(result.timeMinutes) else stringResource(R.string.field_no_time),
+                            )
+                            PreviewRow(
+                                stringResource(R.string.smart_field_category),
+                                result.categoryName.ifBlank { stringResource(R.string.none_word) },
+                            )
+                            PreviewRow(stringResource(R.string.smart_field_priority), priorityLabel(result.priority))
+                            PreviewRow(stringResource(R.string.smart_field_repeat), repeatLabel(result.repeatType, result.repeatWeekdays))
+                            PreviewRow(stringResource(R.string.smart_field_reminder), reminderLabel(result.reminderMinutesBefore))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = { onUseParsed(result) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.smart_use)) }
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewRow(label: String, value: String) {
+    Row(modifier = Modifier.padding(vertical = 3.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(110.dp),
+        )
+        Text(text = value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+    }
+}
