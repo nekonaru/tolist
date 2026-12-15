@@ -225,6 +225,9 @@ interface TemplateDao {
 
 @Dao
 interface RoutineItemDao {
+    @Query("SELECT * FROM routine_items ORDER BY dateEpochDay ASC, phase ASC, sortOrder ASC")
+    fun observeAll(): Flow<List<RoutineItemEntity>>
+
     @Query("SELECT * FROM routine_items WHERE dateEpochDay = :day ORDER BY phase ASC, sortOrder ASC, id ASC")
     fun observeByDate(day: Long): Flow<List<RoutineItemEntity>>
 

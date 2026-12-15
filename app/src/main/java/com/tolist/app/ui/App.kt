@@ -24,8 +24,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,9 +42,12 @@ import com.tolist.app.R
 import com.tolist.app.data.AppSettings
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.domain.ParsedTask
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 enum class MainTab { TODAY, CALENDAR, HABITS, FOCUS, MORE }
+
+private enum class MoreDest { ROOT, TEMPLATES, TEMPLATE_EDIT, NOTES, NOTE_EDIT, PERFECT_DAY, CATEGORIES, THEMES, SETTINGS }
 
 @Composable
 fun ToListApp(
@@ -84,6 +89,14 @@ private fun ToListAppContent(
     var smartOpen by remember { mutableStateOf(false) }
     var focusRequestTaskId by remember { mutableStateOf(0L) }
     var focusRequestLabel by remember { mutableStateOf("") }
+    var moreDest by remember { mutableStateOf(MoreDest.ROOT) }
+    var moreTemplateId by remember { mutableLongStateOf(0L) }
+    var moreNoteId by remember { mutableLongStateOf(0L) }
+    val appScope = rememberCoroutineScope()
+
+    LaunchedEffect(tab) {
+        if (tab != MainTab.MORE) moreDest = MoreDest.ROOT
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -152,9 +165,16 @@ private fun ToListAppContent(
         when {
             editorOpen -> editorOpen = false
             smartOpen -> smartOpen = false
+            tab == MainTab.MORE && moreDest != MoreDest.ROOT -> {
+                moreDest = when (moreDest) {
+                    MoreDest.TEMPLATE_EDIT -> MoreDest.TEMPLATES
+                    MoreDest.NOTE_EDIT -> MoreDest.NOTES
+                    else -> MoreDest.ROOT
+                }
+            }
         }
     }
-    BackHandler(enabled = editorOpen || smartOpen) { closeTop() }
+    BackHandler(enabled = editorOpen || smartOpen || (tab == MainTab.MORE && moreDest != MoreDest.ROOT)) { closeTop() }
 
     if (editorOpen) {
         TaskEditorScreen(
@@ -234,32 +254,74 @@ private fun ToListAppContent(
                     onOpenTask = ::openTask,
                     onAddTask = { date -> openNewTask(date, null) },
                 )
-                MainTab.HABITS -> HabitsPlaceholder()
-                MainTab.FOCUS -> FocusPlaceholder()
-                MainTab.MORE -> MorePlaceholder()
+                MainTab.HABITS -> HabitsScreen(repo = repo)
+                MainTab.FOCUS -> FocusScreen(
+                    repo = repo,
+                    settings = settings,
+                    initialTaskId = focusRequestTaskId,
+                    initialLabel = focusRequestLabel,
+                    onConsumeInitial = {
+                        focusRequestTaskId = 0L
+                        focusRequestLabel = ""
+                    },
+                )
+                MainTab.MORE -> when (moreDest) {
+                    MoreDest.ROOT -> MoreScreen(
+                        onOpenTemplates = { moreDest = MoreDest.TEMPLATES },
+                        onOpenNotes = { moreDest = MoreDest.NOTES },
+                        onOpenPerfectDay = { moreDest = MoreDest.PERFECT_DAY },
+                        onOpenCategories = { moreDest = MoreDest.CATEGORIES },
+                        onOpenThemes = { moreDest = MoreDest.THEMES },
+                        onOpenSettings = { moreDest = MoreDest.SETTINGS },
+                        onOpenSmart = { smartOpen = true },
+                    )
+                    MoreDest.TEMPLATES -> TemplatesScreen(
+                        repo = repo,
+                        onOpenEditor = { templateId ->
+                            moreTemplateId = templateId
+                            moreDest = MoreDest.TEMPLATE_EDIT
+                        },
+                        onApply = { template ->
+                            appScope.launch {
+                                val newId = repo.taskFromTemplate(template, LocalDate.now())
+                                openTask(newId)
+                            }
+                        },
+                    )
+                    MoreDest.TEMPLATE_EDIT -> TemplateEditorScreen(
+                        repo = repo,
+                        templateId = moreTemplateId,
+                        onBack = { moreDest = MoreDest.TEMPLATES },
+                    )
+                    MoreDest.NOTES -> NotesScreen(
+                        repo = repo,
+                        onOpenNote = { noteId ->
+                            moreNoteId = noteId
+                            moreDest = MoreDest.NOTE_EDIT
+                        },
+                    )
+                    MoreDest.NOTE_EDIT -> NoteEditorScreen(
+                        repo = repo,
+                        noteId = moreNoteId,
+                        onBack = { moreDest = MoreDest.NOTES },
+                    )
+                    MoreDest.PERFECT_DAY -> PerfectDayScreen(repo = repo)
+                    MoreDest.CATEGORIES -> CategoriesScreen(repo = repo)
+                    MoreDest.THEMES -> ThemesScreen(
+                        repo = repo,
+                        settings = settings,
+                        onBack = { moreDest = MoreDest.ROOT },
+                    )
+                    MoreDest.SETTINGS -> SettingsScreen(
+                        repo = repo,
+                        settings = settings,
+                        onBack = { moreDest = MoreDest.ROOT },
+                        onOpenThemes = { moreDest = MoreDest.THEMES },
+                        onPinChanged = { unlocked = true },
+                    )
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun HabitsPlaceholder() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = stringResource(R.string.nav_habits), style = MaterialTheme.typography.titleLarge)
-    }
-}
-
-@Composable
-private fun FocusPlaceholder() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = stringResource(R.string.nav_focus), style = MaterialTheme.typography.titleLarge)
-    }
-}
-
-@Composable
-private fun MorePlaceholder() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = stringResource(R.string.nav_more), style = MaterialTheme.typography.titleLarge)
     }
 }
 
