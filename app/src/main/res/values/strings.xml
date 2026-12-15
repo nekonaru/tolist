@@ -1,4 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">tolist</string>
+    <string name="widget_today_title">Today</string>
+    <string name="widget_empty">Nothing planned. Tap + Task to add one.</string>
+    <string name="widget_add_task">+ Task</string>
+    <string name="widget_quick_title">tolist</string>
+    <string name="widget_quick_subtitle">Tap to add a task</string>
+    <string name="notif_channel_reminders">Task reminders</string>
+    <string name="notif_channel_focus">Focus timer</string>
+    <string name="notif_focus_title">Focus session finished</string>
+    <string name="notif_complete">Complete</string>
+    <string name="notif_snooze">Snooze</string>
+    <string name="shortcut_create_short">New task</string>
+    <string name="shortcut_create_long">Create a new task</string>
+    <string name="shortcut_today_short">Today</string>
+    <string name="shortcut_today_long">Open today\'s tasks</string>
 </resources>

@@ -2,7 +2,11 @@ package com.tolist.app.data
 
 import android.content.Context
 import com.tolist.app.domain.RepeatLogic
+import com.tolist.app.reminder.NotifHelper
+import com.tolist.app.reminder.ReminderScheduler
+import com.tolist.app.widget.WidgetUpdater
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.util.Locale
 
@@ -32,6 +36,24 @@ class ToListRepository(context: Context) {
     fun routineFor(day: Long): Flow<List<RoutineItemEntity>> = db.routineItemDao().observeByDate(day)
 
     suspend fun getTask(id: Long): TaskEntity? = db.taskDao().getById(id)
+
+    private suspend fun tasksOnce(): List<TaskEntity> = db.taskDao().observeAll().first()
+
+    private suspend fun refreshWidgets() {
+        val all = tasksOnce()
+        WidgetUpdater.refreshFromTasks(appContext, all)
+        WidgetUpdater.updateAll(appContext)
+    }
+
+    private suspend fun rescheduleTask(taskId: Long) {
+        val task = db.taskDao().getById(taskId) ?: return
+        if (task.completed) {
+            ReminderScheduler.cancelTask(appContext, task.id)
+            NotifHelper.cancelTaskNotification(appContext, task.id)
+        } else {
+            ReminderScheduler.scheduleTask(appContext, task)
+        }
+    }
 
     suspend fun initSeed() {
         val indonesian = Locale.getDefault().language in listOf("id", "in")
@@ -128,6 +150,8 @@ class ToListRepository(context: Context) {
         subtasks.forEachIndexed { index, sub ->
             db.subTaskDao().insert(sub.copy(id = 0, taskId = id, sortOrder = index))
         }
+        rescheduleTask(id)
+        refreshWidgets()
         return id
     }
 
@@ -162,10 +186,14 @@ class ToListRepository(context: Context) {
                 db.subTaskDao().getByTask(task.id).forEach { sub ->
                     db.subTaskDao().update(sub.copy(done = false))
                 }
+                rescheduleTask(task.id)
+                refreshWidgets()
                 return
             }
         }
         db.taskDao().setCompleted(task.id, completed, if (completed) now else 0)
+        rescheduleTask(task.id)
+        refreshWidgets()
     }
 
     suspend fun toggleStarred(id: Long) {
@@ -173,7 +201,10 @@ class ToListRepository(context: Context) {
     }
 
     suspend fun deleteTask(task: TaskEntity) {
+        ReminderScheduler.cancelTask(appContext, task.id)
+        NotifHelper.cancelTaskNotification(appContext, task.id)
         db.taskDao().deleteById(task.id)
+        refreshWidgets()
     }
 
     suspend fun bulkComplete(tasks: List<TaskEntity>) {
@@ -181,11 +212,17 @@ class ToListRepository(context: Context) {
     }
 
     suspend fun bulkDelete(tasks: List<TaskEntity>) {
+        tasks.forEach { task ->
+            ReminderScheduler.cancelTask(appContext, task.id)
+            NotifHelper.cancelTaskNotification(appContext, task.id)
+        }
         if (tasks.isNotEmpty()) db.taskDao().deleteByIds(tasks.map { it.id })
+        refreshWidgets()
     }
 
     suspend fun deleteCompletedTasks() {
         db.taskDao().deleteCompleted()
+        refreshWidgets()
     }
 
     suspend fun saveCategory(category: CategoryEntity): Long {
@@ -322,6 +359,12 @@ class ToListRepository(context: Context) {
     }
 
     suspend fun clearAllData() {
+        tasksOnce().forEach { task ->
+            ReminderScheduler.cancelTask(appContext, task.id)
+            NotifHelper.cancelTaskNotification(appContext, task.id)
+        }
+        ReminderScheduler.cancelFocus(appContext)
+        NotifHelper.cancelAll(appContext)
         db.taskDao().deleteAll()
         db.subTaskDao().deleteAll()
         db.habitDao().deleteAll()
@@ -332,6 +375,7 @@ class ToListRepository(context: Context) {
         db.routineItemDao().deleteAll()
         db.categoryDao().deleteAll()
         initSeed()
+        refreshWidgets()
     }
 
     fun database(): ToListDatabase = db
