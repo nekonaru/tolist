@@ -1,0 +1,343 @@
+package com.tolist.app.domain
+
+import java.time.DayOfWeek
+import java.time.LocalDate
+
+object RepeatLogic {
+    fun weekdayBit(day: DayOfWeek): Int = 1 shl (day.value - 1)
+
+    fun nextOccurrence(current: LocalDate, repeatType: String, interval: Int): LocalDate? {
+        val step = interval.coerceAtLeast(1)
+        return when (repeatType) {
+            "DAILY" -> current.plusDays(step.toLong())
+            "WEEKLY" -> current.plusWeeks(step.toLong())
+            "MONTHLY" -> current.plusMonths(step.toLong())
+            "YEARLY" -> current.plusYears(step.toLong())
+            else -> null
+        }
+    }
+
+    fun expand(
+        start: LocalDate,
+        repeatType: String,
+        interval: Int,
+        weekdaysBitmask: Int,
+        fromInclusive: LocalDate,
+        toInclusive: LocalDate,
+    ): List<LocalDate> {
+        if (toInclusive.isBefore(fromInclusive)) return emptyList()
+        return when (repeatType) {
+            "NONE" -> if (!start.isBefore(fromInclusive) && !start.isAfter(toInclusive)) {
+                listOf(start)
+            } else {
+                emptyList()
+            }
+            "CUSTOM" -> {
+                val result = mutableListOf<LocalDate>()
+                var cursor = maxOf(start, fromInclusive)
+                var guard = 0
+                while (!cursor.isAfter(toInclusive) && guard < 4000) {
+                    if (weekdaysBitmask and weekdayBit(cursor.dayOfWeek) != 0) result.add(cursor)
+                    cursor = cursor.plusDays(1)
+                    guard++
+                }
+                result
+            }
+            else -> {
+                val result = mutableListOf<LocalDate>()
+                var cursor = start
+                var guard = 0
+                while (!cursor.isAfter(toInclusive) && guard < 2000) {
+                    if (!cursor.isBefore(fromInclusive)) result.add(cursor)
+                    cursor = nextOccurrence(cursor, repeatType, interval) ?: break
+                    guard++
+                }
+                result
+            }
+        }
+    }
+}
+
+object HabitLogic {
+    fun streak(doneDays: Set<LocalDate>, today: LocalDate): Int {
+        var cursor = when {
+            doneDays.contains(today) -> today
+            doneDays.contains(today.minusDays(1)) -> today.minusDays(1)
+            else -> return 0
+        }
+        var count = 0
+        while (doneDays.contains(cursor)) {
+            count++
+            cursor = cursor.minusDays(1)
+        }
+        return count
+    }
+
+    fun countInWeek(doneDays: Set<LocalDate>, weekStart: LocalDate): Int {
+        val weekEnd = weekStart.plusDays(6)
+        return doneDays.count { !it.isBefore(weekStart) && !it.isAfter(weekEnd) }
+    }
+}
+
+data class ParsedTask(
+    val title: String,
+    val dateEpochDay: Long,
+    val timeMinutes: Int = -1,
+    val reminderMinutesBefore: Int = -1,
+    val categoryName: String = "",
+    val priority: Int = 1,
+    val repeatType: String = "NONE",
+    val repeatInterval: Int = 1,
+    val repeatWeekdays: Int = 0,
+)
+
+object SmartParser {
+    private val weekdayNames = mapOf(
+        "senin" to DayOfWeek.MONDAY,
+        "monday" to DayOfWeek.MONDAY,
+        "selasa" to DayOfWeek.TUESDAY,
+        "tuesday" to DayOfWeek.TUESDAY,
+        "rabu" to DayOfWeek.WEDNESDAY,
+        "wednesday" to DayOfWeek.WEDNESDAY,
+        "kamis" to DayOfWeek.THURSDAY,
+        "thursday" to DayOfWeek.THURSDAY,
+        "jumat" to DayOfWeek.FRIDAY,
+        "friday" to DayOfWeek.FRIDAY,
+        "sabtu" to DayOfWeek.SATURDAY,
+        "saturday" to DayOfWeek.SATURDAY,
+        "minggu" to DayOfWeek.SUNDAY,
+        "sunday" to DayOfWeek.SUNDAY,
+    )
+
+    private const val weekdayAlt =
+        "senin|selasa|rabu|kamis|jumat|sabtu|minggu|monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+
+    private val monthNames = mapOf(
+        "januari" to 1, "january" to 1, "jan" to 1,
+        "februari" to 2, "february" to 2, "feb" to 2,
+        "maret" to 3, "march" to 3, "mar" to 3,
+        "april" to 4, "apr" to 4,
+        "mei" to 5, "may" to 5,
+        "juni" to 6, "june" to 6, "jun" to 6,
+        "juli" to 7, "july" to 7, "jul" to 7,
+        "agustus" to 8, "august" to 8, "aug" to 8,
+        "september" to 9, "sept" to 9, "sep" to 9,
+        "oktober" to 10, "october" to 10, "oct" to 10,
+        "november" to 11, "nov" to 11,
+        "desember" to 12, "december" to 12, "dec" to 12,
+    )
+
+    fun parse(rawInput: String, today: LocalDate): ParsedTask {
+        var text = rawInput.trim()
+        var date: LocalDate? = null
+        var timeMinutes = -1
+        var reminderMinutes = -1
+        var categoryName = ""
+        var priority = 1
+        var repeatType = "NONE"
+        var repeatWeekdays = 0
+
+        Regex("""@([\p{L}\p{N}_-]+)""").find(text)?.let { match ->
+            categoryName = match.groupValues[1]
+            text = removeRange(text, match.range)
+        }
+
+        Regex("""#\s*(urgent|darurat|penting|high|prioritas|tinggi)\b""", RegexOption.IGNORE_CASE)
+            .find(text)?.let { match ->
+                val word = match.groupValues[1].lowercase()
+                priority = if (word == "urgent" || word == "darurat") 3 else 2
+                text = removeRange(text, match.range)
+            }
+
+        val reminderRegex = Regex(
+            """(?i)\b(?:ingatkan|remind(?:er)?(?:\s+me)?)\s+(?:dalam\s+)?(\d+)\s*(menit|jam|hari|minutes?|hours?|days?)\b""",
+        )
+        reminderRegex.find(text)?.let { match ->
+            reminderMinutes = toMinutes(match.groupValues[1].toIntOrNull() ?: 0, match.groupValues[2])
+            text = removeRange(text, match.range)
+        }
+        if (reminderMinutes < 0) {
+            Regex("""(?i)\b(\d+)\s*(menit|jam|hari|minutes?|hours?|days?)\s+sebelum\b""")
+                .find(text)?.let { match ->
+                    reminderMinutes = toMinutes(match.groupValues[1].toIntOrNull() ?: 0, match.groupValues[2])
+                    text = removeRange(text, match.range)
+                }
+        }
+        if (reminderMinutes >= 0) {
+            text = Regex("""(?i)\b(?:sebelum|before)\b""").replace(text, " ")
+        }
+
+        val customRegex = Regex(
+            """(?i)\b(?:setiap|tiap|every)\s+((?:$weekdayAlt)(?:\s*,\s*(?:$weekdayAlt)|\s+(?:dan|and)\s+(?:$weekdayAlt)|\s+(?:$weekdayAlt))*)""",
+        )
+        customRegex.find(text)?.let { match ->
+            val days = Regex(weekdayAlt, RegexOption.IGNORE_CASE).findAll(match.groupValues[1])
+            var bitmask = 0
+            days.forEach { bitmask = bitmask or RepeatLogic.weekdayBit(weekdayNames.getValue(it.value.lowercase())) }
+            if (bitmask != 0) {
+                repeatType = "CUSTOM"
+                repeatWeekdays = bitmask
+                text = removeRange(text, match.range)
+            }
+        }
+
+        if (repeatType == "NONE") {
+            val simpleRepeats = listOf(
+                "DAILY" to Regex("""(?i)\b(?:setiap|tiap|every)\s+(hari|day|pagi|malam)\b|\b(?:daily|harian)\b"""),
+                "WEEKLY" to Regex("""(?i)\b(?:setiap|tiap|every)\s+minggu\b|\b(?:every\s+week|weekly|mingguan)\b"""),
+                "MONTHLY" to Regex("""(?i)\b(?:setiap|tiap|every)\s+bulan\b|\b(?:every\s+month|monthly|bulanan)\b"""),
+                "YEARLY" to Regex("""(?i)\b(?:setiap|tiap|every)\s+tahun\b|\b(?:every\s+year|yearly|tahunan)\b"""),
+            )
+            for ((type, regex) in simpleRepeats) {
+                val match = regex.find(text)
+                if (match != null) {
+                    repeatType = type
+                    text = removeRange(text, match.range)
+                    break
+                }
+            }
+        }
+
+        Regex("""\b(\d{4})-(\d{2})-(\d{2})\b""").find(text)?.let { match ->
+            date = safeDate(
+                match.groupValues[1].toIntOrNull() ?: 0,
+                match.groupValues[2].toIntOrNull() ?: 0,
+                match.groupValues[3].toIntOrNull() ?: 0,
+            )
+            if (date != null) text = removeRange(text, match.range)
+        }
+
+        if (date == null) {
+            Regex("""\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b""").find(text)?.let { match ->
+                date = safeDate(
+                    match.groupValues[3].toIntOrNull() ?: 0,
+                    match.groupValues[2].toIntOrNull() ?: 0,
+                    match.groupValues[1].toIntOrNull() ?: 0,
+                )
+                if (date != null) text = removeRange(text, match.range)
+            }
+        }
+
+        if (date == null) {
+            val monthAlt = monthNames.keys.joinToString("|")
+            Regex("""(?i)\b(\d{1,2})\s+($monthAlt)\s+(\d{4})\b""").find(text)?.let { match ->
+                val month = monthNames[match.groupValues[2].lowercase()]
+                if (month != null) {
+                    date = safeDate(
+                        match.groupValues[3].toIntOrNull() ?: 0,
+                        month,
+                        match.groupValues[1].toIntOrNull() ?: 0,
+                    )
+                    if (date != null) text = removeRange(text, match.range)
+                }
+            }
+        }
+
+        if (date == null) {
+            val relatives = listOf(
+                Regex("""(?i)\bminggu\s+depan\b""") to today.plusWeeks(1),
+                Regex("""(?i)\bnext\s+week\b""") to today.plusWeeks(1),
+                Regex("""(?i)\blusa\b""") to today.plusDays(2),
+                Regex("""(?i)\bbesok\b""") to today.plusDays(1),
+                Regex("""(?i)\btomorrow\b""") to today.plusDays(1),
+                Regex("""(?i)\bhari\s+ini\b""") to today,
+                Regex("""(?i)\btoday\b""") to today,
+            )
+            for ((regex, value) in relatives) {
+                val match = regex.find(text)
+                if (match != null) {
+                    date = value
+                    text = removeRange(text, match.range)
+                    break
+                }
+            }
+        }
+
+        if (date == null) {
+            Regex("""(?i)\b($weekdayAlt)\b""").find(text)?.let { match ->
+                val target = weekdayNames.getValue(match.groupValues[1].lowercase())
+                var offset = (target.value - today.dayOfWeek.value + 7) % 7
+                if (offset == 0 && repeatType == "NONE") offset = 0
+                date = today.plusDays(offset.toLong())
+                text = removeRange(text, match.range)
+            }
+        }
+
+        timeMinutes = extractTime(text)?.let { found ->
+            text = removeRange(text, found.range)
+            found.minutes
+        } ?: -1
+
+        text = Regex("""#\S+""").replace(text, " ")
+        val title = text.replace(Regex("""\s+"""), " ").trim().trim('-', ',', '.', ' ')
+        return ParsedTask(
+            title = title.ifBlank { rawInput.trim() },
+            dateEpochDay = (date ?: today).toEpochDay(),
+            timeMinutes = timeMinutes,
+            reminderMinutesBefore = reminderMinutes,
+            categoryName = categoryName,
+            priority = priority,
+            repeatType = repeatType,
+            repeatWeekdays = repeatWeekdays,
+        )
+    }
+
+    private data class TimeHit(val minutes: Int, val range: IntRange)
+
+    private fun extractTime(text: String): TimeHit? {
+        Regex("""(?i)\b(?:jam|pukul|at)?\s*(\d{1,2})[:.](\d{2})\s*(pagi|siang|sore|malam|am|pm)?\b""")
+            .find(text)?.let { match ->
+                val converted = convertTime(
+                    match.groupValues[1].toIntOrNull() ?: -1,
+                    match.groupValues[2].toIntOrNull() ?: -1,
+                    match.groupValues[3],
+                )
+                if (converted >= 0) return TimeHit(converted, match.range)
+            }
+        Regex("""(?i)\b(\d{1,2})\s*(am|pm)\b""").find(text)?.let { match ->
+            val converted = convertTime(match.groupValues[1].toIntOrNull() ?: -1, 0, match.groupValues[2])
+            if (converted >= 0) return TimeHit(converted, match.range)
+        }
+        Regex("""(?i)\b(?:jam|pukul)\s*(\d{1,2})\b\s*(pagi|siang|sore|malam)?""").find(text)?.let { match ->
+            val converted = convertTime(match.groupValues[1].toIntOrNull() ?: -1, 0, match.groupValues[2])
+            if (converted >= 0) return TimeHit(converted, match.range)
+        }
+        return null
+    }
+
+    private fun convertTime(hourRaw: Int, minute: Int, suffix: String): Int {
+        if (hourRaw < 0 || hourRaw > 23 || minute < 0 || minute > 59) return -1
+        var hour = hourRaw
+        when (suffix.lowercase()) {
+            "pm" -> if (hour < 12) hour += 12
+            "am" -> if (hour == 12) hour = 0
+            "malam", "sore" -> hour = (hour + 12) % 24
+            "siang" -> if (hour in 1..11) hour += 12
+            "pagi" -> if (hour == 12) hour = 0
+        }
+        if (hour !in 0..23) return -1
+        return hour * 60 + minute
+    }
+
+    private fun toMinutes(amount: Int, unit: String): Int {
+        return when (unit.lowercase()) {
+            "jam", "hour", "hours" -> amount * 60
+            "hari", "day", "days" -> amount * 1440
+            else -> amount
+        }
+    }
+
+    private fun safeDate(year: Int, month: Int, day: Int): LocalDate? {
+        return try {
+            LocalDate.of(year, month, day)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun removeRange(text: String, range: IntRange): String {
+        val safeStart = range.first.coerceIn(0, text.length)
+        val safeEnd = (range.last + 1).coerceIn(safeStart, text.length)
+        return text.substring(0, safeStart) + " " + text.substring(safeEnd)
+    }
+}

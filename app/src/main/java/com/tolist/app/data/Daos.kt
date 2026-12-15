@@ -1,0 +1,248 @@
+package com.tolist.app.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface TaskDao {
+    @Query("SELECT * FROM tasks ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC")
+    fun observeAll(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE dateEpochDay = :day ORDER BY timeMinutes ASC, sortOrder ASC, id ASC")
+    fun observeByDate(day: Long): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE completed = 0 AND dateEpochDay >= :fromDay ORDER BY dateEpochDay ASC, timeMinutes ASC, id ASC")
+    fun observeUpcoming(fromDay: Long): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE completed = 1 ORDER BY completedAtEpochMs DESC")
+    fun observeCompleted(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE starred = 1 ORDER BY dateEpochDay ASC, id ASC")
+    fun observeStarred(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE categoryId = :categoryId ORDER BY dateEpochDay ASC, id ASC")
+    fun observeByCategory(categoryId: Long): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE title LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%' ORDER BY dateEpochDay ASC, id ASC")
+    fun search(query: String): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    fun observeById(id: Long): Flow<TaskEntity?>
+
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    suspend fun getById(id: Long): TaskEntity?
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE completed = 0 AND dateEpochDay <= :day")
+    fun observeOpenCountUpTo(day: Long): Flow<Int>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(task: TaskEntity): Long
+
+    @Update
+    suspend fun update(task: TaskEntity)
+
+    @Query("UPDATE tasks SET completed = :completed, completedAtEpochMs = :at WHERE id = :id")
+    suspend fun setCompleted(id: Long, completed: Boolean, at: Long)
+
+    @Query("UPDATE tasks SET starred = 1 - starred WHERE id = :id")
+    suspend fun toggleStarred(id: Long)
+
+    @Query("UPDATE tasks SET categoryId = 0 WHERE categoryId = :categoryId")
+    suspend fun clearCategory(categoryId: Long)
+
+    @Query("UPDATE tasks SET calendarEventId = :eventId WHERE id = :id")
+    suspend fun setCalendarEventId(id: Long, eventId: Long)
+
+    @Query("DELETE FROM tasks WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM tasks WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
+    @Query("UPDATE tasks SET completed = 1, completedAtEpochMs = :at WHERE id IN (:ids)")
+    suspend fun completeByIds(ids: List<Long>, at: Long)
+
+    @Query("DELETE FROM tasks WHERE completed = 1")
+    suspend fun deleteCompleted()
+
+    @Query("DELETE FROM tasks")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface SubTaskDao {
+    @Query("SELECT * FROM subtasks WHERE taskId = :taskId ORDER BY sortOrder ASC, id ASC")
+    fun observeByTask(taskId: Long): Flow<List<SubTaskEntity>>
+
+    @Query("SELECT * FROM subtasks WHERE taskId = :taskId ORDER BY sortOrder ASC, id ASC")
+    suspend fun getByTask(taskId: Long): List<SubTaskEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(subTask: SubTaskEntity): Long
+
+    @Update
+    suspend fun update(subTask: SubTaskEntity)
+
+    @Query("DELETE FROM subtasks WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM subtasks WHERE taskId = :taskId")
+    suspend fun deleteByTask(taskId: Long)
+
+    @Query("DELETE FROM subtasks")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface CategoryDao {
+    @Query("SELECT * FROM categories ORDER BY sortOrder ASC, id ASC")
+    fun observeAll(): Flow<List<CategoryEntity>>
+
+    @Query("SELECT * FROM categories WHERE id = :id")
+    suspend fun getById(id: Long): CategoryEntity?
+
+    @Query("SELECT COUNT(*) FROM categories")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(category: CategoryEntity): Long
+
+    @Update
+    suspend fun update(category: CategoryEntity)
+
+    @Query("DELETE FROM categories WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM categories")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface HabitDao {
+    @Query("SELECT * FROM habits ORDER BY createdAtEpochMs ASC, id ASC")
+    fun observeAll(): Flow<List<HabitEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(habit: HabitEntity): Long
+
+    @Update
+    suspend fun update(habit: HabitEntity)
+
+    @Query("DELETE FROM habits WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM habits")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface HabitLogDao {
+    @Query("SELECT * FROM habit_logs ORDER BY dateEpochDay ASC")
+    fun observeAll(): Flow<List<HabitLogEntity>>
+
+    @Query("SELECT * FROM habit_logs WHERE habitId = :habitId ORDER BY dateEpochDay ASC")
+    suspend fun getByHabit(habitId: Long): List<HabitLogEntity>
+
+    @Query("SELECT * FROM habit_logs WHERE habitId = :habitId AND dateEpochDay = :day")
+    suspend fun getOnDay(habitId: Long, day: Long): HabitLogEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(log: HabitLogEntity): Long
+
+    @Query("DELETE FROM habit_logs WHERE habitId = :habitId AND dateEpochDay = :day")
+    suspend fun deleteOnDay(habitId: Long, day: Long)
+
+    @Query("DELETE FROM habit_logs")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface NoteDao {
+    @Query("SELECT * FROM notes ORDER BY pinned DESC, updatedAtEpochMs DESC")
+    fun observeAll(): Flow<List<NoteEntity>>
+
+    @Query("SELECT * FROM notes WHERE id = :id")
+    fun observeById(id: Long): Flow<NoteEntity?>
+
+    @Query("SELECT * FROM notes WHERE id = :id")
+    suspend fun getById(id: Long): NoteEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(note: NoteEntity): Long
+
+    @Update
+    suspend fun update(note: NoteEntity)
+
+    @Query("DELETE FROM notes WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM notes")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface FocusSessionDao {
+    @Query("SELECT * FROM focus_sessions ORDER BY finishedAtEpochMs DESC LIMIT 50")
+    fun observeRecent(): Flow<List<FocusSessionEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(session: FocusSessionEntity): Long
+
+    @Query("DELETE FROM focus_sessions WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM focus_sessions")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface TemplateDao {
+    @Query("SELECT * FROM templates ORDER BY id ASC")
+    fun observeAll(): Flow<List<TemplateEntity>>
+
+    @Query("SELECT * FROM templates WHERE id = :id")
+    suspend fun getById(id: Long): TemplateEntity?
+
+    @Query("SELECT COUNT(*) FROM templates")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(template: TemplateEntity): Long
+
+    @Update
+    suspend fun update(template: TemplateEntity)
+
+    @Query("DELETE FROM templates WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM templates")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface RoutineItemDao {
+    @Query("SELECT * FROM routine_items WHERE dateEpochDay = :day ORDER BY phase ASC, sortOrder ASC, id ASC")
+    fun observeByDate(day: Long): Flow<List<RoutineItemEntity>>
+
+    @Query("SELECT * FROM routine_items WHERE dateEpochDay = :day ORDER BY phase ASC, sortOrder ASC, id ASC")
+    suspend fun getByDate(day: Long): List<RoutineItemEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: RoutineItemEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<RoutineItemEntity>)
+
+    @Update
+    suspend fun update(item: RoutineItemEntity)
+
+    @Query("DELETE FROM routine_items WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM routine_items")
+    suspend fun deleteAll()
+}
