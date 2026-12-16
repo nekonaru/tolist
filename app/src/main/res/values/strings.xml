@@ -259,6 +259,8 @@
     <string name="dark_system">Follow system</string>
     <string name="dark_light">Light</string>
     <string name="dark_dark">Dark</string>
+    <string name="amoled_label">AMOLED black</string>
+    <string name="amoled_body">Pure black background in dark mode, easier on OLED screens and battery.</string>
     <string name="skin_selected">Selected</string>
     <string name="custom_theme">Custom theme</string>
     <string name="custom_theme_name_hint">Theme name</string>

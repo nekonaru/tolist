@@ -150,7 +150,7 @@
 | **No account** | No login, no ads, no billing. Every feature and theme is free |
 | **PIN lock** | Optional 4 to 6 digit lock, hashed with PBKDF2, with attempt backoff, a confirmed reset path, and hidden previews while locked |
 | **Backup and restore** | Export everything as one ZIP file (JSON plus attachments), import it with full validation |
-| **8 themes plus custom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee and Mono, each in light and dark, or follow the system, plus a custom accent color and a fully custom theme you design yourself |
+| **8 themes plus custom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee and Mono, each in light and dark, or follow the system, plus a custom accent color, a fully custom theme you design yourself, and an AMOLED pure-black mode |
 | **English and Indonesian UI** | Switch language inside the app, English is the source language |
 
 ---

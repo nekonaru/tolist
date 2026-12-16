@@ -1,4 +1,4 @@
-package com.tolist.app.ui
+﻿package com.tolist.app.ui
 
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -113,6 +114,7 @@ fun TaskCard(
     onLongClick: () -> Unit,
     onToggleComplete: () -> Unit,
     onToggleStar: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val subtasks by repo.subtasksOf(task.id).collectAsState(initial = emptyList())
     val doneSubs = subtasks.count { it.done }
@@ -128,7 +130,7 @@ fun TaskCard(
     )
     val accent = category?.colorHex?.toComposeColor() ?: MaterialTheme.colorScheme.primary
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 5.dp)
             .pressScale(interaction)
@@ -369,6 +371,7 @@ fun TodayScreen(
                     }
                     items(overdue, key = { "overdue-${it.id}" }) { task ->
                         TaskCard(
+                            modifier = Modifier.animateItem(),
                             repo = repo,
                             task = task,
                             category = categoryById[task.categoryId],
@@ -393,6 +396,7 @@ fun TodayScreen(
                 } else {
                     items(todayList, key = { "today-${it.id}-${it.dateEpochDay}" }) { task ->
                         TaskCard(
+                            modifier = Modifier.animateItem(),
                             repo = repo,
                             task = task,
                             category = categoryById[task.categoryId],
@@ -415,6 +419,7 @@ fun TodayScreen(
             } else {
                 items(filtered, key = { "list-${it.id}-${it.dateEpochDay}-${it.completed}" }) { task ->
                     TaskCard(
+                        modifier = Modifier.animateItem(),
                         repo = repo,
                         task = task,
                         category = categoryById[task.categoryId],
@@ -474,6 +479,16 @@ fun CalendarScreen(
     val categoryById = remember(categories) { categories.associateBy { it.id } }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selected by remember { mutableStateOf(LocalDate.now()) }
+    val monthAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(month) {
+        monthAlpha.snapTo(0f)
+        monthAlpha.animateTo(1f, androidx.compose.animation.core.tween(Motion.Medium, easing = Motion.StandardEasing))
+    }
+    val dayAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(selected) {
+        dayAlpha.snapTo(0.3f)
+        dayAlpha.animateTo(1f, androidx.compose.animation.core.tween(Motion.Fast))
+    }
 
     val monthStart = month.atDay(1)
     val monthEnd = month.atEndOfMonth()
@@ -521,7 +536,12 @@ fun CalendarScreen(
             }
         }
 
-        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+                .graphicsLayer { alpha = monthAlpha.value },
+        ) {
             DayOfWeek.entries.forEach { day ->
                 Text(
                     text = weekdayShort(day),
@@ -544,7 +564,7 @@ fun CalendarScreen(
             }
             list
         }
-        Column {
+        Column(modifier = Modifier.graphicsLayer { alpha = monthAlpha.value }) {
             cells.chunked(7).forEach { week ->
                 Row(modifier = Modifier.fillMaxWidth()) {
                     week.forEach { day ->
@@ -612,7 +632,9 @@ fun CalendarScreen(
             text = formatDate(selected),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+            modifier = Modifier
+                .padding(start = 4.dp, bottom = 6.dp)
+                .graphicsLayer { alpha = dayAlpha.value },
         )
 
         if (selectedTasks.isEmpty()) {
@@ -622,9 +644,14 @@ fun CalendarScreen(
                 modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
             )
         }
-        LazyColumn(modifier = Modifier.weight(1f)) {
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer { alpha = dayAlpha.value },
+        ) {
             items(selectedTasks, key = { "cal-${selected}-${it.id}" }) { task ->
                 TaskCard(
+                    modifier = Modifier.animateItem(),
                     repo = repo,
                     task = task,
                     category = categoryById[task.categoryId],

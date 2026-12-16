@@ -259,6 +259,8 @@
     <string name="dark_system">Ikuti sistem</string>
     <string name="dark_light">Terang</string>
     <string name="dark_dark">Gelap</string>
+    <string name="amoled_label">Hitam AMOLED</string>
+    <string name="amoled_body">Latar hitam pekat di mode gelap, lebih nyaman di layar OLED dan hemat baterai.</string>
     <string name="skin_selected">Terpilih</string>
     <string name="custom_theme">Tema kustom</string>
     <string name="custom_theme_name_hint">Nama tema</string>

@@ -2,6 +2,20 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v1.7.0
+
+Polesan terakhir: daftar dan kalender lebih halus, target sentuh lebih besar, dan tema hitam pekat.
+
+### Fitur baru
+
+- **Hitam AMOLED.** Sakelar yang mengubah mode gelap menjadi latar hitam pekat, lebih nyaman di layar OLED dan hemat baterai.
+
+### Peningkatan
+
+- **Transisi kalender halus.** Ganti bulan atau hari memudarkan kisi dan daftar harian, tidak lagi melompat.
+- **Animasi penempatan daftar.** Tugas bergeser mulus saat daftar berubah urutan setelah selesai atau ganti filter.
+- **Target sentuh nyaman.** Lingkaran centang tampak sama, tapi area ketuknya kini 44dp.
+
 ## v1.6.0
 
 Pembaruan visual dan gerak yang modern di seluruh aplikasi.

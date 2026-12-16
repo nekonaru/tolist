@@ -2,6 +2,20 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v1.7.0
+
+A final polish pass: smoother lists and calendars, bigger touch targets and a true-black theme.
+
+### New features
+
+- **AMOLED black.** A switch that turns dark mode into a pure black background, easier on OLED screens and battery.
+
+### Improvements
+
+- **Smooth calendar transitions.** Changing month or day fades the grid and the daily list in instead of snapping.
+- **Animated list placement.** Tasks glide when the list reorders after a completion or a filter change.
+- **Comfortable touch targets.** The completion circle is visually the same size but now has a 44dp tap area.
+
 ## v1.6.0
 
 A modern visual and motion refresh across the whole app.

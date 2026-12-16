@@ -167,10 +167,17 @@ fun ToListTheme(settings: AppSettings, content: @Composable () -> Unit) {
     }
     val skin = Skins.resolve(settings)
     val base = if (dark) darkScheme(skin) else lightScheme(skin)
-    val scheme = if (settings.accentHex != 0L) {
+    var scheme = if (settings.accentHex != 0L) {
         base.withAccent(Color(settings.accentHex), dark)
     } else {
         base
+    }
+    if (dark && settings.amoled) {
+        scheme = scheme.copy(
+            background = Color.Black,
+            surface = Color(0xFF0A0A0A),
+            surfaceVariant = Color(0xFF141414),
+        )
     }
     MaterialTheme(
         colorScheme = scheme,

@@ -613,6 +613,15 @@ fun SettingsScreen(
                     }
                 }
 
+                SettingsCard {
+                    SettingsRow(title = stringResource(R.string.amoled_label), subtitle = stringResource(R.string.amoled_body)) {
+                        Switch(
+                            checked = settings.amoled,
+                            onCheckedChange = { value -> scope.launch { repo.prefs.setAmoled(value) } },
+                        )
+                    }
+                }
+
                 SectionTitle(stringResource(R.string.settings_smart_input))
                 Spacer(modifier = Modifier.height(8.dp))
                 SettingsCard {
