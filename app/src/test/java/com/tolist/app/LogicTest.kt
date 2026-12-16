@@ -102,6 +102,42 @@ class LogicTest {
     }
 
     @Test
+    fun customExpandWithEmptyMaskReturnsNothing() {
+        val result = RepeatLogic.expand(
+            start = LocalDate.of(2026, 1, 5),
+            repeatType = "CUSTOM",
+            interval = 1,
+            weekdaysBitmask = 0,
+            fromInclusive = LocalDate.of(2026, 1, 1),
+            toInclusive = LocalDate.of(2026, 1, 31),
+        )
+        assertTrue(result.isEmpty())
+    }
+
+    @Test
+    fun dailyExpandStillFindsOldSeriesInLaterMonth() {
+        val result = RepeatLogic.expand(
+            start = LocalDate.of(2015, 1, 1),
+            repeatType = "DAILY",
+            interval = 1,
+            weekdaysBitmask = 0,
+            fromInclusive = LocalDate.of(2026, 1, 1),
+            toInclusive = LocalDate.of(2026, 1, 3),
+        )
+        assertEquals(
+            listOf(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 2), LocalDate.of(2026, 1, 3)),
+            result,
+        )
+    }
+
+    @Test
+    fun parserClampsHugeReminderAmounts() {
+        val today = LocalDate.of(2026, 1, 5)
+        val parsed = SmartParser.parse("Rapat besok ingatkan 99999999 hari", today)
+        assertEquals(43200, parsed.reminderMinutesBefore)
+    }
+
+    @Test
     fun habitStreakCountsBackFromToday() {
         val today = LocalDate.of(2026, 1, 10)
         val days = setOf(today, today.minusDays(1), today.minusDays(2), today.minusDays(5))

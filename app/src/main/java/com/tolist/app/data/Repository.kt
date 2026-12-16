@@ -89,18 +89,20 @@ class ToListRepository(context: Context) {
         ) == PackageManager.PERMISSION_GRANTED
         if (!granted) return
         val task = db.taskDao().getById(taskId) ?: return
-        try {
-            if (task.completed) {
-                if (task.calendarEventId > 0L) {
-                    CalendarSync.delete(appContext, task.calendarEventId)
-                    db.taskDao().setCalendarEventId(task.id, 0L)
+        withContext(Dispatchers.IO) {
+            try {
+                if (task.completed) {
+                    if (task.calendarEventId > 0L) {
+                        CalendarSync.delete(appContext, task.calendarEventId)
+                        db.taskDao().setCalendarEventId(task.id, 0L)
+                    }
+                } else {
+                    val eventId = CalendarSync.upsert(appContext, task)
+                    if (eventId > 0L) db.taskDao().setCalendarEventId(task.id, eventId)
                 }
-            } else {
-                val eventId = CalendarSync.upsert(appContext, task)
-                if (eventId > 0L) db.taskDao().setCalendarEventId(task.id, eventId)
+            } catch (e: SecurityException) {
+                // Calendar permission was revoked between check and use.
             }
-        } catch (e: SecurityException) {
-            // Calendar permission was revoked between check and use.
         }
     }
 
