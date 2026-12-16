@@ -1,0 +1,34 @@
+# Changelog
+
+Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
+
+## v1.0.0
+
+Rilis pertama: daftar tugas sepenuhnya offline dengan kebiasaan, sesi fokus, catatan, templat dan widget, semua fitur gratis.
+
+### Fitur baru
+
+- **Tugas.** Buat, ubah, bintangi, selesaikan dan hapus tugas dengan catatan, subtugas, kategori, prioritas, tanggal, jam, tenggat, pengulangan, pengingat dan lampiran foto atau audio.
+- **Pengulangan khusus.** Harian, mingguan, bulanan, tahunan atau kombinasi hari apa pun, dengan interval.
+- **Hari ini dan segmen.** Daftar Hari ini, Mendatang, Selesai, Berbintang dan per kategori, plus pencarian dan aksi massal multi-pilih.
+- **Kalender bulanan.** Setiap kemunculan tugas berulang muncul di kisi hari.
+- **Buat pintar.** Pembacaan bahasa alami Inggris dan Indonesia dengan pratinjau sebelum disimpan.
+- **Kebiasaan.** Kisi hari mingguan, rangkaian hari dan target mingguan.
+- **Timer fokus.** Preset, jeda dan lanjut, nada ambiens, riwayat tersimpan meski aplikasi ditutup.
+- **Catatan, templat dan Hari sempurna.** Catatan berwarna yang bisa disematkan, templat tugas yang dipakai ulang, dan rutinitas pagi serta malam.
+- **Widget dan pintasan.** Widget Hari ini dan input cepat plus pintasan launcher.
+- **Pengingat.** Alarm eksak saat diizinkan, aksi tunda dan selesai, penjadwalan ulang setelah restart, pengiriman pengingat terlewat, suara khusus dan durasi tunda.
+- **Tema.** Delapan skin terang dan gelap, atau ikuti sistem.
+- **Kunci PIN.** Kunci opsional 4 sampai 6 digit dengan hash PBKDF2, jeda setelah salah dan jalur reset yang dikonfirmasi.
+- **Cadangan dan pulihkan.** Satu file JSON tervalidasi untuk semua data.
+- **Sinkron kalender opsional.** Tugas berjam bisa ditulis ke kalender perangkat.
+- **UI Inggris dan Indonesia.**
+
+### Peningkatan
+
+- **Privat sejak desain.** Tanpa izin internet, akun, iklan, analitik, atau pembayaran.
+- **Lokal dulu.** Database Room, pengaturan DataStore, serta state widget dan pengingat disimpan di perangkat.
+
+### Perbaikan bug
+
+- Belum ada yang perlu diperbaiki, ini rilis pertama.

@@ -1,27 +1,65 @@
 package com.tolist.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.tolist.app.data.ToListRepository
+import com.tolist.app.reminder.ReminderIntents
+import com.tolist.app.ui.ToListApp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 
 class MainActivity : ComponentActivity() {
+    private val repo by lazy { ToListRepository(applicationContext) }
+
+    private var pendingTaskId by mutableStateOf(0L)
+    private var pendingAction by mutableStateOf<String?>(null)
+    private var pendingFocus by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(text = "tolist")
-                    }
-                }
-            }
+        handleIntent(intent)
+        lifecycleScope.launch(Dispatchers.IO) {
+            repo.initSeed()
+            com.tolist.app.widget.WidgetUpdater.refreshFromTasks(
+                applicationContext,
+                repo.tasks.first(),
+            )
         }
+        setContent {
+            ToListApp(
+                repo = repo,
+                pendingTaskId = pendingTaskId,
+                pendingAction = pendingAction,
+                pendingFocus = pendingFocus,
+                onConsumePending = {
+                    pendingTaskId = 0L
+                    pendingAction = null
+                    pendingFocus = false
+                    intent?.removeExtra(ReminderIntents.EXTRA_TASK_ID)
+                    intent?.removeExtra("shortcut_action")
+                    intent?.removeExtra("open_focus")
+                },
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent == null) return
+        pendingTaskId = intent.getLongExtra(ReminderIntents.EXTRA_TASK_ID, 0L)
+        pendingAction = intent.getStringExtra("shortcut_action")
+        pendingFocus = intent.getBooleanExtra("open_focus", false)
     }
 }

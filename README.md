@@ -1,0 +1,404 @@
+<div align="center">
+  <h1>tolist: Offline To-do List and Daily Planner</h1>
+  <p><b>Plan tasks, habits, focus sessions and reminders in one calm list,<br/>
+  with a month calendar, home screen widgets and a natural language quick capture.</b></p>
+
+  <a href="https://github.com/nekonaru/tolist/releases"><img src="https://img.shields.io/github/v/release/nekonaru/tolist?style=flat-square&color=blue" alt="Release" /></a>
+  <a href="https://github.com/nekonaru/tolist/actions/workflows/ci.yml"><img src="https://github.com/nekonaru/tolist/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/Kotlin-2.0-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
+  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform" />
+  <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License" />
+  <img src="https://img.shields.io/badge/Status-Active-brightgreen?style=flat-square" alt="Status" />
+</div>
+
+<br />
+
+**English** | [Bahasa Indonesia](README.id.md)
+
+> [!NOTE]
+> tolist works fully offline. It has no internet permission, no account, no ads and no paid tiers, and every task, habit, note and reminder stays on your device.
+
+---
+
+## Table of Contents
+
+- [About](#about)
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Display Language](#display-language)
+- [Project Structure](#project-structure)
+- [Development](#development)
+- [Testing](#testing)
+- [Security](#security)
+- [Continuous Integration](#continuous-integration)
+- [FAQ](#faq)
+- [Author](#author)
+- [License](#license)
+
+---
+
+## About
+
+**tolist** is a native Android to-do list for people who want one place for tasks, habits, focus time and notes without an account or a subscription. Add a task with a full editor (subtasks, category, priority, deadline, repeat rule, reminder, photo or audio attachment), or type it naturally in Smart create and let it read the date, time, category and priority for you. The month calendar shows every occurrence of repeating tasks, home screen widgets keep the day visible, and reminders arrive even after a reboot. Everything is stored locally and all features are unlocked from the first launch.
+
+> _"Your day, planned in one calm list, fully offline."_
+
+---
+
+## Screenshots
+
+| Today | Calendar |
+|-------|----------|
+| ![Today list](assets/screenshots/today.png) | ![Month calendar](assets/screenshots/calendar.png) |
+
+| Habits | Focus |
+|--------|-------|
+| ![Habit tracker](assets/screenshots/habits.png) | ![Focus timer](assets/screenshots/focus.png) |
+
+---
+
+## Features
+
+### Tasks
+
+| Feature | Description |
+|---------|-------------|
+| **Full task editor** | Title, notes, category, priority, star, date, time, deadline, repeat rule, reminder, and an image or audio attachment |
+| **Subtasks** | Add, check off and remove subtasks inside a task |
+| **Custom repeat** | Daily, weekly, monthly, yearly, or any set of weekdays, with an interval such as every 2 weeks |
+| **Deadlines** | Overdue deadlines are highlighted in red |
+| **Multi-select** | Long press to select many tasks, then complete or delete them in bulk |
+| **Search** | Real-time search over titles and notes |
+
+### Views
+
+| Feature | Description |
+|---------|-------------|
+| **Today** | Open and finished counts, overdue section, and completed tasks shown inline |
+| **Segments** | Today, Upcoming, Completed, Starred, and one tab per category |
+| **Month calendar** | Per-day dots for every task and occurrence, tap a day to see its list |
+
+### Smart Create
+
+| Feature | Description |
+|---------|-------------|
+| **Natural language input** | Type "Dentist tomorrow 9 am @Health #urgent" and get a parsed preview |
+| **English and Indonesian** | Understands words like "besok", "jam 7 malam", "lusa", "setiap senin rabu jumat" |
+| **Nothing hidden** | The preview shows every parsed field, then the normal editor opens for a final check |
+
+### Habits
+
+| Feature | Description |
+|---------|-------------|
+| **Day grid** | Check off each day of the current week |
+| **Streaks** | Consecutive day count with a grace day for yesterday |
+| **Weekly target** | Progress bar against a days-per-week goal |
+| **Color per habit** | Pick a color for each habit |
+
+### Focus
+
+| Feature | Description |
+|---------|-------------|
+| **Focus timer** | 5 to 90 minute presets, a task or free label, pause and resume |
+| **Ambient tone** | Optional gentle looping tone during the session |
+| **Real records** | Every finished session is saved with its label, plan and elapsed time, including when the app is closed |
+| **Records list** | Review and delete past sessions |
+
+### Notes, Templates and Perfect Day
+
+| Feature | Description |
+|---------|-------------|
+| **Notes** | Colored notes with pin, separate from tasks |
+| **Templates** | Save a task shape once, create a real task from it in one tap |
+| **Perfect Day** | Morning and evening routine checklists per day, editable, shareable as text |
+
+### Widgets and Shortcuts
+
+| Feature | Description |
+|---------|-------------|
+| **Today widget** | Today's tasks, a date header, and a button that opens the task editor |
+| **Quick capture widget** | One tap opens a new task |
+| **Launcher shortcuts** | New task and open Today, from a long press on the icon |
+
+### Reminders
+
+| Feature | Description |
+|---------|-------------|
+| **Exact alarms when allowed** | Uses exact alarms when the system permits, and a graceful fallback otherwise |
+| **Snooze and complete** | Act on a reminder straight from its notification |
+| **Survives reboot** | Alarms are rescheduled after boot, time change or app update, and reminders missed while the device was off are delivered late |
+| **Your sounds** | Pick the alarm and notification ringtone, including silence, and the snooze duration |
+| **Calendar sync (optional)** | Timed tasks can also be written to your device calendar, off by default |
+
+### Privacy, Look and Language
+
+| Feature | Description |
+|---------|-------------|
+| **Fully offline** | No internet permission at all |
+| **No account** | No login, no ads, no billing. Every feature and theme is free |
+| **PIN lock** | Optional 4 to 6 digit lock, hashed with PBKDF2, with attempt backoff and a confirmed reset path |
+| **Backup and restore** | Export everything as one JSON file, import it with full validation |
+| **8 themes** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee and Mono, each in light and dark, or follow the system |
+| **English and Indonesian UI** | English by default, Bahasa Indonesia follows the device language |
+
+---
+
+## Requirements
+
+| Dependency | Minimum Version | Notes |
+|------------|-----------------|-------|
+| **Android device or emulator** | Android 8.0 (API 26) | Required to run the app |
+| **JDK** | 17 | Required only to build from source |
+| **Android SDK** | API 35 (compile), build-tools 35.0.0 | Required only to build from source |
+
+> [!TIP]
+> If you only want to use the app, you do not need JDK or the Android SDK. Download the APK from the [Releases](https://github.com/nekonaru/tolist/releases) page instead.
+
+### Never used a terminal? Start here
+
+<details>
+<summary><b>How to open a terminal on Windows</b></summary>
+
+1. Press the **Windows** key, type `PowerShell`, then press **Enter**
+2. A blue window opens. That is where you type commands
+3. Every `gradlew` or `git` command in this guide is typed in that window, followed by **Enter**
+
+</details>
+
+---
+
+## Installation
+
+### Option A: Download the APK (easiest)
+
+1. Open the [Releases](https://github.com/nekonaru/tolist/releases) page
+2. Download `tolist-vX.Y.Z.apk`
+3. Open it on your phone and allow installs from unknown sources if asked
+4. Open tolist and allow notifications when asked, so reminders can reach you
+
+> [!IMPORTANT]
+> Grant notification permission and, if the system offers it, exact alarm permission. Without them reminders can be delayed by the system.
+
+### Option B: Build from source (for development / to read or change the code)
+
+#### 1. Get the project code
+
+<details>
+<summary><b>I have Git installed</b></summary>
+
+```bash
+git clone https://github.com/nekonaru/tolist.git
+cd tolist
+```
+
+</details>
+
+<details>
+<summary><b>I don't have Git</b></summary>
+
+1. Open the repository page on GitHub
+2. Click the green **`Code`** button, choose **`Download ZIP`**
+3. Extract the ZIP to a folder of your choice
+4. In the terminal, go into the extracted folder, for example:
+
+```bash
+cd Downloads/tolist-main
+```
+
+</details>
+
+#### 2. Install dependencies and verify
+
+```bash
+./gradlew testDebugUnitTest lintDebug
+```
+
+> [!IMPORTANT]
+> Tests must pass and `lintDebug` must be clean before you build.
+
+#### 3. Build the APK
+
+```bash
+./gradlew assembleDebug
+```
+
+The result is at `app/build/outputs/apk/debug/app-debug.apk`.
+
+---
+
+## Usage
+
+### First launch
+
+1. Allow notifications when asked, so reminders can appear
+2. The Today screen opens with six starter categories already created
+3. Tap **Add task** to write your first task, or **Smart create** to type it naturally
+
+> [!NOTE]
+> Everything is saved the moment you tap Save. There is no sync step and no account.
+
+### Everyday use
+
+- Tap the circle on a task to complete it. Repeating tasks move to their next occurrence
+- Long press a task for multi-select, then complete or delete many at once
+- Tap a task to edit it, add subtasks, or start a focus session for it
+- Switch segments to see Upcoming, Completed, Starred or a single category
+- Open **Calendar** to see a month at a glance
+- Open **More** for notes, templates, Perfect Day, categories, themes and settings
+- Add the **Today** widget from your launcher's widget picker
+
+---
+
+## Display Language
+
+The app UI is available in **English** (default) and **Bahasa Indonesia**. There is no language switch inside the app yet: Android picks the language from the device settings.
+
+1. Open the Android **Settings** app
+2. Go to **System**, then **Languages and input**
+3. Set the device language to English or Bahasa Indonesia
+4. Reopen tolist
+
+---
+
+## Project Structure
+
+```
+tolist/
+├── app/
+│   ├── schemas/                      # exported Room schema for migrations
+│   └── src/
+│       ├── main/
+│       │   ├── java/com/tolist/app/
+│       │   │   ├── MainActivity.kt   # entry activity, pending intents, seeding
+│       │   │   ├── data/             # Room entities, DAOs, database, preferences, repository, calendar sync
+│       │   │   ├── domain/           # repeat logic, habit math, smart parser
+│       │   │   ├── reminder/         # alarms, channels, notifications, receivers
+│       │   │   ├── ui/               # Compose theme, shared components, all screens
+│       │   │   └── widget/           # home screen widgets
+│       │   └── res/                  # strings (English, Indonesian), layouts, icons
+│       └── test/java/com/tolist/app/ # repeat, parser and habit unit tests
+├── assets/screenshots/               # README screenshots
+├── scripts/make_release_notes.py      # builds the bilingual release body from the changelogs
+├── gradle/libs.versions.toml          # pinned dependency versions
+├── .github/workflows/ci.yml           # tests, lint, debug and release APK
+├── .github/workflows/release.yml      # tagged release with the APK attached
+├── CHANGELOG.md                      # English release history
+├── CHANGELOG.id.md                   # Indonesian release history
+├── README.md                         # main documentation (English)
+└── README.id.md                      # documentation (Bahasa Indonesia)
+```
+
+---
+
+## Development
+
+### Adding a new user-facing string
+
+1. Add the key to `app/src/main/res/values/strings.xml` (English)
+2. Add the same key to `app/src/main/res/values-in/strings.xml` (Indonesian)
+3. Use it with `stringResource(R.string.your_key)`
+
+> [!WARNING]
+> Files under `app/build/` are generated. Do not edit them by hand, change the source files instead.
+
+### Changing the database
+
+1. Edit the entities in `app/src/main/java/com/tolist/app/data/Entities.kt`
+2. Bump the version in `data/Database.kt` and add a migration
+3. Run the build so `app/schemas/` exports the new schema and commit it
+
+---
+
+## Testing
+
+Run the full verification before every push, both must be clean:
+
+```bash
+./gradlew testDebugUnitTest lintDebug
+```
+
+| Check | Requirement |
+|-------|-------------|
+| `testDebugUnitTest` | Must pass the full suite |
+| `lintDebug` | Must report zero errors |
+
+Lint runs with the standard Android lint rules from AGP.
+
+---
+
+## Security
+
+tolist has no internet permission, so nothing leaves the device. Backups are disabled at the OS level, the optional PIN is stored only as a salted PBKDF2 hash, and any file imported as a backup is validated in full before the database is touched. The release APK is minified and signed with a release key kept outside the repository. Dependencies are AndroidX only, with no analytics or ad SDKs.
+
+> [!NOTE]
+> Found a vulnerability? Please report it privately through the process described in [`SECURITY.md`](SECURITY.md), not in a public issue.
+
+---
+
+## Continuous Integration
+
+| Workflow | Purpose |
+|----------|---------|
+| `ci.yml` | Runs unit tests and lint, then builds the debug and release APK on every push and pull request |
+| `release.yml` | Builds the signed release APK on a `v*` tag and publishes the GitHub release with bilingual notes |
+
+---
+
+## FAQ
+
+<details>
+<summary><b>Why did a reminder arrive late?</b></summary>
+
+Exact alarms need a system permission, and aggressive battery savers can delay work. Turn on exact alarm permission in Settings, then exempt tolist from battery optimization.
+
+</details>
+
+<details>
+<summary><b>Where does my data live?</b></summary>
+
+On this device only, in a local database. Nothing is uploaded. Export a backup file from Settings to keep a copy or move to another device.
+
+</details>
+
+<details>
+<summary><b>Is everything really free?</b></summary>
+
+Yes. There are no ads, no accounts and no paid tiers. Every theme, widget and reminder type is unlocked.
+
+</details>
+
+<details>
+<summary><b>How do I use Smart create?</b></summary>
+
+Type a task the way you would say it, like "Dentist tomorrow 9 am @Health". tolist reads the date, time, category and priority, then opens the normal editor for a final check.
+
+</details>
+
+<details>
+<summary><b>What happens to a repeating task when I complete it?</b></summary>
+
+It moves to its next occurrence after today. Subtasks are reset and a new reminder is scheduled.
+
+</details>
+
+---
+
+## Author
+
+<div align="center">
+
+| [![Nicolas Dwi Dharma](https://github.com/nekonaru.png?size=100)](https://github.com/nekonaru) |
+|:---:|
+| **Nicolas Dwi Dharma** |
+| [github.com/nekonaru](https://github.com/nekonaru) |
+
+</div>
+
+---
+
+## License
+
+Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more information.

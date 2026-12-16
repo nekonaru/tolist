@@ -1,0 +1,816 @@
+package com.tolist.app.ui
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import com.tolist.app.R
+import com.tolist.app.data.AppSettings
+import com.tolist.app.data.ToListRepository
+import com.tolist.app.reminder.ReminderScheduler
+import kotlinx.coroutines.launch
+
+@Composable
+private fun rememberResumeTick(): Int {
+    var tick by remember { mutableIntStateOf(0) }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) tick++
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    return tick
+}
+
+@Composable
+fun MoreScreen(
+    onOpenTemplates: () -> Unit,
+    onOpenNotes: () -> Unit,
+    onOpenPerfectDay: () -> Unit,
+    onOpenCategories: () -> Unit,
+    onOpenThemes: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenSmart: () -> Unit,
+) {
+    val context = LocalContext.current
+    val versionName = remember {
+        try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
+    val entries = listOf(
+        Triple("✎", R.string.more_templates, onOpenTemplates),
+        Triple("☰", R.string.more_notes, onOpenNotes),
+        Triple("◎", R.string.more_perfect_day, onOpenPerfectDay),
+        Triple("▦", R.string.nav_calendar, onOpenSmart),
+        Triple("●", R.string.more_categories, onOpenCategories),
+        Triple("◐", R.string.more_themes, onOpenThemes),
+        Triple("⚙", R.string.settings_title, onOpenSettings),
+    )
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(text = "tolist", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+            if (versionName.isNotBlank()) {
+                Text(
+                    text = stringResource(R.string.about_version) + " " + versionName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 14.dp),
+                )
+            }
+        }
+        entries.forEach { (glyph, titleRes, action) ->
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clickable { action() },
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = glyph,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.width(36.dp),
+                        )
+                        Text(
+                            text = stringResource(titleRes),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        item { Spacer(modifier = Modifier.height(18.dp)) }
+    }
+}
+
+@Composable
+fun ThemesScreen(repo: ToListRepository, settings: AppSettings, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            ScreenHeader(title = stringResource(R.string.themes_title), onBack = onBack)
+            SectionTitle(stringResource(R.string.dark_mode_label))
+            Spacer(modifier = Modifier.height(8.dp))
+            Row {
+                AppChip(stringResource(R.string.dark_system), settings.darkMode == "SYSTEM", {
+                    scope.launch { repo.prefs.setDarkMode("SYSTEM") }
+                })
+                Spacer(modifier = Modifier.width(8.dp))
+                AppChip(stringResource(R.string.dark_light), settings.darkMode == "LIGHT", {
+                    scope.launch { repo.prefs.setDarkMode("LIGHT") }
+                })
+                Spacer(modifier = Modifier.width(8.dp))
+                AppChip(stringResource(R.string.dark_dark), settings.darkMode == "DARK", {
+                    scope.launch { repo.prefs.setDarkMode("DARK") }
+                })
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+        }
+        items(Skins.all.chunked(2)) { rowSkins ->
+            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                rowSkins.forEachIndexed { index, skin ->
+                    if (index > 0) Spacer(modifier = Modifier.width(12.dp))
+                    Card(
+                        modifier = Modifier
+                            .weight(1f)
+                            .border(
+                                if (settings.skinId == skin.id) 3.dp else 0.dp,
+                                MaterialTheme.colorScheme.primary,
+                                RoundedCornerShape(18.dp),
+                            )
+                            .clickable { scope.launch { repo.prefs.setSkinId(skin.id) } },
+                        shape = RoundedCornerShape(18.dp),
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(64.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(skin.primary),
+                            ) {
+                                Row(
+                                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(22.dp).clip(CircleShape).background(skin.secondary),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier.size(22.dp).clip(CircleShape).background(Color.White),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier.size(22.dp).clip(CircleShape).background(skin.lightBackground),
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = skin.displayName,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (settings.skinId == skin.id) {
+                                Text(
+                                    text = stringResource(R.string.skin_selected),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (rowSkins.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsRow(title: String, subtitle: String? = null, trailing: @Composable (() -> Unit)? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (trailing != null) trailing()
+    }
+}
+
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp), shape = RoundedCornerShape(16.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+            content()
+        }
+    }
+}
+
+private fun soundDisplayName(context: Context, stored: String, type: Int): String {
+    if (stored == "silent") return context.getString(R.string.silent_word)
+    if (stored.isBlank()) return context.getString(R.string.default_sound)
+    return try {
+        RingtoneManager.getRingtone(context, Uri.parse(stored))?.getTitle(context)
+            ?: context.getString(R.string.default_sound)
+    } catch (e: Exception) {
+        context.getString(R.string.default_sound)
+    }
+}
+
+@Composable
+fun SettingsScreen(
+    repo: ToListRepository,
+    settings: AppSettings,
+    onBack: () -> Unit,
+    onOpenThemes: () -> Unit,
+    onPinChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val resumeTick = rememberResumeTick()
+    var message by remember(resumeTick) { mutableStateOf("") }
+    var showPinDialog by remember { mutableStateOf(false) }
+    var confirmRemovePin by remember { mutableStateOf(false) }
+    var confirmDeleteCompleted by remember { mutableStateOf(false) }
+    var confirmDeleteAll by remember { mutableStateOf(false) }
+    var showLicenses by remember { mutableStateOf(false) }
+    var expandedFaq by remember { mutableIntStateOf(-1) }
+
+    val exactAllowed = remember(resumeTick) { ReminderScheduler.canScheduleExact(context) }
+    val notifGranted = remember(resumeTick) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
+    val pickSoundLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val data = result.data
+            val picked: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            val type = data?.getIntExtra("tolist_sound_type", RingtoneManager.TYPE_ALARM) ?: RingtoneManager.TYPE_ALARM
+            scope.launch {
+                if (type == RingtoneManager.TYPE_ALARM) {
+                    repo.prefs.setAlarmSoundUri(picked?.toString() ?: "silent")
+                } else {
+                    repo.prefs.setNotificationSoundUri(picked?.toString() ?: "silent")
+                }
+            }
+        }
+    }
+
+    fun launchSoundPicker(type: Int, existing: String, titleRes: Int) {
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, type)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, context.getString(titleRes))
+            putExtra("tolist_sound_type", type)
+            if (existing.isNotBlank()) {
+                putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(existing))
+            }
+        }
+        pickSoundLauncher.launch(intent)
+    }
+
+    var notifRequested by remember { mutableStateOf(false) }
+    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) notifRequested = true
+    }
+    val calendarPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants.values.all { it }
+        scope.launch {
+            repo.prefs.setCalendarSync(granted)
+            if (granted) repo.backfillCalendarEvents()
+        }
+        if (!granted) message = context.getString(R.string.calendar_perm_denied)
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = repo.importBackup(uri)
+                message = context.getString(if (ok) R.string.import_success else R.string.import_failed)
+            }
+        }
+    }
+
+    val versionName = remember {
+        try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
+    val faqPairs = listOf(
+        R.string.faq_q1 to R.string.faq_a1,
+        R.string.faq_q2 to R.string.faq_a2,
+        R.string.faq_q3 to R.string.faq_a3,
+        R.string.faq_q4 to R.string.faq_a4,
+    )
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(title = stringResource(R.string.settings_title), onBack = onBack)
+        LazyColumn(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
+            item {
+                if (message.isNotEmpty()) {
+                    Text(
+                        text = message,
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
+                }
+
+                SectionTitle(stringResource(R.string.settings_appearance))
+                Spacer(modifier = Modifier.height(8.dp))
+                SettingsCard {
+                    SettingsRow(
+                        title = stringResource(R.string.more_themes),
+                        subtitle = Skins.byId(settings.skinId).displayName,
+                    ) {
+                        TextButton(onClick = onOpenThemes) { Text(stringResource(R.string.choose_word)) }
+                    }
+                    SettingsRow(title = stringResource(R.string.dark_mode_label)) {
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            AppChip(stringResource(R.string.dark_system), settings.darkMode == "SYSTEM", {
+                                scope.launch { repo.prefs.setDarkMode("SYSTEM") }
+                            })
+                            Spacer(modifier = Modifier.width(6.dp))
+                            AppChip(stringResource(R.string.dark_light), settings.darkMode == "LIGHT", {
+                                scope.launch { repo.prefs.setDarkMode("LIGHT") }
+                            })
+                            Spacer(modifier = Modifier.width(6.dp))
+                            AppChip(stringResource(R.string.dark_dark), settings.darkMode == "DARK", {
+                                scope.launch { repo.prefs.setDarkMode("DARK") }
+                            })
+                        }
+                    }
+                    SettingsRow(title = stringResource(R.string.show_completed_label)) {
+                        Switch(
+                            checked = settings.showCompletedOnToday,
+                            onCheckedChange = { value -> scope.launch { repo.prefs.setShowCompletedOnToday(value) } },
+                        )
+                    }
+                }
+
+                SectionTitle(stringResource(R.string.settings_reminders))
+                Spacer(modifier = Modifier.height(8.dp))
+                SettingsCard {
+                    SettingsRow(title = stringResource(R.string.snooze_label)) {
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            listOf(5, 10, 15, 30, 60).forEachIndexed { index, value ->
+                                if (index > 0) Spacer(modifier = Modifier.width(6.dp))
+                                AppChip(
+                                    text = stringResource(R.string.rem_minutes, value).substringBefore(" "),
+                                    selected = settings.snoozeMinutes == value,
+                                    onClick = { scope.launch { repo.prefs.setSnoozeMinutes(value) } },
+                                )
+                            }
+                        }
+                    }
+                    SettingsRow(
+                        title = stringResource(R.string.alarm_sound_label),
+                        subtitle = soundDisplayName(context, settings.alarmSoundUri, RingtoneManager.TYPE_ALARM),
+                    ) {
+                        TextButton(onClick = {
+                            launchSoundPicker(RingtoneManager.TYPE_ALARM, settings.alarmSoundUri, R.string.alarm_sound_label)
+                        }) { Text(stringResource(R.string.choose_word)) }
+                    }
+                    SettingsRow(
+                        title = stringResource(R.string.notification_sound_label),
+                        subtitle = soundDisplayName(context, settings.notificationSoundUri, RingtoneManager.TYPE_NOTIFICATION),
+                    ) {
+                        TextButton(onClick = {
+                            launchSoundPicker(RingtoneManager.TYPE_NOTIFICATION, settings.notificationSoundUri, R.string.notification_sound_label)
+                        }) { Text(stringResource(R.string.choose_word)) }
+                    }
+                    if (!exactAllowed) {
+                        SettingsRow(
+                            title = stringResource(R.string.exact_alarm_title),
+                            subtitle = stringResource(R.string.exact_alarm_body),
+                        ) {
+                            TextButton(onClick = {
+                                try {
+                                    val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                        data = Uri.parse("package:" + context.packageName)
+                                    }
+                                    context.startActivity(intent)
+                                } catch (e: Exception) {
+                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                        data = Uri.parse("package:" + context.packageName)
+                                    })
+                                }
+                            }) { Text(stringResource(R.string.open_settings_word)) }
+                        }
+                    }
+                    if (!notifGranted) {
+                        SettingsRow(
+                            title = stringResource(R.string.notif_perm_title),
+                            subtitle = stringResource(R.string.notif_perm_body),
+                        ) {
+                            TextButton(onClick = {
+                                val activity = context as? Activity
+                                val permanentlyDenied = notifRequested &&
+                                    activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == false
+                                if (permanentlyDenied) {
+                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                        data = Uri.parse("package:" + context.packageName)
+                                    })
+                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }) { Text(stringResource(R.string.allow_word)) }
+                        }
+                    }
+                }
+
+                SectionTitle(stringResource(R.string.settings_lock))
+                Spacer(modifier = Modifier.height(8.dp))
+                SettingsCard {
+                    if (settings.pinHash.isBlank()) {
+                        SettingsRow(title = stringResource(R.string.lock_set)) {
+                            TextButton(onClick = { showPinDialog = true }) { Text(stringResource(R.string.choose_word)) }
+                        }
+                    } else {
+                        SettingsRow(title = stringResource(R.string.lock_change)) {
+                            TextButton(onClick = { showPinDialog = true }) { Text(stringResource(R.string.choose_word)) }
+                        }
+                        SettingsRow(title = stringResource(R.string.lock_remove)) {
+                            TextButton(onClick = { confirmRemovePin = true }) {
+                                Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle(stringResource(R.string.settings_calendar))
+                Spacer(modifier = Modifier.height(8.dp))
+                SettingsCard {
+                    SettingsRow(
+                        title = stringResource(R.string.calendar_sync_label),
+                        subtitle = stringResource(R.string.calendar_sync_body),
+                    ) {
+                        Switch(
+                            checked = settings.calendarSync,
+                            onCheckedChange = { enabled ->
+                                if (enabled) {
+                                    val readGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+                                    val writeGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+                                    if (readGranted && writeGranted) {
+                                        scope.launch {
+                                            repo.prefs.setCalendarSync(true)
+                                            repo.backfillCalendarEvents()
+                                        }
+                                    } else {
+                                        calendarPermLauncher.launch(
+                                            arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR),
+                                        )
+                                    }
+                                } else {
+                                    scope.launch {
+                                        repo.prefs.setCalendarSync(false)
+                                        repo.removeAllCalendarEvents()
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
+
+                SectionTitle(stringResource(R.string.settings_backup))
+                Spacer(modifier = Modifier.height(8.dp))
+                SettingsCard {
+                    SettingsRow(title = stringResource(R.string.export_backup), subtitle = stringResource(R.string.export_backup_body)) {
+                        TextButton(onClick = {
+                            scope.launch {
+                                try {
+                                    val file = repo.exportBackupFile()
+                                    val uri = FileProvider.getUriForFile(context, "com.tolist.app.fileprovider", file)
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/json"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(intent, context.getString(R.string.export_backup)))
+                                } catch (e: Exception) {
+                                    message = context.getString(R.string.export_failed)
+                                }
+                            }
+                        }) { Text(stringResource(R.string.choose_word)) }
+                    }
+                    SettingsRow(title = stringResource(R.string.import_backup), subtitle = stringResource(R.string.import_backup_body)) {
+                        TextButton(onClick = {
+                            importLauncher.launch(arrayOf("*/*"))
+                        }) { Text(stringResource(R.string.choose_word)) }
+                    }
+                }
+
+                SectionTitle(stringResource(R.string.settings_danger))
+                Spacer(modifier = Modifier.height(8.dp))
+                SettingsCard {
+                    SettingsRow(title = stringResource(R.string.delete_completed_word)) {
+                        TextButton(onClick = { confirmDeleteCompleted = true }) {
+                            Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    SettingsRow(title = stringResource(R.string.delete_all_data)) {
+                        TextButton(onClick = { confirmDeleteAll = true }) {
+                            Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+
+                SectionTitle(stringResource(R.string.settings_about))
+                Spacer(modifier = Modifier.height(8.dp))
+                SettingsCard {
+                    SettingsRow(title = stringResource(R.string.about_version), subtitle = versionName)
+                    SettingsRow(title = stringResource(R.string.battery_title), subtitle = stringResource(R.string.battery_body)) {
+                        TextButton(onClick = {
+                            try {
+                                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                            } catch (e: Exception) {
+                                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = Uri.parse("package:" + context.packageName)
+                                })
+                            }
+                        }) { Text(stringResource(R.string.open_settings_word)) }
+                    }
+                    SettingsRow(title = stringResource(R.string.licenses_word)) {
+                        TextButton(onClick = { showLicenses = true }) { Text(stringResource(R.string.choose_word)) }
+                    }
+                }
+
+                SectionTitle(stringResource(R.string.faq_title))
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            items(faqPairs.size) { index ->
+                val (questionRes, answerRes) = faqPairs[index]
+                Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(14.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .clickable { expandedFaq = if (expandedFaq == index) -1 else index }
+                            .padding(14.dp),
+                    ) {
+                        Text(
+                            text = stringResource(questionRes),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        if (expandedFaq == index) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(answerRes),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            item { Spacer(modifier = Modifier.height(24.dp)) }
+        }
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(stringResource(R.string.done_word))
+        }
+    }
+
+    if (showPinDialog) {
+        PinSetDialog(
+            requireCurrent = settings.pinHash.isNotBlank(),
+            onCheckCurrent = { candidate -> repo.prefs.checkPin(candidate, settings.pinHash) },
+            onDismiss = { showPinDialog = false },
+            onSave = { pin ->
+                scope.launch {
+                    repo.prefs.setPinHash(repo.prefs.hashPin(pin))
+                    onPinChanged()
+                    message = context.getString(R.string.pin_saved)
+                }
+                showPinDialog = false
+            },
+        )
+    }
+    if (confirmRemovePin) {
+        PinCheckDialog(
+            titleRes = R.string.lock_remove_confirm_title,
+            onCheck = { candidate -> repo.prefs.checkPin(candidate, settings.pinHash) },
+            onConfirm = {
+                scope.launch { repo.prefs.setPinHash("") }
+                confirmRemovePin = false
+            },
+            onDismiss = { confirmRemovePin = false },
+        )
+    }
+    if (confirmDeleteCompleted) {
+        ConfirmDialog(
+            title = stringResource(R.string.delete_completed_confirm_title),
+            body = stringResource(R.string.delete_completed_confirm_body),
+            confirmLabel = stringResource(R.string.delete_word),
+            onConfirm = {
+                scope.launch { repo.deleteCompletedTasks() }
+                confirmDeleteCompleted = false
+            },
+            onDismiss = { confirmDeleteCompleted = false },
+        )
+    }
+    if (confirmDeleteAll) {
+        ConfirmDialog(
+            title = stringResource(R.string.delete_all_confirm_title),
+            body = stringResource(R.string.delete_all_confirm_body),
+            confirmLabel = stringResource(R.string.delete_all_data),
+            onConfirm = {
+                scope.launch {
+                    repo.clearAllData()
+                    repo.prefs.setPinHash("")
+                    onPinChanged()
+                }
+                confirmDeleteAll = false
+            },
+            onDismiss = { confirmDeleteAll = false },
+        )
+    }
+    if (showLicenses) {
+        AlertDialog(
+            onDismissRequest = { showLicenses = false },
+            title = { Text(stringResource(R.string.licenses_word)) },
+            text = { Text(stringResource(R.string.licenses_body)) },
+            confirmButton = {
+                TextButton(onClick = { showLicenses = false }) { Text(stringResource(R.string.done_word)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun PinCheckDialog(
+    titleRes: Int,
+    onCheck: (String) -> Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var pin by remember { mutableStateOf("") }
+    var invalid by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(titleRes)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.lock_remove_confirm_body))
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = {
+                        pin = it.filter { ch -> ch.isDigit() }.take(6)
+                        invalid = false
+                    },
+                    label = { Text(stringResource(R.string.lock_pin_hint)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true,
+                )
+                if (invalid) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(stringResource(R.string.lock_wrong), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (onCheck(pin)) onConfirm() else invalid = true
+            }) { Text(stringResource(R.string.lock_remove)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_word)) }
+        },
+    )
+}
+
+@Composable
+private fun PinSetDialog(
+    requireCurrent: Boolean,
+    onCheckCurrent: (String) -> Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var pin by remember { mutableStateOf("") }
+    var currentPin by remember { mutableStateOf("") }
+    var invalid by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.lock_set)) },
+        text = {
+            Column {
+                if (requireCurrent) {
+                    OutlinedTextField(
+                        value = currentPin,
+                        onValueChange = {
+                            currentPin = it.filter { ch -> ch.isDigit() }.take(6)
+                            invalid = false
+                        },
+                        label = { Text(stringResource(R.string.lock_pin_hint)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = {
+                        pin = it.filter { ch -> ch.isDigit() }.take(6)
+                        invalid = false
+                    },
+                    label = { Text(stringResource(R.string.pin_new_hint)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true,
+                )
+                if (invalid) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(stringResource(R.string.lock_wrong), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (pin.length !in 4..6) {
+                    invalid = true
+                } else if (requireCurrent && !onCheckCurrent(currentPin)) {
+                    invalid = true
+                } else {
+                    onSave(pin)
+                }
+            }) { Text(stringResource(R.string.save_word)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_word)) }
+        },
+    )
+}

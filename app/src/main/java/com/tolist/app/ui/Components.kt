@@ -1,0 +1,332 @@
+package com.tolist.app.ui
+
+import android.text.format.DateFormat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.tolist.app.R
+import com.tolist.app.data.TaskEntity
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.format.TextStyle
+import java.util.Locale
+
+fun Long.toComposeColor(): Color = Color(this)
+
+fun priorityColor(priority: Int): Color = when (priority) {
+    0 -> Color(0xFF64748B)
+    2 -> Color(0xFFD97706)
+    3 -> Color(0xFFDC2626)
+    else -> Color(0xFF2563EB)
+}
+
+@Composable
+fun priorityLabel(priority: Int): String = stringResource(
+    when (priority) {
+        0 -> R.string.prio_low
+        2 -> R.string.prio_high
+        3 -> R.string.prio_urgent
+        else -> R.string.prio_normal
+    }
+)
+
+@Composable
+fun repeatLabel(repeatType: String, weekdaysBitmask: Int): String {
+    return when (repeatType) {
+        "DAILY" -> stringResource(R.string.repeat_daily)
+        "WEEKLY" -> stringResource(R.string.repeat_weekly)
+        "MONTHLY" -> stringResource(R.string.repeat_monthly)
+        "YEARLY" -> stringResource(R.string.repeat_yearly)
+        "CUSTOM" -> {
+            val days = DayOfWeek.entries.filter { bitmaskContains(weekdaysBitmask, it) }
+            if (days.isEmpty()) {
+                stringResource(R.string.repeat_custom)
+            } else {
+                days.joinToString(", ") { weekdayShort(it) }
+            }
+        }
+        else -> stringResource(R.string.repeat_none)
+    }
+}
+
+fun bitmaskContains(bitmask: Int, day: DayOfWeek): Boolean =
+    bitmask and (1 shl (day.value - 1)) != 0
+
+fun weekdayBit(day: DayOfWeek): Int = 1 shl (day.value - 1)
+
+@Composable
+fun reminderLabel(reminderMinutesBefore: Int): String {
+    return when (reminderMinutesBefore) {
+        -1 -> stringResource(R.string.rem_none)
+        0 -> stringResource(R.string.rem_at_time)
+        1440 -> stringResource(R.string.rem_one_day)
+        else -> stringResource(R.string.rem_minutes, reminderMinutesBefore)
+    }
+}
+
+fun formatDate(date: LocalDate): String =
+    date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()))
+
+fun formatDateShort(date: LocalDate): String =
+    date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(Locale.getDefault()))
+
+fun formatMonthYear(month: YearMonth): String =
+    month.format(DateTimeFormatter.ofPattern("MMMM yyyy").withLocale(Locale.getDefault()))
+
+fun weekdayShort(day: DayOfWeek): String =
+    day.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+
+fun formatTimeMinutes(minutes: Int): String {
+    if (minutes !in 0..1439) return ""
+    val time = LocalTime.of(minutes / 60, minutes % 60)
+    return time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()))
+}
+
+@Composable
+fun AppChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    dotColor: Color? = null,
+) {
+    val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (dotColor != null) {
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) MaterialTheme.colorScheme.onPrimary else dotColor),
+            )
+            Spacer(modifier = Modifier.size(6.dp))
+        }
+        Text(text = text, color = fg, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        modifier = modifier,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+    )
+}
+
+@Composable
+fun EmptyState(title: String, body: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = "✓", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(text = title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        if (actionLabel != null && onAction != null) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Button(onClick = onAction) { Text(actionLabel) }
+        }
+    }
+}
+
+@Composable
+fun ConfirmDialog(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(body) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(text = confirmLabel, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_word)) }
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DatePickButton(
+    label: String,
+    date: LocalDate,
+    onPick: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var show by remember { androidx.compose.runtime.mutableStateOf(false) }
+    OutlinedButton(onClick = { show = true }, modifier = modifier) {
+        Text("$label: ${formatDate(date)}")
+    }
+    if (show) {
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { show = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    val millis = state.selectedDateMillis
+                    if (millis != null) {
+                        onPick(java.time.Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
+                    }
+                    show = false
+                }) { Text(stringResource(R.string.done_word)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { show = false }) { Text(stringResource(R.string.cancel_word)) }
+            },
+        ) {
+            DatePicker(state = state)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimePickButton(
+    label: String,
+    timeMinutes: Int,
+    onPick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var show by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val context = LocalContext.current
+    val is24Hour = remember { DateFormat.is24HourFormat(context) }
+    val shownTime = if (timeMinutes >= 0) formatTimeMinutes(timeMinutes) else stringResource(R.string.field_no_time)
+    OutlinedButton(onClick = { show = true }, modifier = modifier) {
+        Text("$label: $shownTime")
+    }
+    if (show) {
+        val initialHour = if (timeMinutes >= 0) timeMinutes / 60 else 9
+        val initialMinute = if (timeMinutes >= 0) timeMinutes % 60 else 0
+        val state = rememberTimePickerState(
+            initialHour = initialHour,
+            initialMinute = initialMinute,
+            is24Hour = is24Hour,
+        )
+        AlertDialog(
+            onDismissRequest = { show = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    onPick(state.hour * 60 + state.minute)
+                    show = false
+                }) { Text(stringResource(R.string.done_word)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { show = false }) { Text(stringResource(R.string.cancel_word)) }
+            },
+            text = {
+                TimePicker(state = state)
+            },
+        )
+    }
+}
+
+@Composable
+fun TaskMetaLine(task: TaskEntity, categoryName: String?) {
+    val parts = mutableListOf<String>()
+    if (task.timeMinutes >= 0) parts.add(formatTimeMinutes(task.timeMinutes))
+    if (!categoryName.isNullOrBlank()) parts.add(categoryName)
+    if (task.reminderMinutesBefore >= 0) parts.add(stringResource(R.string.meta_reminder))
+    if (task.repeatType != "NONE" && task.repeatType.isNotBlank()) parts.add(repeatLabel(task.repeatType, task.repeatWeekdays))
+    if (parts.isEmpty()) return
+    Text(
+        text = parts.joinToString(" - "),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+fun CircleCheck(completed: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val bg = if (completed) color else Color.Transparent
+    val borderColor = if (completed) color else color.copy(alpha = 0.55f)
+    Box(
+        modifier = modifier
+            .size(26.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .border(2.dp, borderColor, CircleShape)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (completed) {
+            Text(text = "✓", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        }
+    }
+}
