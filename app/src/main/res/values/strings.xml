@@ -255,6 +255,12 @@
     <string name="dark_light">Light</string>
     <string name="dark_dark">Dark</string>
     <string name="skin_selected">Selected</string>
+    <string name="custom_theme">Custom theme</string>
+    <string name="custom_theme_name_hint">Theme name</string>
+    <string name="custom_primary_label">Main color</string>
+    <string name="custom_background_label">Background</string>
+    <string name="custom_bg_auto">Auto</string>
+    <string name="edit_word">Edit</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>

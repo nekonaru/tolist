@@ -2,6 +2,18 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v1.5.0
+
+Buat aplikasi ini milikmu dengan tema yang kamu rancang sendiri.
+
+### Fitur baru
+
+- **Tema kustom.** Pilih nama, warna utama dan warna latar, lalu pakai seperti skin bawaan. Tersimpan di perangkat dan bertahan setelah restart.
+
+### Peningkatan
+
+- **Studio tema.** Layar Tema menampilkan tema kustommu di paling atas dengan pratinjau langsung.
+
 ## v1.4.0
 
 Lampiran video, widget inspirasi harian, dan kendali atas apa yang dibaca Buat pintar.

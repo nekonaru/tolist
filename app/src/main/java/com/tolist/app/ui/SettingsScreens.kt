@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -162,6 +163,7 @@ fun MoreScreen(
 @Composable
 fun ThemesScreen(repo: ToListRepository, settings: AppSettings, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
+    var showCustom by remember { mutableStateOf(false) }
     LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item {
             ScreenHeader(title = stringResource(R.string.themes_title), onBack = onBack)
@@ -205,7 +207,46 @@ fun ThemesScreen(repo: ToListRepository, settings: AppSettings, onBack: () -> Un
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+            val customSkin = Skins.resolve(settings.copy(skinId = "custom"))
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        if (settings.skinId == "custom") 3.dp else 0.dp,
+                        MaterialTheme.colorScheme.primary,
+                        RoundedCornerShape(18.dp),
+                    )
+                    .clickable { showCustom = true },
+                shape = RoundedCornerShape(18.dp),
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(customSkin.primary),
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.custom_theme),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = customSkin.displayName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(onClick = { showCustom = true }) { Text(stringResource(R.string.edit_word)) }
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
         }
         items(Skins.all.chunked(2)) { rowSkins ->
             Row(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
@@ -266,6 +307,111 @@ fun ThemesScreen(repo: ToListRepository, settings: AppSettings, onBack: () -> Un
             }
         }
     }
+
+    if (showCustom) {
+        CustomThemeDialog(
+            repo = repo,
+            settings = settings,
+            onDismiss = { showCustom = false },
+        )
+    }
+}
+
+@Composable
+private fun CustomThemeDialog(repo: ToListRepository, settings: AppSettings, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf(settings.customThemeName) }
+    var primary by remember {
+        mutableLongStateOf(if (settings.customPrimaryHex != 0L) settings.customPrimaryHex else paletteColors[0])
+    }
+    var background by remember { mutableLongStateOf(settings.customBackgroundHex) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.custom_theme)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.custom_theme_name_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(stringResource(R.string.custom_primary_label), style = MaterialTheme.typography.labelLarge)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    paletteColors.forEachIndexed { index, colorValue ->
+                        if (index > 0) Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(colorValue.toComposeColor())
+                                .border(
+                                    if (primary == colorValue) 3.dp else 0.dp,
+                                    MaterialTheme.colorScheme.onSurface,
+                                    CircleShape,
+                                )
+                                .clickable { primary = colorValue },
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(stringResource(R.string.custom_background_label), style = MaterialTheme.typography.labelLarge)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    AppChip(
+                        text = stringResource(R.string.custom_bg_auto),
+                        selected = background == 0L,
+                        onClick = { background = 0L },
+                    )
+                    paletteColors.forEach { colorValue ->
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(colorValue.toComposeColor())
+                                .border(
+                                    if (background == colorValue) 3.dp else 0.dp,
+                                    MaterialTheme.colorScheme.onSurface,
+                                    CircleShape,
+                                )
+                                .clickable { background = colorValue },
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(primary)),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = name.ifBlank { stringResource(R.string.custom_theme) },
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                scope.launch {
+                    repo.prefs.setCustomTheme(name.trim().ifBlank { "Custom" }, primary, background)
+                    onDismiss()
+                }
+            }) { Text(stringResource(R.string.save_word)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_word)) }
+        },
+    )
 }
 
 @Composable
