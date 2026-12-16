@@ -67,7 +67,8 @@
 
 | Fitur | Deskripsi |
 |---------|-------------|
-| **Editor tugas lengkap** | Judul, catatan, kategori, prioritas, bintang, tanggal, jam, tenggat, pengulangan, pengingat, dan lampiran gambar atau audio |
+| **Editor tugas lengkap** | Judul, catatan, kategori, prioritas, bintang, tanggal, jam, tenggat, pengulangan, pengingat, dan beberapa lampiran foto atau audio |
+| **Potong foto dan galeri** | Potong foto dengan preset bebas, 1:1, 4:3 atau 16:9, dan jelajahi semua foto di Galeri |
 | **Subtugas** | Tambah, centang dan hapus subtugas di dalam tugas |
 | **Pengulangan khusus** | Harian, mingguan, bulanan, tahunan, atau kombinasi hari apa pun, dengan interval seperti setiap 2 minggu |
 | **Tenggat** | Tenggat yang terlewat ditandai merah |
@@ -81,6 +82,7 @@
 | **Hari ini** | Jumlah tugas terbuka dan selesai, bagian terlewat, serta tugas selesai tetap tampil |
 | **Segmen** | Hari ini, Mendatang, Selesai, Berbintang, dan satu tab per kategori |
 | **Kalender bulanan** | Titik per hari untuk setiap tugas dan kemunculan, ketuk hari untuk melihat daftarnya |
+| **Review hari ini** | Hitungan selesai, dikerjakan dan terlewat, dengan satu ketukan untuk memindahkan yang belum selesai ke besok |
 
 ### Buat Pintar
 
@@ -144,7 +146,7 @@
 | **Tanpa akun** | Tanpa login, iklan atau pembayaran. Semua fitur dan tema gratis |
 | **Kunci PIN** | Kunci opsional 4 sampai 6 digit, di-hash dengan PBKDF2, dengan jeda setelah salah, jalur reset yang dikonfirmasi, dan pratinjau tersembunyi saat terkunci |
 | **Cadangan dan pulihkan** | Ekspor semua data sebagai satu file JSON, impor dengan validasi penuh |
-| **8 tema** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee dan Mono, masing-masing terang dan gelap, atau ikuti sistem |
+| **8 tema** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee dan Mono, masing-masing terang dan gelap, atau ikuti sistem, plus warna aksen kustom |
 | **UI Inggris dan Indonesia** | Ganti bahasa di dalam aplikasi, bahasa Inggris adalah bahasa sumber |
 
 ---

@@ -2,6 +2,23 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v1.2.0
+
+Pengelolaan media lebih kaya, galeri, review akhir hari, dan warna aksen kustom.
+
+### Fitur baru
+
+- **Banyak lampiran.** Satu tugas kini bisa menyimpan beberapa foto dan klip audio, di tabel khusus dengan migrasi database dari v1.
+- **Potong foto.** Pilih foto, lalu potong dengan preset bebas, 1:1, 4:3 atau 16:9 sebelum dilampirkan.
+- **Galeri.** Semua foto yang dilampirkan ke tugas dalam satu kisi, dengan penampil layar penuh.
+- **Review hari ini.** Lihat apa yang selesai, masih dikerjakan dan terlewat, lalu pindahkan yang belum selesai ke besok dengan satu ketukan.
+- **Warna aksen kustom.** Ganti warna utama tema dengan salah satu dari delapan warna palet.
+
+### Peningkatan
+
+- **Penyimpanan lebih bersih.** File lampiran dihapus saat tugas, lampirannya, atau semua data dihapus.
+- **Lampiran di cadangan.** File cadangan kini membawa metadata lampiran, dan hanya file yang masih ada yang dipulihkan.
+
 ## v1.1.0
 
 Dua widget tambahan dan peningkatan privasi untuk kunci PIN.

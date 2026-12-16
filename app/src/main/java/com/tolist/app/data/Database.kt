@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -16,13 +18,15 @@ import androidx.room.RoomDatabase
         FocusSessionEntity::class,
         TemplateEntity::class,
         RoutineItemEntity::class,
+        TaskAttachmentEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class ToListDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun subTaskDao(): SubTaskDao
+    abstract fun attachmentDao(): AttachmentDao
     abstract fun categoryDao(): CategoryDao
     abstract fun habitDao(): HabitDao
     abstract fun habitLogDao(): HabitLogDao
@@ -35,13 +39,32 @@ abstract class ToListDatabase : RoomDatabase() {
         @Volatile
         private var instance: ToListDatabase? = null
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `attachments` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`taskId` INTEGER NOT NULL, " +
+                        "`path` TEXT NOT NULL, " +
+                        "`kind` TEXT NOT NULL, " +
+                        "`sortOrder` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_attachments_taskId` ON `attachments` (`taskId`)")
+                db.execSQL(
+                    "INSERT INTO attachments (taskId, path, kind, sortOrder) " +
+                        "SELECT id, attachmentPath, attachmentKind, 0 FROM tasks WHERE attachmentPath != ''",
+                )
+            }
+        }
+
         fun get(context: Context): ToListDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     ToListDatabase::class.java,
                     "tolist.db",
-                ).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
             }
         }
     }

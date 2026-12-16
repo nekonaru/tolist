@@ -65,49 +65,7 @@ import java.util.UUID
 
 private data class SubDraft(val key: Long, val title: String, val done: Boolean)
 
-private fun copyAttachment(context: Context, uri: Uri, kind: String): String? {
-    return try {
-        val dir = File(context.filesDir, "attachments").apply { mkdirs() }
-        val mime = context.contentResolver.getType(uri)
-        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
-            ?: if (kind == "image") "jpg" else "m4a"
-        val target = File(dir, "${UUID.randomUUID()}.$ext")
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            target.outputStream().use { output ->
-                val buffer = ByteArray(8192)
-                var total = 0L
-                var read = input.read(buffer)
-                while (read >= 0) {
-                    total += read
-                    if (total > 25_000_000L) {
-                        target.delete()
-                        return null
-                    }
-                    output.write(buffer, 0, read)
-                    read = input.read(buffer)
-                }
-            }
-        }
-        if (target.exists() && target.length() > 0) target.absolutePath else null
-    } catch (e: Exception) {
-        null
-    }
-}
-
-private fun decodeSampledFile(path: String): Bitmap? {
-    return try {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, bounds)
-        var sample = 1
-        while (bounds.outWidth / sample > 1200 || bounds.outHeight / sample > 1200) {
-            sample *= 2
-        }
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        BitmapFactory.decodeFile(path, options)
-    } catch (e: Exception) {
-        null
-    }
-}
+private data class AttachmentDraft(val key: Long, val path: String, val kind: String)
 
 @Composable
 fun TaskEditorScreen(
@@ -151,8 +109,8 @@ fun TaskEditorScreen(
     var repeatType by remember(taskId) { mutableStateOf(prefill?.repeatType ?: "NONE") }
     var repeatInterval by remember(taskId) { mutableIntStateOf(prefill?.repeatInterval ?: 1) }
     var repeatWeekdays by remember(taskId) { mutableIntStateOf(prefill?.repeatWeekdays ?: 0) }
-    var attachPath by remember(taskId) { mutableStateOf("") }
-    var attachKind by remember(taskId) { mutableStateOf("") }
+    val attachments = remember(taskId) { mutableStateListOf<AttachmentDraft>() }
+    var cropSource by remember(taskId) { mutableStateOf<String?>(null) }
     var errorText by remember(taskId) { mutableStateOf("") }
     var confirmDelete by remember(taskId) { mutableStateOf(false) }
     var newSubText by remember(taskId) { mutableStateOf("") }
@@ -179,8 +137,8 @@ fun TaskEditorScreen(
             repeatType = loaded.repeatType
             repeatInterval = loaded.repeatInterval
             repeatWeekdays = loaded.repeatWeekdays
-            attachPath = loaded.attachmentPath
-            attachKind = loaded.attachmentKind
+            attachments.clear()
+            repo.attachments(loaded.id).forEach { attachments.add(AttachmentDraft(it.id, it.path, it.kind)) }
             val dbSubs = repo.subtasksOf(loaded.id).first()
             subs.clear()
             subs.addAll(dbSubs.mapIndexed { index, sub -> SubDraft(index.toLong() + 1, sub.title, sub.done) })
@@ -200,12 +158,7 @@ fun TaskEditorScreen(
         if (uri != null) {
             scope.launch {
                 val copied = withContext(Dispatchers.IO) { copyAttachment(context, uri, "image") }
-                if (copied != null) {
-                    val oldPath = attachPath
-                    if (oldPath.isNotBlank()) withContext(Dispatchers.IO) { File(oldPath).delete() }
-                    attachPath = copied
-                    attachKind = "image"
-                }
+                if (copied != null) cropSource = copied
             }
         }
     }
@@ -214,10 +167,7 @@ fun TaskEditorScreen(
             scope.launch {
                 val copied = withContext(Dispatchers.IO) { copyAttachment(context, uri, "audio") }
                 if (copied != null) {
-                    val oldPath = attachPath
-                    if (oldPath.isNotBlank()) withContext(Dispatchers.IO) { File(oldPath).delete() }
-                    attachPath = copied
-                    attachKind = "audio"
+                    attachments.add(AttachmentDraft(System.nanoTime(), copied, "audio"))
                 }
             }
         }
@@ -256,8 +206,8 @@ fun TaskEditorScreen(
             repeatType = repeatType,
             repeatInterval = repeatInterval.coerceAtLeast(1),
             repeatWeekdays = repeatWeekdays,
-            attachmentPath = attachPath,
-            attachmentKind = attachKind,
+            attachmentPath = "",
+            attachmentKind = "",
             calendarEventId = base?.calendarEventId ?: 0,
             completed = base?.completed ?: false,
             completedAtEpochMs = base?.completedAtEpochMs ?: 0,
@@ -269,7 +219,7 @@ fun TaskEditorScreen(
             SubTaskEntity(taskId = 0, title = draft.title.trim(), done = draft.done, sortOrder = index)
         }.filter { it.title.isNotEmpty() }
         scope.launch {
-            repo.saveTask(entity, subEntities)
+            repo.saveTask(entity, subEntities, attachments.map { it.path to it.kind })
             onBack()
         }
     }
@@ -516,26 +466,32 @@ fun TaskEditorScreen(
 
                 SectionTitle(stringResource(R.string.field_attach))
                 Spacer(modifier = Modifier.height(8.dp))
-                if (attachPath.isNotEmpty()) {
-                    AttachmentPreview(path = attachPath, kind = attachKind)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(onClick = {
-                        val oldPath = attachPath
-                        if (oldPath.isNotBlank()) {
-                            scope.launch { withContext(Dispatchers.IO) { File(oldPath).delete() } }
+                attachments.forEachIndexed { index, draft ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (draft.kind == "image") {
+                            AttachmentThumb(path = draft.path)
+                        } else {
+                            AudioPlayerControls(path = draft.path)
                         }
-                        attachPath = ""
-                        attachKind = ""
-                    }) { Text(stringResource(R.string.remove_attachment)) }
-                } else {
-                    Row {
-                        OutlinedButton(onClick = { imageLauncher.launch(arrayOf("image/*")) }) {
-                            Text(stringResource(R.string.attach_image))
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        OutlinedButton(onClick = { audioLauncher.launch(arrayOf("audio/*")) }) {
-                            Text(stringResource(R.string.attach_audio))
-                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        TextButton(onClick = {
+                            scope.launch { withContext(Dispatchers.IO) { File(draft.path).delete() } }
+                            attachments.removeAt(index)
+                        }) { Text("×", color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+                Row {
+                    OutlinedButton(onClick = { imageLauncher.launch(arrayOf("image/*")) }) {
+                        Text(stringResource(R.string.attach_image))
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    OutlinedButton(onClick = { audioLauncher.launch(arrayOf("audio/*")) }) {
+                        Text(stringResource(R.string.attach_audio))
                     }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
@@ -600,28 +556,45 @@ fun TaskEditorScreen(
             onDismiss = { confirmDelete = false },
         )
     }
+
+    val cropPath = cropSource
+    if (cropPath != null) {
+        CropDialog(
+            sourcePath = cropPath,
+            onDismiss = {
+                scope.launch { withContext(Dispatchers.IO) { File(cropPath).delete() } }
+                cropSource = null
+            },
+            onUseOriginal = {
+                attachments.add(AttachmentDraft(System.nanoTime(), cropPath, "image"))
+                cropSource = null
+            },
+            onCropped = { croppedPath ->
+                scope.launch { withContext(Dispatchers.IO) { File(cropPath).delete() } }
+                attachments.add(AttachmentDraft(System.nanoTime(), croppedPath, "image"))
+                cropSource = null
+            },
+        )
+    }
 }
 
 @Composable
-private fun AttachmentPreview(path: String, kind: String) {
-    if (kind == "image") {
-        var bitmapState by remember(path) { mutableStateOf<Bitmap?>(null) }
-        LaunchedEffect(path) {
-            bitmapState = withContext(Dispatchers.IO) { decodeSampledFile(path) }
-        }
-        val bitmap = bitmapState
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(200.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-            )
-        }
-    } else if (kind == "audio") {
-        AudioPlayerControls(path = path)
+private fun AttachmentThumb(path: String) {
+    var bitmapState by remember(path) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(path) {
+        bitmapState = withContext(Dispatchers.IO) { decodeSampledFile(path, 200) }
+    }
+    val bitmap = bitmapState
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = null,
+            modifier = Modifier
+                .height(64.dp)
+                .clip(RoundedCornerShape(10.dp)),
+        )
+    } else {
+        Text(text = File(path).name, style = MaterialTheme.typography.bodySmall)
     }
 }
 

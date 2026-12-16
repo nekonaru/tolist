@@ -34,6 +34,11 @@ class ToListRepository(context: Context) {
     val notes: Flow<List<NoteEntity>> = db.noteDao().observeAll()
     val focusSessions: Flow<List<FocusSessionEntity>> = db.focusSessionDao().observeRecent()
     val templates: Flow<List<TemplateEntity>> = db.templateDao().observeAll()
+    val galleryImages: Flow<List<TaskAttachmentEntity>> = db.attachmentDao().observeAllImages()
+
+    fun attachmentsOf(taskId: Long): Flow<List<TaskAttachmentEntity>> = db.attachmentDao().observeByTask(taskId)
+
+    suspend fun attachments(taskId: Long): List<TaskAttachmentEntity> = db.attachmentDao().getByTask(taskId)
 
     fun tasksByDate(day: Long): Flow<List<TaskEntity>> = db.taskDao().observeByDate(day)
     fun upcoming(fromDay: Long): Flow<List<TaskEntity>> = db.taskDao().observeUpcoming(fromDay)
@@ -199,12 +204,17 @@ class ToListRepository(context: Context) {
         flags.edit().putBoolean("seeded_v1", true).apply()
     }
 
-    suspend fun saveTask(task: TaskEntity, subtasks: List<SubTaskEntity>): Long {
+    suspend fun saveTask(
+        task: TaskEntity,
+        subtasks: List<SubTaskEntity>,
+        attachments: List<Pair<String, String>> = emptyList(),
+    ): Long {
         val now = System.currentTimeMillis()
         val stamped = task.copy(
             createdAtEpochMs = if (task.id == 0L) now else task.createdAtEpochMs.takeIf { it != 0L } ?: now,
             updatedAtEpochMs = now,
         )
+        val previousAttachments = if (stamped.id > 0L) db.attachmentDao().getByTask(stamped.id) else emptyList()
         val id = db.withTransaction {
             val newId = if (stamped.id == 0L) {
                 db.taskDao().insert(stamped)
@@ -216,8 +226,16 @@ class ToListRepository(context: Context) {
             subtasks.forEachIndexed { index, sub ->
                 db.subTaskDao().insert(sub.copy(id = 0, taskId = newId, sortOrder = index))
             }
+            db.attachmentDao().deleteByTask(newId)
+            attachments.forEachIndexed { index, (path, kind) ->
+                db.attachmentDao().insert(
+                    TaskAttachmentEntity(taskId = newId, path = path, kind = kind, sortOrder = index),
+                )
+            }
             newId
         }
+        val keptPaths = attachments.map { it.first }.toSet()
+        previousAttachments.filter { it.path !in keptPaths }.forEach { deleteAttachmentFile(it.path) }
         rescheduleTask(id)
         refreshWidgets()
         syncCalendarFor(id)
@@ -225,7 +243,17 @@ class ToListRepository(context: Context) {
     }
 
     suspend fun saveTaskOnly(task: TaskEntity): Long {
-        return saveTask(task, db.subTaskDao().getByTask(task.id))
+        return saveTask(
+            task,
+            db.subTaskDao().getByTask(task.id),
+            db.attachmentDao().getByTask(task.id).map { it.path to it.kind },
+        )
+    }
+
+    suspend fun moveTaskToDate(task: TaskEntity, date: LocalDate) {
+        db.taskDao().update(task.copy(dateEpochDay = date.toEpochDay(), updatedAtEpochMs = System.currentTimeMillis()))
+        rescheduleTask(task.id)
+        refreshWidgets()
     }
 
     private suspend fun completeTaskInDb(task: TaskEntity, now: Long) {
@@ -293,6 +321,7 @@ class ToListRepository(context: Context) {
         ReminderScheduler.cancelTask(appContext, task.id)
         NotifHelper.cancelTaskNotification(appContext, task.id)
         if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
+        db.attachmentDao().getByTask(task.id).forEach { deleteAttachmentFile(it.path) }
         deleteAttachmentFile(task.attachmentPath)
         db.taskDao().deleteById(task.id)
         refreshWidgets()
@@ -318,6 +347,10 @@ class ToListRepository(context: Context) {
     }
 
     suspend fun deleteCompletedTasks() {
+        tasksOnce().filter { it.completed }.forEach { task ->
+            db.attachmentDao().getByTask(task.id).forEach { deleteAttachmentFile(it.path) }
+            deleteAttachmentFile(task.attachmentPath)
+        }
         db.taskDao().deleteCompleted()
         refreshWidgets()
     }
@@ -471,9 +504,11 @@ class ToListRepository(context: Context) {
             if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
             deleteAttachmentFile(task.attachmentPath)
         }
+        db.attachmentDao().observeAll().first().forEach { deleteAttachmentFile(it.path) }
         ReminderScheduler.cancelFocus(appContext)
         NotifHelper.cancelAll(appContext)
         db.withTransaction {
+            db.attachmentDao().deleteAll()
             db.subTaskDao().deleteAll()
             db.habitLogDao().deleteAll()
             db.taskDao().deleteAll()
@@ -535,6 +570,17 @@ class ToListRepository(context: Context) {
             }
         }
         root.put("subtasks", subtasksJson)
+
+        val attachmentsJson = JSONArray()
+        db.attachmentDao().observeAll().first().forEach { attachment ->
+            attachmentsJson.put(JSONObject().apply {
+                put("taskId", attachment.taskId)
+                put("path", File(attachment.path).name)
+                put("kind", attachment.kind)
+                put("sortOrder", attachment.sortOrder)
+            })
+        }
+        root.put("attachments", attachmentsJson)
 
         val categoriesJson = JSONArray()
         db.categoryDao().observeAll().first().forEach { category ->
@@ -644,6 +690,7 @@ class ToListRepository(context: Context) {
         val focusSessions: List<FocusSessionEntity>,
         val templates: List<TemplateEntity>,
         val routineItems: List<RoutineItemEntity>,
+        val attachments: List<TaskAttachmentEntity>,
     )
 
     private suspend fun importBackupBlocking(uri: Uri): Boolean {
@@ -693,6 +740,7 @@ class ToListRepository(context: Context) {
                 prepared.habits.forEach { db.habitDao().insert(it) }
                 prepared.tasks.forEach { db.taskDao().insert(it) }
                 prepared.subtasks.forEach { db.subTaskDao().insert(it) }
+                prepared.attachments.forEach { db.attachmentDao().insert(it) }
                 prepared.habitLogs.forEach { db.habitLogDao().insert(it) }
                 prepared.notes.forEach { db.noteDao().insert(it) }
                 prepared.focusSessions.forEach { db.focusSessionDao().insert(it) }
@@ -939,6 +987,29 @@ class ToListRepository(context: Context) {
                 )
             }
 
+            val attachmentDir = File(appContext.filesDir, "attachments")
+            val attachments = mutableListOf<TaskAttachmentEntity>()
+            val attachmentsJson = root.optJSONArray("attachments") ?: JSONArray()
+            for (i in 0 until attachmentsJson.length()) {
+                val item = attachmentsJson.getJSONObject(i)
+                val taskId = item.getLong("taskId")
+                val path = item.getString("path")
+                val kind = item.getString("kind")
+                if (taskId !in taskIds) throw IllegalArgumentException("attachment parent")
+                if (kind !in setOf("image", "audio")) throw IllegalArgumentException("attachment kind")
+                if (path.isBlank() || File(path).name != path) throw IllegalArgumentException("attachment path")
+                val file = File(attachmentDir, path)
+                if (!file.exists()) continue
+                attachments.add(
+                    TaskAttachmentEntity(
+                        taskId = taskId,
+                        path = file.absolutePath,
+                        kind = kind,
+                        sortOrder = item.optInt("sortOrder"),
+                    ),
+                )
+            }
+
             PreparedBackup(
                 categories = categories,
                 habits = habits,
@@ -949,6 +1020,7 @@ class ToListRepository(context: Context) {
                 focusSessions = focusSessions,
                 templates = templates,
                 routineItems = routineItems,
+                attachments = attachments,
             )
         } catch (e: Exception) {
             null

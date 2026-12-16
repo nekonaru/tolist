@@ -21,6 +21,7 @@ val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "se
 
 data class AppSettings(
     val skinId: String = "ocean",
+    val accentHex: Long = 0,
     val darkMode: String = "SYSTEM",
     val snoozeMinutes: Int = 10,
     val alarmSoundUri: String = "",
@@ -34,6 +35,7 @@ data class AppSettings(
 
 class PreferencesRepository(private val context: Context) {
     private val skinKey = stringPreferencesKey("skin_id")
+    private val accentKey = longPreferencesKey("accent_hex")
     private val darkModeKey = stringPreferencesKey("dark_mode")
     private val snoozeKey = intPreferencesKey("snooze_minutes")
     private val alarmSoundKey = stringPreferencesKey("alarm_sound_uri")
@@ -47,6 +49,7 @@ class PreferencesRepository(private val context: Context) {
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
             skinId = prefs[skinKey] ?: "ocean",
+            accentHex = prefs[accentKey] ?: 0L,
             darkMode = prefs[darkModeKey] ?: "SYSTEM",
             snoozeMinutes = prefs[snoozeKey] ?: 10,
             alarmSoundUri = prefs[alarmSoundKey] ?: "",
@@ -62,6 +65,8 @@ class PreferencesRepository(private val context: Context) {
     suspend fun current(): AppSettings = settings.first()
 
     suspend fun setSkinId(value: String) = context.dataStore.edit { it[skinKey] = value }
+
+    suspend fun setAccentHex(value: Long) = context.dataStore.edit { it[accentKey] = value }
 
     suspend fun setDarkMode(value: String) = context.dataStore.edit { it[darkModeKey] = value }
 
