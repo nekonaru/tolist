@@ -27,7 +27,13 @@ def extract_block(path: Path, version: str) -> tuple[str, str]:
     while block and not block[-1].strip():
         block.pop()
     summary = block[0].strip()
-    rest = "\n".join(block[1:]).strip("\n")
+    # Changelog sections are h3 under the version heading. Release notes keep
+    # the summary as the only h1, so sections are promoted to h2.
+    rest_lines = [
+        ("## " + line[4:]) if line.startswith("### ") else line
+        for line in block[1:]
+    ]
+    rest = "\n".join(rest_lines).strip("\n")
     return summary, rest
 
 
