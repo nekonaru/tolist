@@ -2,6 +2,20 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v1.1.0
+
+Two more widgets and a privacy improvement for the PIN lock.
+
+### New features
+
+- **Task count widget.** Shows the open tasks for today plus an overdue count.
+- **Week widget.** Shows this week with the task count per day, repeating tasks included.
+- **Hidden previews while locked.** Screenshots and the app switcher preview are blocked, and notifications hide their content, while a PIN is set.
+
+### Improvements
+
+- **Four widget types.** Today, quick capture, task count and week, all refreshed when tasks change.
+
 ## v1.0.1
 
 The language can now be switched inside the app, and the project has its own logo.

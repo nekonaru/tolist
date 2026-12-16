@@ -4,6 +4,9 @@
     <string name="widget_today_title">Today</string>
     <string name="widget_empty">Nothing planned. Tap + Task to add one.</string>
     <string name="widget_add_task">+ Task</string>
+    <string name="widget_count_title">To do</string>
+    <string name="widget_count_overdue">%1$d overdue</string>
+    <string name="widget_week_title">This week</string>
     <string name="widget_quick_title">tolist</string>
     <string name="widget_quick_subtitle">Tap to add a task</string>
     <string name="notif_channel_reminders">Task reminders</string>

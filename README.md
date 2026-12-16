@@ -122,6 +122,8 @@
 |---------|-------------|
 | **Today widget** | Today's tasks, a date header, and a button that opens the task editor |
 | **Quick capture widget** | One tap opens a new task |
+| **Task count widget** | Open tasks for today plus an overdue count |
+| **Week widget** | This week at a glance, with the task count per day |
 | **Launcher shortcuts** | New task and open Today, from a long press on the icon |
 
 ### Reminders
@@ -140,7 +142,7 @@
 |---------|-------------|
 | **Fully offline** | No internet permission at all |
 | **No account** | No login, no ads, no billing. Every feature and theme is free |
-| **PIN lock** | Optional 4 to 6 digit lock, hashed with PBKDF2, with attempt backoff and a confirmed reset path |
+| **PIN lock** | Optional 4 to 6 digit lock, hashed with PBKDF2, with attempt backoff, a confirmed reset path, and hidden previews while locked |
 | **Backup and restore** | Export everything as one JSON file, import it with full validation |
 | **8 themes** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee and Mono, each in light and dark, or follow the system |
 | **English and Indonesian UI** | Switch language inside the app, English is the source language |

@@ -122,6 +122,8 @@
 |---------|-------------|
 | **Widget Hari ini** | Tugas hari ini, judul tanggal, dan tombol yang membuka editor tugas |
 | **Widget input cepat** | Satu ketukan membuka tugas baru |
+| **Widget jumlah tugas** | Tugas terbuka hari ini plus jumlah yang terlewat |
+| **Widget minggu** | Seminggu sekilas, dengan jumlah tugas per hari |
 | **Pintasan launcher** | Tugas baru dan buka Hari ini, dari tekan lama ikon |
 
 ### Pengingat
@@ -140,7 +142,7 @@
 |---------|-------------|
 | **Sepenuhnya offline** | Tanpa izin internet sama sekali |
 | **Tanpa akun** | Tanpa login, iklan atau pembayaran. Semua fitur dan tema gratis |
-| **Kunci PIN** | Kunci opsional 4 sampai 6 digit, di-hash dengan PBKDF2, dengan jeda setelah salah dan jalur reset yang dikonfirmasi |
+| **Kunci PIN** | Kunci opsional 4 sampai 6 digit, di-hash dengan PBKDF2, dengan jeda setelah salah, jalur reset yang dikonfirmasi, dan pratinjau tersembunyi saat terkunci |
 | **Cadangan dan pulihkan** | Ekspor semua data sebagai satu file JSON, impor dengan validasi penuh |
 | **8 tema** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee dan Mono, masing-masing terang dan gelap, atau ikuti sistem |
 | **UI Inggris dan Indonesia** | Ganti bahasa di dalam aplikasi, bahasa Inggris adalah bahasa sumber |
