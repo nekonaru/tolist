@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -115,23 +116,44 @@ fun TaskCard(
 ) {
     val subtasks by repo.subtasksOf(task.id).collectAsState(initial = emptyList())
     val doneSubs = subtasks.count { it.done }
-    val cardColor = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surface
-    }
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val cardColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        animationSpec = androidx.compose.animation.core.tween(Motion.Medium),
+        label = "cardColor",
+    )
+    val accent = category?.colorHex?.toComposeColor() ?: MaterialTheme.colorScheme.primary
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 5.dp)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .pressScale(interaction)
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 0.dp else 1.dp),
+        shape = RoundedCornerShape(18.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.Top,
         ) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(accent),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
             if (selectionMode) {
                 Box(
                     modifier = Modifier
@@ -246,24 +268,9 @@ fun TodayScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        HeroHeader(openCount = todayOpen, doneCount = todayDone)
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(text = "tolist", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-            Text(
-                text = formatDate(today),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (!searching && filter == TaskFilter.TODAY) {
-                Text(
-                    text = stringResource(R.string.today_summary, todayOpen, todayDone),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (showSearch) {
                     OutlinedTextField(
@@ -665,7 +672,7 @@ fun SmartCreateScreen(
         stringResource(R.string.smart_example_3),
         stringResource(R.string.smart_example_4),
     )
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
         ScreenHeader(title = stringResource(R.string.smart_title), onBack = onBack)
         LazyColumn(
             modifier = Modifier

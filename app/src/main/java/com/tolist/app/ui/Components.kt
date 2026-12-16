@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -34,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -130,8 +133,16 @@ fun AppChip(
     modifier: Modifier = Modifier,
     dotColor: Color? = null,
 ) {
-    val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+    val bg by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+        animationSpec = androidx.compose.animation.core.tween(Motion.Medium),
+        label = "chipBackground",
+    )
+    val fg by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = androidx.compose.animation.core.tween(Motion.Medium),
+        label = "chipContent",
+    )
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
@@ -154,6 +165,97 @@ fun AppChip(
 }
 
 @Composable
+fun DayProgressRing(done: Int, total: Int, modifier: Modifier = Modifier) {
+    val fraction = if (total <= 0) 0f else done.toFloat() / total.toFloat()
+    val animated by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = androidx.compose.animation.core.tween(Motion.Slow, easing = Motion.StandardEasing),
+        label = "dayRing",
+    )
+    val track = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.25f)
+    val fill = MaterialTheme.colorScheme.onPrimary
+    Box(modifier = modifier.size(58.dp), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = 5.dp.toPx()
+            val inset = stroke / 2f
+            val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+            drawArc(
+                color = track,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                size = arcSize,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            )
+            drawArc(
+                color = fill,
+                startAngle = -90f,
+                sweepAngle = 360f * animated,
+                useCenter = false,
+                topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                size = arcSize,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            )
+        }
+        Text(
+            text = "$done/$total",
+            color = fill,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+fun HeroHeader(openCount: Int, doneCount: Int, modifier: Modifier = Modifier) {
+    val hour = java.time.LocalTime.now().hour
+    val greetingRes = when (hour) {
+        in 5..11 -> R.string.greet_morning
+        in 12..16 -> R.string.greet_afternoon
+        in 17..22 -> R.string.greet_evening
+        else -> R.string.greet_night
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+            .background(
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primary,
+                        MaterialTheme.colorScheme.secondary,
+                    ),
+                ),
+            )
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(greetingRes),
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Text(
+                    text = "tolist",
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = formatDate(LocalDate.now()),
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            DayProgressRing(done = doneCount, total = openCount + doneCount)
+        }
+    }
+}
+
+@Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
@@ -172,9 +274,23 @@ fun EmptyState(title: String, body: String, actionLabel: String? = null, onActio
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val infinite = androidx.compose.animation.core.rememberInfiniteTransition(label = "empty")
+        val pulse by infinite.animateFloat(
+            initialValue = 0.92f,
+            targetValue = 1.04f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = androidx.compose.animation.core.tween(1600, easing = Motion.StandardEasing),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+            ),
+            label = "emptyPulse",
+        )
         Box(
             modifier = Modifier
                 .size(56.dp)
+                .graphicsLayer {
+                    scaleX = pulse
+                    scaleY = pulse
+                }
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
@@ -314,19 +430,44 @@ fun TaskMetaLine(task: TaskEntity, categoryName: String?) {
 
 @Composable
 fun CircleCheck(completed: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val bg = if (completed) color else Color.Transparent
-    val borderColor = if (completed) color else color.copy(alpha = 0.55f)
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val fill by androidx.compose.animation.animateColorAsState(
+        targetValue = if (completed) color else Color.Transparent,
+        animationSpec = androidx.compose.animation.core.tween(Motion.Medium),
+        label = "checkFill",
+    )
+    val borderColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (completed) color else color.copy(alpha = 0.55f),
+        animationSpec = androidx.compose.animation.core.tween(Motion.Medium),
+        label = "checkBorder",
+    )
+    val checkScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (completed) 1f else 0f,
+        animationSpec = Motion.BouncySpring,
+        label = "checkScale",
+    )
     Box(
         modifier = modifier
             .size(26.dp)
             .clip(CircleShape)
-            .background(bg)
+            .background(fill)
             .border(2.dp, borderColor, CircleShape)
-            .clickable { onClick() },
+            .clickable {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                onClick()
+            },
         contentAlignment = Alignment.Center,
     ) {
-        if (completed) {
-            Text(text = "✓", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-        }
+        Text(
+            text = "✓",
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.graphicsLayer {
+                scaleX = checkScale
+                scaleY = checkScale
+                alpha = checkScale
+            },
+        )
     }
 }

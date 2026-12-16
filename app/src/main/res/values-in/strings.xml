@@ -59,6 +59,10 @@
     <string name="none_word">Tidak ada</string>
     <string name="meta_reminder">Pengingat aktif</string>
 
+    <string name="greet_morning">Selamat pagi</string>
+    <string name="greet_afternoon">Selamat siang</string>
+    <string name="greet_evening">Selamat malam</string>
+    <string name="greet_night">Masih bangun? Pelan-pelan saja</string>
     <string name="seg_today">Hari ini</string>
     <string name="seg_upcoming">Mendatang</string>
     <string name="seg_completed">Selesai</string>
@@ -230,6 +234,7 @@
     <string name="focus_tone">Nada tenang</string>
     <string name="focus_saved">Sesi tersimpan</string>
     <string name="focus_duration_label">Durasi</string>
+    <string name="focus_in_progress">Sedang fokus</string>
 
     <string name="notes_title">Catatan</string>
     <string name="add_note">Tambah catatan</string>
