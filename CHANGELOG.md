@@ -2,6 +2,23 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v1.2.0
+
+Richer media handling, a gallery, an end-of-day review and a custom accent color.
+
+### New features
+
+- **Multiple attachments.** A task can now hold several photos and audio clips, stored in a dedicated table with a database migration from v1.
+- **Photo crop.** Pick a photo, then crop it with free, 1:1, 4:3 or 16:9 presets before attaching.
+- **Gallery.** Every photo attached to a task in one grid, with a full-screen viewer.
+- **Today review.** See what is done, still to do and overdue, then move unfinished tasks to tomorrow in one tap.
+- **Custom accent color.** Override the theme's main color with any of the eight palette colors.
+
+### Improvements
+
+- **Cleaner storage.** Attachment files are deleted when a task, its attachment, or all data is removed.
+- **Attachments in backups.** Backup files now carry attachment metadata, and only files that still exist are restored.
+
 ## v1.1.0
 
 Two more widgets and a privacy improvement for the PIN lock.

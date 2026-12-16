@@ -98,6 +98,33 @@ interface SubTaskDao {
 }
 
 @Dao
+interface AttachmentDao {
+    @Query("SELECT * FROM attachments WHERE taskId = :taskId ORDER BY sortOrder ASC, id ASC")
+    fun observeByTask(taskId: Long): Flow<List<TaskAttachmentEntity>>
+
+    @Query("SELECT * FROM attachments WHERE taskId = :taskId ORDER BY sortOrder ASC, id ASC")
+    suspend fun getByTask(taskId: Long): List<TaskAttachmentEntity>
+
+    @Query("SELECT attachments.* FROM attachments INNER JOIN tasks ON tasks.id = attachments.taskId WHERE attachments.kind = 'image' ORDER BY attachments.id DESC")
+    fun observeAllImages(): Flow<List<TaskAttachmentEntity>>
+
+    @Query("SELECT * FROM attachments")
+    fun observeAll(): Flow<List<TaskAttachmentEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(attachment: TaskAttachmentEntity): Long
+
+    @Query("DELETE FROM attachments WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM attachments WHERE taskId = :taskId")
+    suspend fun deleteByTask(taskId: Long)
+
+    @Query("DELETE FROM attachments")
+    suspend fun deleteAll()
+}
+
+@Dao
 interface CategoryDao {
     @Query("SELECT * FROM categories ORDER BY sortOrder ASC, id ASC")
     fun observeAll(): Flow<List<CategoryEntity>>

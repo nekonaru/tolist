@@ -81,6 +81,15 @@ object Skins {
     fun dark(id: String): ColorScheme = darkScheme(byId(id))
 }
 
+private fun ColorScheme.withAccent(accent: Color, dark: Boolean): ColorScheme {
+    return copy(
+        primary = accent,
+        onPrimary = if (dark) Color(0xFF0B1220) else Color.White,
+        primaryContainer = lerp(accent, if (dark) Color.Black else Color.White, if (dark) 0.45f else 0.82f),
+        onPrimaryContainer = if (dark) Color.White else lerp(accent, Color.Black, 0.35f),
+    )
+}
+
 @Composable
 fun ToListTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val dark = when (settings.darkMode) {
@@ -88,6 +97,11 @@ fun ToListTheme(settings: AppSettings, content: @Composable () -> Unit) {
         "DARK" -> true
         else -> isSystemInDarkTheme()
     }
-    val scheme = if (dark) Skins.dark(settings.skinId) else Skins.light(settings.skinId)
+    val base = if (dark) Skins.dark(settings.skinId) else Skins.light(settings.skinId)
+    val scheme = if (settings.accentHex != 0L) {
+        base.withAccent(Color(settings.accentHex), dark)
+    } else {
+        base
+    }
     MaterialTheme(colorScheme = scheme, content = content)
 }

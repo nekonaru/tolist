@@ -93,6 +93,8 @@ fun MoreScreen(
     onOpenThemes: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSmart: () -> Unit,
+    onOpenGallery: () -> Unit,
+    onOpenTodayReview: () -> Unit,
 ) {
     val context = LocalContext.current
     val versionName = remember {
@@ -106,7 +108,9 @@ fun MoreScreen(
         Triple("✎", R.string.more_templates, onOpenTemplates),
         Triple("☰", R.string.more_notes, onOpenNotes),
         Triple("◎", R.string.more_perfect_day, onOpenPerfectDay),
-        Triple("▦", R.string.nav_calendar, onOpenSmart),
+        Triple("✓", R.string.more_today_review, onOpenTodayReview),
+        Triple("▤", R.string.more_gallery, onOpenGallery),
+        Triple("✦", R.string.more_smart, onOpenSmart),
         Triple("●", R.string.more_categories, onOpenCategories),
         Triple("◐", R.string.more_themes, onOpenThemes),
         Triple("⚙", R.string.settings_title, onOpenSettings),
@@ -175,6 +179,31 @@ fun ThemesScreen(repo: ToListRepository, settings: AppSettings, onBack: () -> Un
                 AppChip(stringResource(R.string.dark_dark), settings.darkMode == "DARK", {
                     scope.launch { repo.prefs.setDarkMode("DARK") }
                 })
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            SectionTitle(stringResource(R.string.accent_color_label))
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                AppChip(
+                    text = stringResource(R.string.accent_default),
+                    selected = settings.accentHex == 0L,
+                    onClick = { scope.launch { repo.prefs.setAccentHex(0L) } },
+                )
+                paletteColors.forEach { colorValue ->
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(colorValue.toComposeColor())
+                            .border(
+                                if (settings.accentHex == colorValue) 3.dp else 0.dp,
+                                MaterialTheme.colorScheme.onSurface,
+                                CircleShape,
+                            )
+                            .clickable { scope.launch { repo.prefs.setAccentHex(colorValue) } },
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(18.dp))
         }

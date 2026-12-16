@@ -46,6 +46,19 @@ data class SubTaskEntity(
     val sortOrder: Int = 0,
 )
 
+@Entity(
+    tableName = "attachments",
+    foreignKeys = [ForeignKey(entity = TaskEntity::class, parentColumns = arrayOf("id"), childColumns = arrayOf("taskId"), onDelete = ForeignKey.CASCADE)],
+    indices = [Index("taskId")],
+)
+data class TaskAttachmentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val taskId: Long,
+    val path: String,
+    val kind: String,
+    val sortOrder: Int = 0,
+)
+
 @Entity(tableName = "categories")
 data class CategoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
