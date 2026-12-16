@@ -8,6 +8,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.dp
 import com.tolist.app.data.AppSettings
 
 data class Skin(
@@ -128,6 +129,35 @@ private fun ColorScheme.withAccent(accent: Color, dark: Boolean): ColorScheme {
     )
 }
 
+private val ToListShapes = androidx.compose.material3.Shapes(
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+)
+
+private val ToListTypography = androidx.compose.material3.Typography().let { base ->
+    base.copy(
+        displaySmall = base.displaySmall.copy(
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            letterSpacing = androidx.compose.ui.unit.TextUnit(-0.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+        ),
+        headlineMedium = base.headlineMedium.copy(
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        ),
+        titleLarge = base.titleLarge.copy(
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        ),
+        titleMedium = base.titleMedium.copy(
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        ),
+        labelLarge = base.labelLarge.copy(
+            letterSpacing = androidx.compose.ui.unit.TextUnit(0.2f, androidx.compose.ui.unit.TextUnitType.Sp),
+        ),
+    )
+}
+
 @Composable
 fun ToListTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val dark = when (settings.darkMode) {
@@ -142,5 +172,10 @@ fun ToListTheme(settings: AppSettings, content: @Composable () -> Unit) {
     } else {
         base
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(
+        colorScheme = scheme,
+        shapes = ToListShapes,
+        typography = ToListTypography,
+        content = content,
+    )
 }

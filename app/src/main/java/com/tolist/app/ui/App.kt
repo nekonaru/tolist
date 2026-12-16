@@ -6,12 +6,21 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +28,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -239,38 +249,7 @@ private fun ToListAppContent(
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = tab == MainTab.TODAY,
-                    onClick = { tab = MainTab.TODAY },
-                    icon = { Text("✓", style = MaterialTheme.typography.titleMedium) },
-                    label = { Text(stringResource(R.string.nav_today)) },
-                )
-                NavigationBarItem(
-                    selected = tab == MainTab.CALENDAR,
-                    onClick = { tab = MainTab.CALENDAR },
-                    icon = { Text("▦", style = MaterialTheme.typography.titleMedium) },
-                    label = { Text(stringResource(R.string.nav_calendar)) },
-                )
-                NavigationBarItem(
-                    selected = tab == MainTab.HABITS,
-                    onClick = { tab = MainTab.HABITS },
-                    icon = { Text("◎", style = MaterialTheme.typography.titleMedium) },
-                    label = { Text(stringResource(R.string.nav_habits)) },
-                )
-                NavigationBarItem(
-                    selected = tab == MainTab.FOCUS,
-                    onClick = { tab = MainTab.FOCUS },
-                    icon = { Text("◷", style = MaterialTheme.typography.titleMedium) },
-                    label = { Text(stringResource(R.string.nav_focus)) },
-                )
-                NavigationBarItem(
-                    selected = tab == MainTab.MORE,
-                    onClick = { tab = MainTab.MORE },
-                    icon = { Text("•••", style = MaterialTheme.typography.titleMedium) },
-                    label = { Text(stringResource(R.string.nav_more)) },
-                )
-            }
+            ToListBottomBar(current = tab) { target -> tab = target }
         },
     ) { padding ->
         Box(
@@ -374,6 +353,83 @@ private fun ToListAppContent(
 }
 
 @Composable
+private fun ToListBottomBar(current: MainTab, onSelect: (MainTab) -> Unit) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val tabs = listOf(
+        Triple(MainTab.TODAY, "✓", R.string.nav_today),
+        Triple(MainTab.CALENDAR, "▦", R.string.nav_calendar),
+        Triple(MainTab.HABITS, "◎", R.string.nav_habits),
+        Triple(MainTab.FOCUS, "◷", R.string.nav_focus),
+        Triple(MainTab.MORE, "•••", R.string.nav_more),
+    )
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 3.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEach { (target, glyph, labelRes) ->
+                val selected = current == target
+                val pill by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        androidx.compose.ui.graphics.Color.Transparent
+                    },
+                    animationSpec = androidx.compose.animation.core.tween(Motion.Medium),
+                    label = "navPill",
+                )
+                val content by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = androidx.compose.animation.core.tween(Motion.Medium),
+                    label = "navContent",
+                )
+                val scale by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (selected) 1.06f else 1f,
+                    animationSpec = Motion.GentleSpring,
+                    label = "navScale",
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(pill)
+                        .clickable {
+                            if (!selected) {
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                onSelect(target)
+                            }
+                        }
+                        .padding(vertical = 6.dp)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(text = glyph, color = content, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = stringResource(labelRes),
+                        color = content,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun LockScreen(
     settings: AppSettings,
     onCheckPin: (String) -> Boolean,
@@ -396,6 +452,7 @@ private fun LockScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .systemBarsPadding()
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

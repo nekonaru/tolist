@@ -2,6 +2,26 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v1.6.0
+
+Pembaruan visual dan gerak yang modern di seluruh aplikasi.
+
+### Fitur baru
+
+- **Header hero bergradien.** Hari ini dibuka dengan sapaan sesuai waktu dan ring progres harian yang beranimasi.
+- **Navigasi bawah beranimasi.** Tab terpilih mendapat pil ber-pegas dan transisi warna, dengan getaran haptic ringan.
+- **Ring progres fokus.** Timer fokus kini berupa ring gradien melingkar dengan sapuan beranimasi dan hitungan di tengahnya.
+- **Splash beranimasi.** Splash singkat bermerek tolist yang membesar lalu memudar ke aplikasi.
+
+### Peningkatan
+
+- **Satu bahasa gerak.** Preset pegas dan tween bersama menjaga semua transisi konsisten, dan centang daftar muncul dengan pegas.
+- **Kartu tugas didesain ulang.** Bar warna kategori, sudut lebih lembut, umpan balik tekan, elevasi dan perubahan warna beranimasi.
+- **Chip beranimasi.** Filter terpilih memudar antar state, tidak lagi melompat.
+- **Empty state yang hidup.** Ilustrasi kosong bernapas lembut, tidak diam.
+- **Edge-to-edge yang benar.** Konten menghormati system bar di semua layar, termasuk editor dan layar kunci, dan predictive back diaktifkan.
+- **Skala tipe dan bentuk.** Skala tipografi dan bentuk Material 3 yang disetel untuk rasa lebih native.
+
 ## v1.5.0
 
 Buat aplikasi ini milikmu dengan tema yang kamu rancang sendiri.

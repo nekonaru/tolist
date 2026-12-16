@@ -6,6 +6,8 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,6 +32,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         handleIntent(intent)
         lifecycleScope.launch {
@@ -54,20 +57,39 @@ class MainActivity : ComponentActivity() {
             )
         }
         setContent {
-            ToListApp(
-                repo = repo,
-                pendingTaskId = pendingTaskId,
-                pendingAction = pendingAction,
-                pendingFocus = pendingFocus,
-                onConsumePending = {
-                    pendingTaskId = 0L
-                    pendingAction = null
-                    pendingFocus = false
-                    intent?.removeExtra(ReminderIntents.EXTRA_TASK_ID)
-                    intent?.removeExtra("shortcut_action")
-                    intent?.removeExtra("open_focus")
-                },
-            )
+            var showSplash by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(650)
+                showSplash = false
+            }
+            androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
+                // Splash sits above the app until it fades out.
+                ToListApp(
+                    repo = repo,
+                    pendingTaskId = pendingTaskId,
+                    pendingAction = pendingAction,
+                    pendingFocus = pendingFocus,
+                    onConsumePending = {
+                        pendingTaskId = 0L
+                        pendingAction = null
+                        pendingFocus = false
+                        intent?.removeExtra(ReminderIntents.EXTRA_TASK_ID)
+                        intent?.removeExtra("shortcut_action")
+                        intent?.removeExtra("open_focus")
+                    },
+                )
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showSplash,
+                    exit = androidx.compose.animation.fadeOut(
+                        androidx.compose.animation.core.tween(320),
+                    ) + androidx.compose.animation.scaleOut(
+                        targetScale = 1.06f,
+                        animationSpec = androidx.compose.animation.core.tween(320),
+                    ),
+                ) {
+                    com.tolist.app.ui.SplashScreen()
+                }
+            }
         }
     }
 

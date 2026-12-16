@@ -2,6 +2,26 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v1.6.0
+
+A modern visual and motion refresh across the whole app.
+
+### New features
+
+- **Gradient hero header.** Today opens with a greeting that follows the time of day and an animated day progress ring.
+- **Animated bottom navigation.** The selected tab gets a springy pill and a color transition, with a light haptic tick.
+- **Focus progress ring.** The focus timer is now a circular gradient ring with an animated sweep and the countdown in the middle.
+- **Animated splash.** A short branded splash with the tolist mark scales and fades into the app.
+
+### Improvements
+
+- **One motion language.** Shared spring and tween presets keep every transition consistent, and list checkmarks pop with a spring.
+- **Redesigned task cards.** Category color bar, softer corners, press feedback, elevation and animated color changes.
+- **Animated chips.** Selected filters fade between states instead of snapping.
+- **Living empty states.** The empty illustration breathes gently instead of sitting still.
+- **Edge-to-edge done right.** Content now respects system bars on every screen, including the editor and lock screen, and predictive back is enabled.
+- **Type and shape scale.** A tuned Material 3 typography and shape scale for a more native feel.
+
 ## v1.5.0
 
 Make the app yours with a theme you design yourself.

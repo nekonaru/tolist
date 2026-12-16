@@ -547,17 +547,13 @@ fun FocusScreen(
                     AppChip(stringResource(R.string.focus_tone), ambient == "TONE", { ambient = "TONE" })
                 }
                 Spacer(modifier = Modifier.height(22.dp))
-                Text(
-                    text = remainingText,
-                    style = MaterialTheme.typography.displayLarge,
-                    fontWeight = FontWeight.Bold,
+                FocusRing(
+                    progress = progress,
+                    remainingText = remainingText,
+                    active = started,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth().height(8.dp),
-                )
+                Spacer(modifier = Modifier.height(12.dp))
                 if (message.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
@@ -648,6 +644,66 @@ fun FocusScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FocusRing(progress: Float, remainingText: String, active: Boolean, modifier: Modifier = Modifier) {
+    val animated by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = androidx.compose.animation.core.tween(Motion.Slow, easing = Motion.StandardEasing),
+        label = "focusRing",
+    )
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    Box(modifier = modifier.size(240.dp), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = 14.dp.toPx()
+            val inset = stroke / 2f
+            val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+            val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+            drawArc(
+                color = track,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke),
+            )
+            if (animated > 0.001f) {
+                drawArc(
+                    brush = androidx.compose.ui.graphics.Brush.sweepGradient(
+                        listOf(primary, secondary, primary),
+                    ),
+                    startAngle = -90f,
+                    sweepAngle = 360f * animated,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        stroke,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                    ),
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = remainingText,
+                style = MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.Bold,
+                color = primary,
+            )
+            if (active) {
+                Text(
+                    text = stringResource(R.string.focus_in_progress),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
