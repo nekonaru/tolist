@@ -39,6 +39,7 @@ data class AppSettings(
     val customPrimaryHex: Long = 0,
     val customBackgroundHex: Long = 0,
     val customThemeName: String = "",
+    val amoled: Boolean = false,
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -61,6 +62,7 @@ class PreferencesRepository(private val context: Context) {
     private val customPrimaryKey = longPreferencesKey("custom_primary_hex")
     private val customBackgroundKey = longPreferencesKey("custom_background_hex")
     private val customNameKey = stringPreferencesKey("custom_theme_name")
+    private val amoledKey = booleanPreferencesKey("amoled")
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
@@ -83,8 +85,11 @@ class PreferencesRepository(private val context: Context) {
             customPrimaryHex = prefs[customPrimaryKey] ?: 0L,
             customBackgroundHex = prefs[customBackgroundKey] ?: 0L,
             customThemeName = prefs[customNameKey] ?: "",
+            amoled = prefs[amoledKey] ?: false,
         )
     }
+
+    suspend fun setAmoled(value: Boolean) = context.dataStore.edit { it[amoledKey] = value }
 
     suspend fun setCustomTheme(name: String, primaryHex: Long, backgroundHex: Long) = context.dataStore.edit {
         it[customNameKey] = name

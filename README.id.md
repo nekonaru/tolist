@@ -150,7 +150,7 @@
 | **Tanpa akun** | Tanpa login, iklan atau pembayaran. Semua fitur dan tema gratis |
 | **Kunci PIN** | Kunci opsional 4 sampai 6 digit, di-hash dengan PBKDF2, dengan jeda setelah salah, jalur reset yang dikonfirmasi, dan pratinjau tersembunyi saat terkunci |
 | **Cadangan dan pulihkan** | Ekspor semua data sebagai satu file ZIP (JSON plus lampiran), impor dengan validasi penuh |
-| **8 tema plus kustom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee dan Mono, masing-masing terang dan gelap, atau ikuti sistem, plus warna aksen kustom dan tema kustom yang kamu rancang sendiri |
+| **8 tema plus kustom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee dan Mono, masing-masing terang dan gelap, atau ikuti sistem, plus warna aksen kustom, tema kustom yang kamu rancang sendiri, dan mode hitam pekat AMOLED |
 | **UI Inggris dan Indonesia** | Ganti bahasa di dalam aplikasi, bahasa Inggris adalah bahasa sumber |
 
 ---
