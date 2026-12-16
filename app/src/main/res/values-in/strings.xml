@@ -201,6 +201,10 @@
 
     <string name="settings_title">Pengaturan</string>
     <string name="settings_appearance">Tampilan</string>
+    <string name="settings_language">Bahasa</string>
+    <string name="lang_system">Sistem</string>
+    <string name="lang_english">English</string>
+    <string name="lang_indonesian">Bahasa Indonesia</string>
     <string name="settings_reminders">Pengingat</string>
     <string name="settings_lock">Kunci aplikasi</string>
     <string name="settings_calendar">Kalender perangkat</string>

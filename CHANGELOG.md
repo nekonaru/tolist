@@ -2,6 +2,19 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v1.0.1
+
+The language can now be switched inside the app, and the project has its own logo.
+
+### New features
+
+- **In-app language.** Pick System, English or Bahasa Indonesia in Settings. The choice is remembered and applied immediately.
+- **Original logo.** A checklist mark for the README header.
+
+### Improvements
+
+- **Clearer language docs.** The README now explains that widgets and notifications follow the device language.
+
 ## v1.0.0
 
 The first release: a fully offline to-do list with habits, focus sessions, notes, templates and widgets, with every feature free.

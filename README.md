@@ -1,4 +1,5 @@
 <div align="center">
+  <img src="assets/tolist-mark.png" alt="tolist logo" width="120" />
   <h1>tolist: Offline To-do List and Daily Planner</h1>
   <p><b>Plan tasks, habits, focus sessions and reminders in one calm list,<br/>
   with a month calendar, home screen widgets and a natural language quick capture.</b></p>
@@ -142,7 +143,7 @@
 | **PIN lock** | Optional 4 to 6 digit lock, hashed with PBKDF2, with attempt backoff and a confirmed reset path |
 | **Backup and restore** | Export everything as one JSON file, import it with full validation |
 | **8 themes** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee and Mono, each in light and dark, or follow the system |
-| **English and Indonesian UI** | English by default, Bahasa Indonesia follows the device language |
+| **English and Indonesian UI** | Switch language inside the app, English is the source language |
 
 ---
 
@@ -254,12 +255,13 @@ The result is at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Display Language
 
-The app UI is available in **English** (default) and **Bahasa Indonesia**. There is no language switch inside the app yet: Android picks the language from the device settings.
+The app UI is available in **English** and **Bahasa Indonesia**.
 
-1. Open the Android **Settings** app
-2. Go to **System**, then **Languages and input**
-3. Set the device language to English or Bahasa Indonesia
-4. Reopen tolist
+1. Open **More**, then **Settings**
+2. Under **Language**, pick **System**, **English** or **Bahasa Indonesia**
+3. The app restarts itself in the chosen language and remembers it
+
+**System** follows the device language. English is the source language. Widgets and system notifications follow the device language, not the in-app choice.
 
 ---
 
@@ -280,7 +282,9 @@ tolist/
 │       │   │   └── widget/           # home screen widgets
 │       │   └── res/                  # strings (English, Indonesian), layouts, icons
 │       └── test/java/com/tolist/app/ # repeat, parser and habit unit tests
-├── assets/screenshots/               # README screenshots
+├── assets/
+│   ├── tolist-mark.png               # README header logo
+│   └── screenshots/                  # README screenshots
 ├── scripts/make_release_notes.py      # builds the bilingual release body from the changelogs
 ├── gradle/libs.versions.toml          # pinned dependency versions
 ├── .github/workflows/ci.yml           # tests, lint, debug and release APK

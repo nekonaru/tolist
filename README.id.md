@@ -1,4 +1,5 @@
 <div align="center">
+  <img src="assets/tolist-mark.png" alt="Logo tolist" width="120" />
   <h1>tolist: Daftar Tugas dan Perencana Harian Offline</h1>
   <p><b>Rencanakan tugas, kebiasaan, sesi fokus dan pengingat dalam satu daftar yang tenang,<br/>
   dengan kalender bulanan, widget layar utama dan input cepat bahasa alami.</b></p>
@@ -142,7 +143,7 @@
 | **Kunci PIN** | Kunci opsional 4 sampai 6 digit, di-hash dengan PBKDF2, dengan jeda setelah salah dan jalur reset yang dikonfirmasi |
 | **Cadangan dan pulihkan** | Ekspor semua data sebagai satu file JSON, impor dengan validasi penuh |
 | **8 tema** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee dan Mono, masing-masing terang dan gelap, atau ikuti sistem |
-| **UI Inggris dan Indonesia** | Inggris sebagai bawaan, Bahasa Indonesia mengikuti bahasa perangkat |
+| **UI Inggris dan Indonesia** | Ganti bahasa di dalam aplikasi, bahasa Inggris adalah bahasa sumber |
 
 ---
 
@@ -254,12 +255,13 @@ Hasilnya ada di `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Bahasa Tampilan
 
-UI aplikasi tersedia dalam **Bahasa Inggris** (bawaan) dan **Bahasa Indonesia**. Belum ada tombol ganti bahasa di dalam aplikasi: Android memilih bahasa dari pengaturan perangkat.
+UI aplikasi tersedia dalam **Bahasa Inggris** dan **Bahasa Indonesia**.
 
-1. Buka aplikasi **Pengaturan** Android
-2. Masuk ke **Sistem**, lalu **Bahasa dan masukan**
-3. Atur bahasa perangkat ke Inggris atau Indonesia
-4. Buka ulang tolist
+1. Buka **Lainnya**, lalu **Pengaturan**
+2. Di bagian **Bahasa**, pilih **Sistem**, **English** atau **Bahasa Indonesia**
+3. Aplikasi memuat ulang dirinya dalam bahasa pilihan dan mengingatnya
+
+**Sistem** mengikuti bahasa perangkat. Bahasa Inggris adalah bahasa sumber. Widget dan notifikasi sistem mengikuti bahasa perangkat, bukan pilihan di aplikasi.
 
 ---
 
@@ -280,7 +282,9 @@ tolist/
 │       │   │   └── widget/           # widget layar utama
 │       │   └── res/                  # string (Inggris, Indonesia), layout, ikon
 │       └── test/java/com/tolist/app/ # unit test pengulangan, parser dan kebiasaan
-├── assets/screenshots/               # tangkapan layar untuk README
+├── assets/
+│   ├── tolist-mark.png               # logo header README
+│   └── screenshots/                  # tangkapan layar untuk README
 ├── scripts/make_release_notes.py      # menyusun isi rilis dua bahasa dari changelog
 ├── gradle/libs.versions.toml          # versi dependensi yang dipin
 ├── .github/workflows/ci.yml           # test, lint, APK debug dan rilis

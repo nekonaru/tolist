@@ -65,6 +65,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.tolist.app.R
 import com.tolist.app.data.AppSettings
+import com.tolist.app.data.LanguagePrefs
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.reminder.ReminderScheduler
 import kotlinx.coroutines.launch
@@ -411,6 +412,21 @@ fun SettingsScreen(
                             AppChip(stringResource(R.string.dark_dark), settings.darkMode == "DARK", {
                                 scope.launch { repo.prefs.setDarkMode("DARK") }
                             })
+                        }
+                    }
+                    SettingsRow(title = stringResource(R.string.settings_language)) {
+                        val currentLanguage = remember(resumeTick) { LanguagePrefs.current(context) }
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            listOf("SYSTEM" to R.string.lang_system, "EN" to R.string.lang_english, "ID" to R.string.lang_indonesian)
+                                .forEachIndexed { index, (value, labelRes) ->
+                                    if (index > 0) Spacer(modifier = Modifier.width(6.dp))
+                                    AppChip(stringResource(labelRes), currentLanguage == value, {
+                                        if (currentLanguage != value) {
+                                            LanguagePrefs.set(context, value)
+                                            (context as? Activity)?.recreate()
+                                        }
+                                    })
+                                }
                         }
                     }
                     SettingsRow(title = stringResource(R.string.show_completed_label)) {
