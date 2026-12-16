@@ -36,6 +36,9 @@ data class AppSettings(
     val smartCategories: Boolean = true,
     val smartPriority: Boolean = true,
     val smartRepeat: Boolean = true,
+    val customPrimaryHex: Long = 0,
+    val customBackgroundHex: Long = 0,
+    val customThemeName: String = "",
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -55,6 +58,9 @@ class PreferencesRepository(private val context: Context) {
     private val smartCategoriesKey = booleanPreferencesKey("smart_categories")
     private val smartPriorityKey = booleanPreferencesKey("smart_priority")
     private val smartRepeatKey = booleanPreferencesKey("smart_repeat")
+    private val customPrimaryKey = longPreferencesKey("custom_primary_hex")
+    private val customBackgroundKey = longPreferencesKey("custom_background_hex")
+    private val customNameKey = stringPreferencesKey("custom_theme_name")
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
@@ -74,7 +80,17 @@ class PreferencesRepository(private val context: Context) {
             smartCategories = prefs[smartCategoriesKey] ?: true,
             smartPriority = prefs[smartPriorityKey] ?: true,
             smartRepeat = prefs[smartRepeatKey] ?: true,
+            customPrimaryHex = prefs[customPrimaryKey] ?: 0L,
+            customBackgroundHex = prefs[customBackgroundKey] ?: 0L,
+            customThemeName = prefs[customNameKey] ?: "",
         )
+    }
+
+    suspend fun setCustomTheme(name: String, primaryHex: Long, backgroundHex: Long) = context.dataStore.edit {
+        it[customNameKey] = name
+        it[customPrimaryKey] = primaryHex
+        it[customBackgroundKey] = backgroundHex
+        it[skinKey] = "custom"
     }
 
     suspend fun setSmartDates(value: Boolean) = context.dataStore.edit { it[smartDatesKey] = value }

@@ -2,6 +2,18 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v1.5.0
+
+Make the app yours with a theme you design yourself.
+
+### New features
+
+- **Custom theme.** Pick a name, a main color and a background color, then use it like any built-in skin. It is saved on the device and survives restarts.
+
+### Improvements
+
+- **Theme studio.** The Themes screen shows your custom theme at the top with a live preview.
+
 ## v1.4.0
 
 Video attachments, a daily inspiration widget and control over what Smart create reads.

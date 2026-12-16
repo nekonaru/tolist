@@ -19,7 +19,7 @@ data class Skin(
     val darkBackground: Color,
 )
 
-private fun lightScheme(skin: Skin): ColorScheme = lightColorScheme(
+internal fun lightScheme(skin: Skin): ColorScheme = lightColorScheme(
     primary = skin.primary,
     onPrimary = Color.White,
     primaryContainer = lerp(skin.primary, Color.White, 0.82f),
@@ -39,7 +39,7 @@ private fun lightScheme(skin: Skin): ColorScheme = lightColorScheme(
     error = Color(0xFFDC2626),
 )
 
-private fun darkScheme(skin: Skin): ColorScheme {
+internal fun darkScheme(skin: Skin): ColorScheme {
     val primaryLight = lerp(skin.primary, Color.White, 0.28f)
     return darkColorScheme(
         primary = primaryLight,
@@ -79,6 +79,44 @@ object Skins {
     fun light(id: String): ColorScheme = lightScheme(byId(id))
 
     fun dark(id: String): ColorScheme = darkScheme(byId(id))
+
+    fun resolve(settings: AppSettings): Skin {
+        if (settings.skinId == "custom" && settings.customPrimaryHex != 0L) {
+            val primary = Color(settings.customPrimaryHex)
+            val lightBg = if (settings.customBackgroundHex != 0L) {
+                Color(settings.customBackgroundHex)
+            } else {
+                lerp(primary, Color.White, 0.94f)
+            }
+            val darkBg = lerp(
+                if (settings.customBackgroundHex != 0L) Color(settings.customBackgroundHex) else primary,
+                Color(0xFF0B1220),
+                0.85f,
+            )
+            val secondary = shiftHue(primary, 40f)
+            return Skin(
+                id = "custom",
+                displayName = settings.customThemeName.ifBlank { "Custom" },
+                primary = primary,
+                secondary = secondary,
+                lightBackground = lightBg,
+                darkBackground = darkBg,
+            )
+        }
+        return byId(settings.skinId)
+    }
+
+    private fun shiftHue(color: Color, degrees: Float): Color {
+        val argb = android.graphics.Color.rgb(
+            (color.red * 255f).toInt().coerceIn(0, 255),
+            (color.green * 255f).toInt().coerceIn(0, 255),
+            (color.blue * 255f).toInt().coerceIn(0, 255),
+        )
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(argb, hsv)
+        hsv[0] = (hsv[0] + degrees) % 360f
+        return Color(android.graphics.Color.HSVToColor(hsv))
+    }
 }
 
 private fun ColorScheme.withAccent(accent: Color, dark: Boolean): ColorScheme {
@@ -97,7 +135,8 @@ fun ToListTheme(settings: AppSettings, content: @Composable () -> Unit) {
         "DARK" -> true
         else -> isSystemInDarkTheme()
     }
-    val base = if (dark) Skins.dark(settings.skinId) else Skins.light(settings.skinId)
+    val skin = Skins.resolve(settings)
+    val base = if (dark) darkScheme(skin) else lightScheme(skin)
     val scheme = if (settings.accentHex != 0L) {
         base.withAccent(Color(settings.accentHex), dark)
     } else {
