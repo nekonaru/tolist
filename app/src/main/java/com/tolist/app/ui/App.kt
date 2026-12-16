@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -38,6 +39,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.tolist.app.R
 import com.tolist.app.data.AppSettings
 import com.tolist.app.data.ToListRepository
@@ -81,6 +85,15 @@ private fun ToListAppContent(
 ) {
     val context = LocalContext.current
     var unlocked by remember { mutableStateOf(false) }
+    var showForgotPin by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) unlocked = false
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var tab by remember { mutableStateOf(MainTab.TODAY) }
     var editorOpen by remember { mutableStateOf(false) }
     var editorTaskId by remember { mutableStateOf(0L) }
@@ -102,18 +115,6 @@ private fun ToListAppContent(
         ActivityResultContracts.RequestPermission()
     ) { }
 
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-    }
-
     fun openNewTask(date: LocalDate?, prefill: ParsedTask?) {
         editorTaskId = 0
         editorPresetDate = date
@@ -130,7 +131,8 @@ private fun ToListAppContent(
         editorOpen = true
     }
 
-    LaunchedEffect(pendingTaskId, pendingAction, pendingFocus) {
+    LaunchedEffect(pendingTaskId, pendingAction, pendingFocus, unlocked, settings.pinHash) {
+        if (settings.pinHash.isNotBlank() && !unlocked) return@LaunchedEffect
         when {
             pendingTaskId > 0 -> {
                 openTask(pendingTaskId)
@@ -147,7 +149,7 @@ private fun ToListAppContent(
                 onConsumePending()
             }
             pendingFocus -> {
-                tab = MainTab.TODAY
+                tab = MainTab.FOCUS
                 onConsumePending()
             }
         }
@@ -155,10 +157,44 @@ private fun ToListAppContent(
 
     if (settings.pinHash.isNotBlank() && !unlocked) {
         LockScreen(
+            settings = settings,
             onCheckPin = { pin -> repo.prefs.checkPin(pin, settings.pinHash) },
-            onUnlocked = { unlocked = true },
+            onWrongPin = { appScope.launch { repo.prefs.registerPinFailure() } },
+            onSuccess = {
+                appScope.launch { repo.prefs.resetPinFailures() }
+                unlocked = true
+            },
+            onForgotPin = { showForgotPin = true },
         )
+        if (showForgotPin) {
+            ConfirmDialog(
+                title = stringResource(R.string.lock_forgot),
+                body = stringResource(R.string.lock_forgot_body),
+                confirmLabel = stringResource(R.string.lock_forgot_confirm),
+                onConfirm = {
+                    appScope.launch {
+                        repo.clearAllData()
+                        repo.prefs.setPinHash("")
+                    }
+                    unlocked = true
+                    showForgotPin = false
+                },
+                onDismiss = { showForgotPin = false },
+            )
+        }
         return
+    }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
     }
 
     val closeTop: () -> Unit = {
@@ -194,6 +230,7 @@ private fun ToListAppContent(
     }
     if (smartOpen) {
         SmartCreateScreen(
+            repo = repo,
             onBack = { smartOpen = false },
             onUseParsed = { parsed -> openNewTask(LocalDate.ofEpochDay(parsed.dateEpochDay), parsed) },
         )
@@ -326,9 +363,25 @@ private fun ToListAppContent(
 }
 
 @Composable
-private fun LockScreen(onCheckPin: (String) -> Boolean, onUnlocked: () -> Unit) {
+private fun LockScreen(
+    settings: AppSettings,
+    onCheckPin: (String) -> Boolean,
+    onWrongPin: () -> Unit,
+    onSuccess: () -> Unit,
+    onForgotPin: () -> Unit,
+) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    val lockedUntil = settings.pinLockedUntilMs
+    val isLocked = lockedUntil > nowMs
+    LaunchedEffect(lockedUntil) {
+        while (System.currentTimeMillis() < lockedUntil) {
+            nowMs = System.currentTimeMillis()
+            kotlinx.coroutines.delay(500L)
+        }
+        nowMs = System.currentTimeMillis()
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -351,16 +404,32 @@ private fun LockScreen(onCheckPin: (String) -> Boolean, onUnlocked: () -> Unit) 
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             singleLine = true,
         )
-        if (error) {
+        if (isLocked) {
+            Spacer(modifier = Modifier.height(10.dp))
+            val remainingSeconds = ((lockedUntil - nowMs) / 1000L).coerceAtLeast(1L)
+            Text(
+                text = stringResource(R.string.lock_wrong) + " (" + remainingSeconds + "s)",
+                color = MaterialTheme.colorScheme.error,
+            )
+        } else if (error) {
             Spacer(modifier = Modifier.height(10.dp))
             Text(text = stringResource(R.string.lock_wrong), color = MaterialTheme.colorScheme.error)
         }
         Spacer(modifier = Modifier.height(18.dp))
         Button(
             onClick = {
-                if (onCheckPin(pin)) onUnlocked() else error = true
+                if (onCheckPin(pin)) {
+                    onSuccess()
+                } else {
+                    error = true
+                    onWrongPin()
+                }
             },
-            enabled = pin.length >= 4,
+            enabled = pin.length >= 4 && !isLocked,
         ) { Text(stringResource(R.string.lock_unlock)) }
+        Spacer(modifier = Modifier.height(10.dp))
+        androidx.compose.material3.TextButton(onClick = onForgotPin) {
+            Text(stringResource(R.string.lock_forgot))
+        }
     }
 }

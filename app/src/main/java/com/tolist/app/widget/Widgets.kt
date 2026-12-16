@@ -10,6 +10,11 @@ import android.widget.RemoteViews
 import com.tolist.app.MainActivity
 import com.tolist.app.R
 import com.tolist.app.data.TaskEntity
+import com.tolist.app.data.ToListRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -28,7 +33,7 @@ object WidgetUpdater {
         }
     }
 
-    fun refreshFromTasks(context: Context, tasks: List<TaskEntity>) {
+    fun refreshFromTasks(context: Context, tasks: List<TaskEntity>, pinSet: Boolean = false) {
         val today = LocalDate.now()
         val todayTasks = tasks
             .filter { !it.completed && it.dateEpochDay <= today.toEpochDay() }
@@ -39,7 +44,7 @@ object WidgetUpdater {
                 task.dateEpochDay < today.toEpochDay() -> "!"
                 else -> "-"
             }
-            val timeText = if (task.timeMinutes >= 0) {
+            val timeText = if (task.timeMinutes in 0..1439) {
                 " " + LocalTime.of(task.timeMinutes / 60, task.timeMinutes % 60)
                     .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()))
             } else {
@@ -47,16 +52,21 @@ object WidgetUpdater {
             }
             "$prefix ${task.title}$timeText"
         }
-        val body = if (lines.isEmpty()) {
-            context.getString(R.string.widget_empty)
-        } else {
-            lines.joinToString("\n")
+        val body = when {
+            pinSet -> context.getString(R.string.widget_locked)
+            lines.isEmpty() -> context.getString(R.string.widget_empty)
+            else -> lines.joinToString("\n")
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_BODY, body)
             .putString(KEY_DATE, today.toString())
             .apply()
+    }
+
+    fun isCacheCurrent(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_DATE, "") == LocalDate.now().toString()
     }
 
     fun updateAll(context: Context) {
@@ -114,6 +124,27 @@ object WidgetUpdater {
 }
 
 class TodayWidgetProvider : AppWidgetProvider() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE && !WidgetUpdater.isCacheCurrent(context)) {
+            val pendingResult = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val repo = ToListRepository(context)
+                    val tasks = repo.tasks.first()
+                    val currentSettings = repo.prefs.current()
+                    WidgetUpdater.refreshFromTasks(context, tasks, currentSettings.pinHash.isNotBlank())
+                    WidgetUpdater.updateAll(context)
+                } catch (e: Exception) {
+                    android.util.Log.e("tolist", "widget refresh failed", e)
+                } finally {
+                    pendingResult.finish()
+                }
+            }
+            return
+        }
+        super.onReceive(context, intent)
+    }
+
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { WidgetUpdater.updateTodayWidget(context, appWidgetManager, it) }
     }

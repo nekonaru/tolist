@@ -457,7 +457,10 @@ fun CalendarScreen(
     val monthEnd = month.atEndOfMonth()
     val occurrencesByDay = remember(allTasks, month) {
         val map = mutableMapOf<Long, MutableList<TaskEntity>>()
+        val minDay = LocalDate.of(1900, 1, 1).toEpochDay()
+        val maxDay = LocalDate.of(2200, 12, 31).toEpochDay()
         allTasks.forEach { task ->
+            if (task.dateEpochDay !in minDay..maxDay) return@forEach
             val dates = RepeatLogic.expand(
                 start = LocalDate.ofEpochDay(task.dateEpochDay),
                 repeatType = task.repeatType,
@@ -625,11 +628,13 @@ fun CalendarScreen(
 
 @Composable
 fun SmartCreateScreen(
+    repo: ToListRepository,
     onBack: () -> Unit,
     onUseParsed: (ParsedTask) -> Unit,
 ) {
     var text by remember { mutableStateOf("") }
     var parsed by remember { mutableStateOf<ParsedTask?>(null) }
+    val categories by repo.categories.collectAsState(initial = emptyList())
     val examples = listOf(
         stringResource(R.string.smart_example_1),
         stringResource(R.string.smart_example_2),
@@ -693,6 +698,17 @@ fun SmartCreateScreen(
                                 stringResource(R.string.smart_field_category),
                                 result.categoryName.ifBlank { stringResource(R.string.none_word) },
                             )
+                            if (result.categoryName.isNotBlank() && categories.none {
+                                    it.name.equals(result.categoryName, ignoreCase = true)
+                                }
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.smart_category_missing),
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(bottom = 4.dp),
+                                )
+                            }
                             PreviewRow(stringResource(R.string.smart_field_priority), priorityLabel(result.priority))
                             PreviewRow(stringResource(R.string.smart_field_repeat), repeatLabel(result.repeatType, result.repeatWeekdays))
                             PreviewRow(stringResource(R.string.smart_field_reminder), reminderLabel(result.reminderMinutesBefore))

@@ -52,7 +52,6 @@
 
         <receiver
             android:name=".reminder.BootReceiver"
-            android:directBootAware="true"
             android:enabled="true"
             android:exported="true">
             <intent-filter>

@@ -5,12 +5,15 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.ContextCompat
+import androidx.room.withTransaction
 import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.reminder.NotifHelper
 import com.tolist.app.reminder.ReminderScheduler
 import com.tolist.app.widget.WidgetUpdater
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -21,6 +24,7 @@ class ToListRepository(context: Context) {
     private val appContext = context.applicationContext
     private val db = ToListDatabase.get(appContext)
     val prefs = PreferencesRepository(appContext)
+    private val flags = appContext.getSharedPreferences("flags", Context.MODE_PRIVATE)
 
     val settings: Flow<AppSettings> = prefs.settings
     val tasks: Flow<List<TaskEntity>> = db.taskDao().observeAll()
@@ -48,8 +52,32 @@ class ToListRepository(context: Context) {
 
     private suspend fun refreshWidgets() {
         val all = tasksOnce()
-        WidgetUpdater.refreshFromTasks(appContext, all)
+        WidgetUpdater.refreshFromTasks(appContext, all, prefs.current().pinHash.isNotBlank())
         WidgetUpdater.updateAll(appContext)
+    }
+
+    private suspend fun deleteAttachmentFile(path: String) {
+        if (path.isBlank()) return
+        withContext(Dispatchers.IO) {
+            try {
+                File(path).delete()
+            } catch (e: Exception) {
+                // Attachment file already gone.
+            }
+        }
+    }
+
+    suspend fun backfillCalendarEvents() {
+        tasksOnce().filter { !it.completed }.forEach { syncCalendarFor(it.id) }
+    }
+
+    suspend fun removeAllCalendarEvents() {
+        withContext(Dispatchers.IO) {
+            tasksOnce().filter { it.calendarEventId > 0L }.forEach { task ->
+                CalendarSync.delete(appContext, task.calendarEventId)
+                db.taskDao().setCalendarEventId(task.id, 0L)
+            }
+        }
     }
 
     private suspend fun syncCalendarFor(taskId: Long) {
@@ -87,6 +115,7 @@ class ToListRepository(context: Context) {
     }
 
     suspend fun initSeed() {
+        if (flags.getBoolean("seeded_v1", false)) return
         val indonesian = Locale.getDefault().language in listOf("id", "in")
         if (db.categoryDao().count() == 0) {
             val defaults = if (indonesian) {
@@ -165,6 +194,7 @@ class ToListRepository(context: Context) {
                 )
             }
         }
+        flags.edit().putBoolean("seeded_v1", true).apply()
     }
 
     suspend fun saveTask(task: TaskEntity, subtasks: List<SubTaskEntity>): Long {
@@ -173,13 +203,18 @@ class ToListRepository(context: Context) {
             createdAtEpochMs = if (task.id == 0L) now else task.createdAtEpochMs.takeIf { it != 0L } ?: now,
             updatedAtEpochMs = now,
         )
-        val id = if (stamped.id == 0L) db.taskDao().insert(stamped) else {
-            db.taskDao().update(stamped)
-            stamped.id
-        }
-        db.subTaskDao().deleteByTask(id)
-        subtasks.forEachIndexed { index, sub ->
-            db.subTaskDao().insert(sub.copy(id = 0, taskId = id, sortOrder = index))
+        val id = db.withTransaction {
+            val newId = if (stamped.id == 0L) {
+                db.taskDao().insert(stamped)
+            } else {
+                db.taskDao().update(stamped)
+                stamped.id
+            }
+            db.subTaskDao().deleteByTask(newId)
+            subtasks.forEachIndexed { index, sub ->
+                db.subTaskDao().insert(sub.copy(id = 0, taskId = newId, sortOrder = index))
+            }
+            newId
         }
         rescheduleTask(id)
         refreshWidgets()
@@ -191,40 +226,58 @@ class ToListRepository(context: Context) {
         return saveTask(task, db.subTaskDao().getByTask(task.id))
     }
 
-    suspend fun setTaskCompleted(task: TaskEntity, completed: Boolean) {
-        val now = System.currentTimeMillis()
-        if (completed && task.repeatType != "NONE") {
+    private suspend fun completeTaskInDb(task: TaskEntity, now: Long) {
+        if (task.repeatType != "NONE") {
             val currentDate = LocalDate.ofEpochDay(task.dateEpochDay)
-            val nextDate = if (task.repeatType == "CUSTOM") {
-                var cursor = currentDate.plusDays(1)
+            val today = LocalDate.now()
+            val nextDate: LocalDate? = if (task.repeatType == "CUSTOM") {
+                if (task.repeatWeekdays == 0) {
+                    null
+                } else {
+                    var cursor = maxOf(currentDate, today)
+                    var guard = 0
+                    do {
+                        cursor = cursor.plusDays(1)
+                        guard++
+                    } while ((task.repeatWeekdays and RepeatLogic.weekdayBit(cursor.dayOfWeek)) == 0 && guard < 370)
+                    if (guard >= 370) null else cursor
+                }
+            } else {
+                var cursor = currentDate
                 var guard = 0
-                while ((task.repeatWeekdays and RepeatLogic.weekdayBit(cursor.dayOfWeek)) == 0 && guard < 14) {
-                    cursor = cursor.plusDays(1)
+                while (!cursor.isAfter(today) && guard < 1000) {
+                    cursor = RepeatLogic.nextOccurrence(cursor, task.repeatType, task.repeatInterval) ?: break
                     guard++
                 }
-                cursor
-            } else {
-                RepeatLogic.nextOccurrence(currentDate, task.repeatType, task.repeatInterval)
+                if (cursor.isAfter(today)) cursor else null
             }
             if (nextDate != null) {
-                db.taskDao().update(
-                    task.copy(
-                        dateEpochDay = nextDate.toEpochDay(),
-                        completed = false,
-                        completedAtEpochMs = 0,
-                        updatedAtEpochMs = now,
-                    ),
-                )
-                db.subTaskDao().getByTask(task.id).forEach { sub ->
-                    db.subTaskDao().update(sub.copy(done = false))
+                db.withTransaction {
+                    db.taskDao().update(
+                        task.copy(
+                            dateEpochDay = nextDate.toEpochDay(),
+                            completed = false,
+                            completedAtEpochMs = 0,
+                            updatedAtEpochMs = now,
+                        ),
+                    )
+                    db.subTaskDao().getByTask(task.id).forEach { sub ->
+                        db.subTaskDao().update(sub.copy(done = false))
+                    }
                 }
-                rescheduleTask(task.id)
-                refreshWidgets()
-                syncCalendarFor(task.id)
                 return
             }
         }
-        db.taskDao().setCompleted(task.id, completed, if (completed) now else 0)
+        db.taskDao().setCompleted(task.id, true, now)
+    }
+
+    suspend fun setTaskCompleted(task: TaskEntity, completed: Boolean) {
+        val now = System.currentTimeMillis()
+        if (completed) {
+            completeTaskInDb(task, now)
+        } else {
+            db.taskDao().setCompleted(task.id, false, 0)
+        }
         rescheduleTask(task.id)
         refreshWidgets()
         syncCalendarFor(task.id)
@@ -238,12 +291,17 @@ class ToListRepository(context: Context) {
         ReminderScheduler.cancelTask(appContext, task.id)
         NotifHelper.cancelTaskNotification(appContext, task.id)
         if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
+        deleteAttachmentFile(task.attachmentPath)
         db.taskDao().deleteById(task.id)
         refreshWidgets()
     }
 
     suspend fun bulkComplete(tasks: List<TaskEntity>) {
-        tasks.forEach { setTaskCompleted(it, true) }
+        val now = System.currentTimeMillis()
+        tasks.forEach { completeTaskInDb(it, now) }
+        tasks.forEach { rescheduleTask(it.id) }
+        refreshWidgets()
+        tasks.forEach { syncCalendarFor(it.id) }
     }
 
     suspend fun bulkDelete(tasks: List<TaskEntity>) {
@@ -251,8 +309,9 @@ class ToListRepository(context: Context) {
             ReminderScheduler.cancelTask(appContext, task.id)
             NotifHelper.cancelTaskNotification(appContext, task.id)
             if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
+            deleteAttachmentFile(task.attachmentPath)
         }
-        if (tasks.isNotEmpty()) db.taskDao().deleteByIds(tasks.map { it.id })
+        tasks.map { it.id }.chunked(500).forEach { db.taskDao().deleteByIds(it) }
         refreshWidgets()
     }
 
@@ -270,6 +329,7 @@ class ToListRepository(context: Context) {
 
     suspend fun deleteCategory(category: CategoryEntity) {
         db.taskDao().clearCategory(category.id)
+        db.templateDao().clearCategory(category.id)
         db.categoryDao().deleteById(category.id)
     }
 
@@ -287,11 +347,13 @@ class ToListRepository(context: Context) {
     }
 
     suspend fun toggleHabitDay(habitId: Long, day: Long) {
-        val existing = db.habitLogDao().getOnDay(habitId, day)
-        if (existing != null) {
-            db.habitLogDao().deleteOnDay(habitId, day)
-        } else {
-            db.habitLogDao().insert(HabitLogEntity(habitId = habitId, dateEpochDay = day, done = true))
+        db.withTransaction {
+            val existing = db.habitLogDao().getOnDay(habitId, day)
+            if (existing != null) {
+                db.habitLogDao().deleteOnDay(habitId, day)
+            } else {
+                db.habitLogDao().insert(HabitLogEntity(habitId = habitId, dateEpochDay = day, done = true))
+            }
         }
     }
 
@@ -352,8 +414,13 @@ class ToListRepository(context: Context) {
 
     suspend fun ensureRoutineFor(day: LocalDate) {
         val epochDay = day.toEpochDay()
+        val flagKey = "routine_seeded_$epochDay"
+        if (flags.getBoolean(flagKey, false)) return
         val existing = db.routineItemDao().getByDate(epochDay)
-        if (existing.isNotEmpty()) return
+        if (existing.isNotEmpty()) {
+            flags.edit().putBoolean(flagKey, true).apply()
+            return
+        }
         val indonesian = Locale.getDefault().language in listOf("id", "in")
         val morning = if (indonesian) {
             listOf("Bangun dan minum air", "Olahraga ringan", "Mandi dan sarapan", "Tulis tiga prioritas hari ini")
@@ -373,6 +440,7 @@ class ToListRepository(context: Context) {
             items.add(RoutineItemEntity(dateEpochDay = epochDay, phase = "EVENING", title = title, sortOrder = index))
         }
         db.routineItemDao().insertAll(items)
+        flags.edit().putBoolean(flagKey, true).apply()
     }
 
     suspend fun addRoutineItem(day: LocalDate, phase: String, title: String) {
@@ -399,23 +467,29 @@ class ToListRepository(context: Context) {
             ReminderScheduler.cancelTask(appContext, task.id)
             NotifHelper.cancelTaskNotification(appContext, task.id)
             if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
+            deleteAttachmentFile(task.attachmentPath)
         }
         ReminderScheduler.cancelFocus(appContext)
         NotifHelper.cancelAll(appContext)
-        db.taskDao().deleteAll()
-        db.subTaskDao().deleteAll()
-        db.habitDao().deleteAll()
-        db.habitLogDao().deleteAll()
-        db.noteDao().deleteAll()
-        db.focusSessionDao().deleteAll()
-        db.templateDao().deleteAll()
-        db.routineItemDao().deleteAll()
-        db.categoryDao().deleteAll()
-        initSeed()
+        db.withTransaction {
+            db.subTaskDao().deleteAll()
+            db.habitLogDao().deleteAll()
+            db.taskDao().deleteAll()
+            db.habitDao().deleteAll()
+            db.noteDao().deleteAll()
+            db.focusSessionDao().deleteAll()
+            db.templateDao().deleteAll()
+            db.routineItemDao().deleteAll()
+            db.categoryDao().deleteAll()
+            flags.edit().remove("seeded_v1").apply()
+            initSeed()
+        }
         refreshWidgets()
     }
 
-    suspend fun exportBackupFile(): File {
+    suspend fun exportBackupFile(): File = withContext(Dispatchers.IO) { exportBackupFileBlocking() }
+
+    private suspend fun exportBackupFileBlocking(): File {
         val root = JSONObject()
         root.put("app", "tolist")
         root.put("version", 1)
@@ -508,7 +582,7 @@ class ToListRepository(context: Context) {
         root.put("notes", notesJson)
 
         val focusJson = JSONArray()
-        db.focusSessionDao().observeRecent().first().forEach { session ->
+        db.focusSessionDao().observeAllSessions().first().forEach { session ->
             focusJson.put(JSONObject().apply {
                 put("label", session.label)
                 put("plannedMinutes", session.plannedMinutes)
@@ -556,148 +630,72 @@ class ToListRepository(context: Context) {
         return file
     }
 
-    suspend fun importBackup(uri: Uri): Boolean {
-        return try {
-            val text = appContext.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
-                it.readText()
-            } ?: return false
-            val root = JSONObject(text)
-            if (root.optString("app") != "tolist") return false
-            clearAllData()
+    suspend fun importBackup(uri: Uri): Boolean = withContext(Dispatchers.IO) { importBackupBlocking(uri) }
 
-            val categories = root.optJSONArray("categories") ?: JSONArray()
-            for (i in 0 until categories.length()) {
-                val item = categories.getJSONObject(i)
-                db.categoryDao().insert(
-                    CategoryEntity(
-                        id = item.optLong("id"),
-                        name = item.optString("name"),
-                        colorHex = item.optLong("colorHex"),
-                        sortOrder = item.optInt("sortOrder"),
-                    ),
-                )
+    private data class PreparedBackup(
+        val categories: List<CategoryEntity>,
+        val habits: List<HabitEntity>,
+        val tasks: List<TaskEntity>,
+        val subtasks: List<SubTaskEntity>,
+        val habitLogs: List<HabitLogEntity>,
+        val notes: List<NoteEntity>,
+        val focusSessions: List<FocusSessionEntity>,
+        val templates: List<TemplateEntity>,
+        val routineItems: List<RoutineItemEntity>,
+    )
+
+    private suspend fun importBackupBlocking(uri: Uri): Boolean {
+        return try {
+            val bytes = appContext.contentResolver.openInputStream(uri)?.use { input ->
+                val buffer = ByteArray(16384)
+                val out = java.io.ByteArrayOutputStream()
+                var total = 0L
+                var read = input.read(buffer)
+                var tooBig = false
+                while (read >= 0) {
+                    total += read
+                    if (total > 10_000_000L) {
+                        tooBig = true
+                        break
+                    }
+                    out.write(buffer, 0, read)
+                    read = input.read(buffer)
+                }
+                if (tooBig) null else out.toByteArray()
+            } ?: return false
+            val root = JSONObject(String(bytes, Charsets.UTF_8))
+            if (root.optString("app") != "tolist") return false
+            if (root.optInt("version", 0) != 1) return false
+            val prepared = validateBackup(root) ?: return false
+
+            tasksOnce().forEach { task ->
+                ReminderScheduler.cancelTask(appContext, task.id)
+                NotifHelper.cancelTaskNotification(appContext, task.id)
+                if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
+                deleteAttachmentFile(task.attachmentPath)
             }
-            val habits = root.optJSONArray("habits") ?: JSONArray()
-            for (i in 0 until habits.length()) {
-                val item = habits.getJSONObject(i)
-                db.habitDao().insert(
-                    HabitEntity(
-                        id = item.optLong("id"),
-                        name = item.optString("name"),
-                        colorHex = item.optLong("colorHex"),
-                        targetPerWeek = item.optInt("targetPerWeek", 7),
-                        createdAtEpochMs = item.optLong("createdAtEpochMs"),
-                    ),
-                )
-            }
-            val tasks = root.optJSONArray("tasks") ?: JSONArray()
-            for (i in 0 until tasks.length()) {
-                val item = tasks.getJSONObject(i)
-                db.taskDao().insert(
-                    TaskEntity(
-                        id = item.optLong("id"),
-                        title = item.optString("title"),
-                        notes = item.optString("notes"),
-                        categoryId = item.optLong("categoryId"),
-                        priority = item.optInt("priority", 1),
-                        starred = item.optBoolean("starred"),
-                        dateEpochDay = item.optLong("dateEpochDay"),
-                        timeMinutes = item.optInt("timeMinutes", -1),
-                        deadlineEpochDay = item.optLong("deadlineEpochDay", -1),
-                        reminderMinutesBefore = item.optInt("reminderMinutesBefore", -1),
-                        repeatType = item.optString("repeatType", "NONE"),
-                        repeatInterval = item.optInt("repeatInterval", 1),
-                        repeatWeekdays = item.optInt("repeatWeekdays"),
-                        completed = item.optBoolean("completed"),
-                        completedAtEpochMs = item.optLong("completedAtEpochMs"),
-                        createdAtEpochMs = item.optLong("createdAtEpochMs"),
-                        updatedAtEpochMs = item.optLong("updatedAtEpochMs"),
-                        sortOrder = item.optInt("sortOrder"),
-                    ),
-                )
-            }
-            val subtasks = root.optJSONArray("subtasks") ?: JSONArray()
-            for (i in 0 until subtasks.length()) {
-                val item = subtasks.getJSONObject(i)
-                db.subTaskDao().insert(
-                    SubTaskEntity(
-                        taskId = item.optLong("taskId"),
-                        title = item.optString("title"),
-                        done = item.optBoolean("done"),
-                        sortOrder = item.optInt("sortOrder"),
-                    ),
-                )
-            }
-            val habitLogs = root.optJSONArray("habitLogs") ?: JSONArray()
-            for (i in 0 until habitLogs.length()) {
-                val item = habitLogs.getJSONObject(i)
-                db.habitLogDao().insert(
-                    HabitLogEntity(
-                        habitId = item.optLong("habitId"),
-                        dateEpochDay = item.optLong("dateEpochDay"),
-                        done = item.optBoolean("done", true),
-                    ),
-                )
-            }
-            val notes = root.optJSONArray("notes") ?: JSONArray()
-            for (i in 0 until notes.length()) {
-                val item = notes.getJSONObject(i)
-                db.noteDao().insert(
-                    NoteEntity(
-                        id = item.optLong("id"),
-                        title = item.optString("title"),
-                        body = item.optString("body"),
-                        pinned = item.optBoolean("pinned"),
-                        colorHex = item.optLong("colorHex", 0xFFFFF3C4),
-                        createdAtEpochMs = item.optLong("createdAtEpochMs"),
-                        updatedAtEpochMs = item.optLong("updatedAtEpochMs"),
-                    ),
-                )
-            }
-            val focusSessions = root.optJSONArray("focusSessions") ?: JSONArray()
-            for (i in 0 until focusSessions.length()) {
-                val item = focusSessions.getJSONObject(i)
-                db.focusSessionDao().insert(
-                    FocusSessionEntity(
-                        label = item.optString("label"),
-                        plannedMinutes = item.optInt("plannedMinutes"),
-                        elapsedSeconds = item.optInt("elapsedSeconds"),
-                        startedAtEpochMs = item.optLong("startedAtEpochMs"),
-                        finishedAtEpochMs = item.optLong("finishedAtEpochMs"),
-                        completed = item.optBoolean("completed"),
-                    ),
-                )
-            }
-            val templates = root.optJSONArray("templates") ?: JSONArray()
-            for (i in 0 until templates.length()) {
-                val item = templates.getJSONObject(i)
-                db.templateDao().insert(
-                    TemplateEntity(
-                        id = item.optLong("id"),
-                        title = item.optString("title"),
-                        notes = item.optString("notes"),
-                        categoryId = item.optLong("categoryId"),
-                        priority = item.optInt("priority", 1),
-                        reminderMinutesBefore = item.optInt("reminderMinutesBefore", -1),
-                        repeatType = item.optString("repeatType", "NONE"),
-                        repeatInterval = item.optInt("repeatInterval", 1),
-                        repeatWeekdays = item.optInt("repeatWeekdays"),
-                        subtaskTitles = item.optString("subtaskTitles"),
-                    ),
-                )
-            }
-            val routineItems = root.optJSONArray("routineItems") ?: JSONArray()
-            for (i in 0 until routineItems.length()) {
-                val item = routineItems.getJSONObject(i)
-                db.routineItemDao().insert(
-                    RoutineItemEntity(
-                        dateEpochDay = item.optLong("dateEpochDay"),
-                        phase = item.optString("phase"),
-                        title = item.optString("title"),
-                        done = item.optBoolean("done"),
-                        sortOrder = item.optInt("sortOrder"),
-                    ),
-                )
+            ReminderScheduler.cancelFocus(appContext)
+            NotifHelper.cancelAll(appContext)
+
+            db.withTransaction {
+                db.subTaskDao().deleteAll()
+                db.habitLogDao().deleteAll()
+                db.taskDao().deleteAll()
+                db.habitDao().deleteAll()
+                db.noteDao().deleteAll()
+                db.focusSessionDao().deleteAll()
+                db.templateDao().deleteAll()
+                db.routineItemDao().deleteAll()
+                db.categoryDao().deleteAll()
+                prepared.categories.forEach { db.categoryDao().insert(it) }
+                prepared.habits.forEach { db.habitDao().insert(it) }
+                prepared.tasks.forEach { db.taskDao().insert(it) }
+                prepared.subtasks.forEach { db.subTaskDao().insert(it) }
+                prepared.habitLogs.forEach { db.habitLogDao().insert(it) }
+                prepared.notes.forEach { db.noteDao().insert(it) }
+                prepared.focusSessions.forEach { db.focusSessionDao().insert(it) }
+                prepared.templates.forEach { db.templateDao().insert(it) }
+                prepared.routineItems.forEach { db.routineItemDao().insert(it) }
             }
 
             tasksOnce().filter { !it.completed && it.reminderMinutesBefore >= 0 }.forEach { task ->
@@ -710,6 +708,251 @@ class ToListRepository(context: Context) {
             false
         }
     }
+
+    private fun validateBackup(root: JSONObject): PreparedBackup? {
+        return try {
+            val minDay = LocalDate.of(1900, 1, 1).toEpochDay()
+            val maxDay = LocalDate.of(2200, 12, 31).toEpochDay()
+            val repeatTypes = setOf("NONE", "DAILY", "WEEKLY", "MONTHLY", "YEARLY", "CUSTOM")
+            fun requireDay(value: Long) {
+                if (value !in minDay..maxDay) throw IllegalArgumentException("date out of range")
+            }
+            fun requireCategoryRef(categoryId: Long, categoryIds: Set<Long>) {
+                if (categoryId != 0L && categoryId !in categoryIds) {
+                    throw IllegalArgumentException("unknown category")
+                }
+            }
+
+            val categoryIds = mutableSetOf<Long>()
+            val categories = mutableListOf<CategoryEntity>()
+            val categoriesJson = root.optJSONArray("categories") ?: JSONArray()
+            for (i in 0 until categoriesJson.length()) {
+                val item = categoriesJson.getJSONObject(i)
+                val id = item.getLong("id")
+                val name = item.getString("name")
+                if (id <= 0L || name.isBlank() || !categoryIds.add(id)) throw IllegalArgumentException("category")
+                categories.add(
+                    CategoryEntity(
+                        id = id,
+                        name = name,
+                        colorHex = item.getLong("colorHex"),
+                        sortOrder = item.optInt("sortOrder"),
+                    ),
+                )
+            }
+
+            val habitIds = mutableSetOf<Long>()
+            val habits = mutableListOf<HabitEntity>()
+            val habitsJson = root.optJSONArray("habits") ?: JSONArray()
+            for (i in 0 until habitsJson.length()) {
+                val item = habitsJson.getJSONObject(i)
+                val id = item.getLong("id")
+                val target = item.getInt("targetPerWeek")
+                if (id <= 0L || !habitIds.add(id) || target !in 1..7) throw IllegalArgumentException("habit")
+                habits.add(
+                    HabitEntity(
+                        id = id,
+                        name = item.getString("name"),
+                        colorHex = item.getLong("colorHex"),
+                        targetPerWeek = target,
+                        createdAtEpochMs = item.optLong("createdAtEpochMs"),
+                    ),
+                )
+            }
+
+            val taskIds = mutableSetOf<Long>()
+            val tasks = mutableListOf<TaskEntity>()
+            val tasksJson = root.optJSONArray("tasks") ?: JSONArray()
+            for (i in 0 until tasksJson.length()) {
+                val item = tasksJson.getJSONObject(i)
+                val id = item.getLong("id")
+                val title = item.getString("title")
+                val categoryId = item.getLong("categoryId")
+                val priority = item.getInt("priority")
+                val dateDay = item.getLong("dateEpochDay")
+                val timeMinutes = item.getInt("timeMinutes")
+                val deadlineDay = item.getLong("deadlineEpochDay")
+                val reminder = item.getInt("reminderMinutesBefore")
+                val repeatType = item.getString("repeatType")
+                val interval = item.getInt("repeatInterval")
+                val weekdays = item.getInt("repeatWeekdays")
+                if (id <= 0L || !taskIds.add(id) || title.isBlank()) throw IllegalArgumentException("task id/title")
+                requireCategoryRef(categoryId, categoryIds)
+                if (priority !in 0..3) throw IllegalArgumentException("priority")
+                requireDay(dateDay)
+                if (timeMinutes != -1 && timeMinutes !in 0..1439) throw IllegalArgumentException("time")
+                if (deadlineDay != -1L) requireDay(deadlineDay)
+                if (reminder != -1 && reminder !in 0..43200) throw IllegalArgumentException("reminder")
+                if (repeatType !in repeatTypes) throw IllegalArgumentException("repeat type")
+                if (interval !in 1..366) throw IllegalArgumentException("interval")
+                if (weekdays !in 0..127) throw IllegalArgumentException("weekdays")
+                tasks.add(
+                    TaskEntity(
+                        id = id,
+                        title = title,
+                        notes = item.optString("notes"),
+                        categoryId = categoryId,
+                        priority = priority,
+                        starred = item.optBoolean("starred"),
+                        dateEpochDay = dateDay,
+                        timeMinutes = timeMinutes,
+                        deadlineEpochDay = deadlineDay,
+                        reminderMinutesBefore = reminder,
+                        repeatType = repeatType,
+                        repeatInterval = interval,
+                        repeatWeekdays = weekdays,
+                        completed = item.optBoolean("completed"),
+                        completedAtEpochMs = item.optLong("completedAtEpochMs"),
+                        createdAtEpochMs = item.optLong("createdAtEpochMs"),
+                        updatedAtEpochMs = item.optLong("updatedAtEpochMs"),
+                        sortOrder = item.optInt("sortOrder"),
+                    ),
+                )
+            }
+
+            val subtasks = mutableListOf<SubTaskEntity>()
+            val subtasksJson = root.optJSONArray("subtasks") ?: JSONArray()
+            for (i in 0 until subtasksJson.length()) {
+                val item = subtasksJson.getJSONObject(i)
+                val taskId = item.getLong("taskId")
+                if (taskId !in taskIds) throw IllegalArgumentException("subtask parent")
+                subtasks.add(
+                    SubTaskEntity(
+                        taskId = taskId,
+                        title = item.getString("title"),
+                        done = item.optBoolean("done"),
+                        sortOrder = item.optInt("sortOrder"),
+                    ),
+                )
+            }
+
+            val habitLogs = mutableListOf<HabitLogEntity>()
+            val seenLogs = mutableSetOf<Pair<Long, Long>>()
+            val habitLogsJson = root.optJSONArray("habitLogs") ?: JSONArray()
+            for (i in 0 until habitLogsJson.length()) {
+                val item = habitLogsJson.getJSONObject(i)
+                val habitId = item.getLong("habitId")
+                val day = item.getLong("dateEpochDay")
+                if (habitId !in habitIds) throw IllegalArgumentException("log habit")
+                requireDay(day)
+                if (!seenLogs.add(habitId to day)) throw IllegalArgumentException("duplicate log")
+                habitLogs.add(
+                    HabitLogEntity(
+                        habitId = habitId,
+                        dateEpochDay = day,
+                        done = item.optBoolean("done", true),
+                    ),
+                )
+            }
+
+            val noteIds = mutableSetOf<Long>()
+            val notes = mutableListOf<NoteEntity>()
+            val notesJson = root.optJSONArray("notes") ?: JSONArray()
+            for (i in 0 until notesJson.length()) {
+                val item = notesJson.getJSONObject(i)
+                val id = item.getLong("id")
+                if (id <= 0L || !noteIds.add(id)) throw IllegalArgumentException("note id")
+                notes.add(
+                    NoteEntity(
+                        id = id,
+                        title = item.getString("title"),
+                        body = item.optString("body"),
+                        pinned = item.optBoolean("pinned"),
+                        colorHex = item.optLong("colorHex", 0xFFFFF3C4),
+                        createdAtEpochMs = item.optLong("createdAtEpochMs"),
+                        updatedAtEpochMs = item.optLong("updatedAtEpochMs"),
+                    ),
+                )
+            }
+
+            val focusSessions = mutableListOf<FocusSessionEntity>()
+            val focusJson = root.optJSONArray("focusSessions") ?: JSONArray()
+            for (i in 0 until focusJson.length()) {
+                val item = focusJson.getJSONObject(i)
+                val planned = item.getInt("plannedMinutes")
+                val elapsed = item.getInt("elapsedSeconds")
+                if (planned < 1 || elapsed < 0) throw IllegalArgumentException("focus session")
+                focusSessions.add(
+                    FocusSessionEntity(
+                        label = item.optString("label"),
+                        plannedMinutes = planned,
+                        elapsedSeconds = elapsed,
+                        startedAtEpochMs = item.optLong("startedAtEpochMs"),
+                        finishedAtEpochMs = item.optLong("finishedAtEpochMs"),
+                        completed = item.optBoolean("completed"),
+                    ),
+                )
+            }
+
+            val templateIds = mutableSetOf<Long>()
+            val templates = mutableListOf<TemplateEntity>()
+            val templatesJson = root.optJSONArray("templates") ?: JSONArray()
+            for (i in 0 until templatesJson.length()) {
+                val item = templatesJson.getJSONObject(i)
+                val id = item.getLong("id")
+                val priority = item.getInt("priority")
+                val repeatType = item.getString("repeatType")
+                val reminder = item.getInt("reminderMinutesBefore")
+                val categoryId = item.getLong("categoryId")
+                if (id <= 0L || !templateIds.add(id)) throw IllegalArgumentException("template id")
+                if (priority !in 0..3) throw IllegalArgumentException("template priority")
+                if (repeatType !in repeatTypes) throw IllegalArgumentException("template repeat")
+                if (reminder != -1 && reminder !in 0..43200) throw IllegalArgumentException("template reminder")
+                requireCategoryRef(categoryId, categoryIds)
+                templates.add(
+                    TemplateEntity(
+                        id = id,
+                        title = item.getString("title"),
+                        notes = item.optString("notes"),
+                        categoryId = categoryId,
+                        priority = priority,
+                        reminderMinutesBefore = reminder,
+                        repeatType = repeatType,
+                        repeatInterval = item.optInt("repeatInterval", 1),
+                        repeatWeekdays = item.optInt("repeatWeekdays"),
+                        subtaskTitles = item.optString("subtaskTitles"),
+                    ),
+                )
+            }
+
+            val routineItems = mutableListOf<RoutineItemEntity>()
+            val seenRoutine = mutableSetOf<Triple<Long, String, String>>()
+            val routineJson = root.optJSONArray("routineItems") ?: JSONArray()
+            for (i in 0 until routineJson.length()) {
+                val item = routineJson.getJSONObject(i)
+                val day = item.getLong("dateEpochDay")
+                val phase = item.getString("phase")
+                val title = item.getString("title")
+                if (phase !in setOf("MORNING", "EVENING")) throw IllegalArgumentException("phase")
+                requireDay(day)
+                if (!seenRoutine.add(Triple(day, phase, title))) throw IllegalArgumentException("duplicate routine")
+                routineItems.add(
+                    RoutineItemEntity(
+                        dateEpochDay = day,
+                        phase = phase,
+                        title = title,
+                        done = item.optBoolean("done"),
+                        sortOrder = item.optInt("sortOrder"),
+                    ),
+                )
+            }
+
+            PreparedBackup(
+                categories = categories,
+                habits = habits,
+                tasks = tasks,
+                subtasks = subtasks,
+                habitLogs = habitLogs,
+                notes = notes,
+                focusSessions = focusSessions,
+                templates = templates,
+                routineItems = routineItems,
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
 
     fun database(): ToListDatabase = db
 

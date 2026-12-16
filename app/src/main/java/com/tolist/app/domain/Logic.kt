@@ -47,7 +47,7 @@ object RepeatLogic {
                 val result = mutableListOf<LocalDate>()
                 var cursor = start
                 var guard = 0
-                while (!cursor.isAfter(toInclusive) && guard < 2000) {
+                while (!cursor.isAfter(toInclusive) && guard < 100000) {
                     if (!cursor.isBefore(fromInclusive)) result.add(cursor)
                     cursor = nextOccurrence(cursor, repeatType, interval) ?: break
                     guard++
@@ -153,13 +153,15 @@ object SmartParser {
             """(?i)\b(?:ingatkan|remind(?:er)?(?:\s+me)?)\s+(?:dalam\s+)?(\d+)\s*(menit|jam|hari|minutes?|hours?|days?)\b""",
         )
         reminderRegex.find(text)?.let { match ->
-            reminderMinutes = toMinutes(match.groupValues[1].toIntOrNull() ?: 0, match.groupValues[2])
+            val amount = match.groupValues[1].toIntOrNull()
+            reminderMinutes = if (amount == null) -1 else toMinutes(amount, match.groupValues[2])
             text = removeRange(text, match.range)
         }
         if (reminderMinutes < 0) {
             Regex("""(?i)\b(\d+)\s*(menit|jam|hari|minutes?|hours?|days?)\s+sebelum\b""")
                 .find(text)?.let { match ->
-                    reminderMinutes = toMinutes(match.groupValues[1].toIntOrNull() ?: 0, match.groupValues[2])
+                    val amount = match.groupValues[1].toIntOrNull()
+                    reminderMinutes = if (amount == null) -1 else toMinutes(amount, match.groupValues[2])
                     text = removeRange(text, match.range)
                 }
         }
@@ -320,11 +322,13 @@ object SmartParser {
     }
 
     private fun toMinutes(amount: Int, unit: String): Int {
-        return when (unit.lowercase()) {
-            "jam", "hour", "hours" -> amount * 60
-            "hari", "day", "days" -> amount * 1440
-            else -> amount
+        if (amount <= 0) return 0
+        val multiplier = when (unit.lowercase()) {
+            "jam", "hour", "hours" -> 60L
+            "hari", "day", "days" -> 1440L
+            else -> 1L
         }
+        return (amount.toLong() * multiplier).coerceAtMost(43200L).toInt()
     }
 
     private fun safeDate(year: Int, month: Int, day: Int): LocalDate? {

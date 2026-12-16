@@ -11,25 +11,36 @@ import java.util.TimeZone
 
 object CalendarSync {
     private fun firstCalendarId(context: Context): Long {
-        val projection = arrayOf(CalendarContract.Calendars._ID)
+        val projection = arrayOf(
+            CalendarContract.Calendars._ID,
+            CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
+        )
+        var firstId = 0L
+        var writableId = 0L
         context.contentResolver.query(
             CalendarContract.Calendars.CONTENT_URI,
             projection,
             "${CalendarContract.Calendars.VISIBLE} = 1",
             null,
-            "${CalendarContract.Calendars._ID} ASC",
+            "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} DESC, ${CalendarContract.Calendars._ID} ASC",
         )?.use { cursor ->
-            if (cursor.moveToFirst()) return cursor.getLong(0)
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(0)
+                val level = cursor.getInt(1)
+                if (firstId == 0L) firstId = id
+                if (writableId == 0L && level >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR) {
+                    writableId = id
+                }
+            }
         }
-        return 0L
+        return if (writableId > 0L) writableId else firstId
     }
 
     fun upsert(context: Context, task: TaskEntity): Long {
         val calendarId = firstCalendarId(context)
         if (calendarId <= 0L) return 0L
-        if (task.calendarEventId > 0L) delete(context, task.calendarEventId)
         val date = LocalDate.ofEpochDay(task.dateEpochDay)
-        val startTime = if (task.timeMinutes >= 0) {
+        val startTime = if (task.timeMinutes in 0..1439) {
             LocalDateTime.of(date, java.time.LocalTime.of(task.timeMinutes / 60, task.timeMinutes % 60))
         } else {
             LocalDateTime.of(date, java.time.LocalTime.of(9, 0))
@@ -59,6 +70,9 @@ object CalendarSync {
             } catch (e: Exception) {
                 // The event itself is still useful without a device reminder.
             }
+        }
+        if (task.calendarEventId > 0L && task.calendarEventId != eventId) {
+            delete(context, task.calendarEventId)
         }
         return eventId
     }

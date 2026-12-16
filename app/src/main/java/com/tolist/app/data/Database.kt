@@ -18,7 +18,7 @@ import androidx.room.RoomDatabase
         RoutineItemEntity::class,
     ],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class ToListDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao

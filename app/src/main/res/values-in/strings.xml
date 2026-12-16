@@ -229,7 +229,7 @@
     <string name="calendar_sync_body">Tugas berjam juga ditambahkan ke kalender perangkatmu.</string>
     <string name="show_completed_label">Tampilkan selesai di Hari ini</string>
     <string name="export_backup">Ekspor cadangan</string>
-    <string name="export_backup_body">Bagikan satu file JSON berisi semua tugas, kebiasaan, catatan, dan data.</string>
+    <string name="export_backup_body">Bagikan satu file JSON berisi semua tugas, kebiasaan, dan catatan. Lampiran foto dan audio tidak termasuk dalam cadangan.</string>
     <string name="import_backup">Impor cadangan</string>
     <string name="import_backup_body">Pulihkan dari file cadangan. Data saat ini akan diganti.</string>
     <string name="import_success">Cadangan berhasil diimpor</string>
@@ -254,4 +254,14 @@
     <string name="faq_a3">Ya. Tidak ada iklan, tidak ada akun, dan tidak ada tingkat berbayar. Semua tema, widget, dan tipe pengingat terbuka.</string>
     <string name="faq_q4">Bagaimana cara memakai Buat pintar?</string>
     <string name="faq_a4">Ketik tugas seperti kamu mengatakannya, misalnya "Ke dokter gigi besok jam 9 pagi @Kesehatan". tolist membaca tanggal, jam, kategori, dan prioritas, lalu membuka editor biasa untuk pemeriksaan akhir.</string>
+    <string name="editor_reminder_past">Waktu pengingat ini sudah lewat. Pilih waktu lebih nanti atau tanpa pengingat.</string>
+    <string name="editor_custom_days_required">Pilih minimal satu hari untuk pengulangan khusus.</string>
+    <string name="widget_locked">Buka kunci tolist untuk melihat hari ini</string>
+    <string name="lock_forgot">Lupa PIN?</string>
+    <string name="lock_forgot_body">Ini menghapus semua data di perangkat ini dan menghilangkan PIN. Cadangan yang sudah diekspor tidak terpengaruh.</string>
+    <string name="lock_forgot_confirm">Hapus semua data</string>
+    <string name="calendar_perm_denied">Izin kalender tidak diberikan, jadi sinkron tetap mati.</string>
+    <string name="export_failed">Ekspor gagal. Coba lagi.</string>
+    <string name="silent_word">Senyap</string>
+    <string name="smart_category_missing">Kategori itu belum ada. Pilih satu di editor.</string>
 </resources>

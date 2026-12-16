@@ -42,6 +42,9 @@ class MainActivity : ComponentActivity() {
                     pendingTaskId = 0L
                     pendingAction = null
                     pendingFocus = false
+                    intent?.removeExtra(ReminderIntents.EXTRA_TASK_ID)
+                    intent?.removeExtra("shortcut_action")
+                    intent?.removeExtra("open_focus")
                 },
             )
         }

@@ -229,7 +229,7 @@
     <string name="calendar_sync_body">Timed tasks are also added to your device calendar.</string>
     <string name="show_completed_label">Show completed on Today</string>
     <string name="export_backup">Export backup</string>
-    <string name="export_backup_body">Share one JSON file with all tasks, habits, notes, and settings data.</string>
+    <string name="export_backup_body">Share one JSON file with all tasks, habits, and notes. Photo and audio attachments are not included in backups.</string>
     <string name="import_backup">Import backup</string>
     <string name="import_backup_body">Restore from a backup file. Current data will be replaced.</string>
     <string name="import_success">Backup imported</string>
@@ -254,4 +254,14 @@
     <string name="faq_a3">Yes. There are no ads, no accounts, and no paid tiers. Every theme, widget, and reminder type is unlocked.</string>
     <string name="faq_q4">How do I use Smart create?</string>
     <string name="faq_a4">Type a task the way you would say it, like "Dentist tomorrow 9 am @Health". tolist reads the date, time, category, and priority, then opens the normal editor for a final check.</string>
+    <string name="editor_reminder_past">This reminder time is already in the past. Pick a later time or no reminder.</string>
+    <string name="editor_custom_days_required">Pick at least one day for custom repeat.</string>
+    <string name="widget_locked">Unlock tolist to see today</string>
+    <string name="lock_forgot">Forgot PIN?</string>
+    <string name="lock_forgot_body">This deletes all data stored on this device and removes the PIN. Exported backups are not affected.</string>
+    <string name="lock_forgot_confirm">Delete all data</string>
+    <string name="calendar_perm_denied">Calendar permission was not granted, so sync stays off.</string>
+    <string name="export_failed">Export failed. Please try again.</string>
+    <string name="silent_word">Silent</string>
+    <string name="smart_category_missing">That category does not exist yet. Pick one in the editor.</string>
 </resources>

@@ -268,6 +268,7 @@ private fun SettingsCard(content: @Composable () -> Unit) {
 }
 
 private fun soundDisplayName(context: Context, stored: String, type: Int): String {
+    if (stored == "silent") return context.getString(R.string.silent_word)
     if (stored.isBlank()) return context.getString(R.string.default_sound)
     return try {
         RingtoneManager.getRingtone(context, Uri.parse(stored))?.getTitle(context)
@@ -318,9 +319,9 @@ fun SettingsScreen(
             val type = data?.getIntExtra("tolist_sound_type", RingtoneManager.TYPE_ALARM) ?: RingtoneManager.TYPE_ALARM
             scope.launch {
                 if (type == RingtoneManager.TYPE_ALARM) {
-                    repo.prefs.setAlarmSoundUri(picked?.toString() ?: "")
+                    repo.prefs.setAlarmSoundUri(picked?.toString() ?: "silent")
                 } else {
-                    repo.prefs.setNotificationSoundUri(picked?.toString() ?: "")
+                    repo.prefs.setNotificationSoundUri(picked?.toString() ?: "silent")
                 }
             }
         }
@@ -338,12 +339,19 @@ fun SettingsScreen(
         pickSoundLauncher.launch(intent)
     }
 
-    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var notifRequested by remember { mutableStateOf(false) }
+    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) notifRequested = true
+    }
     val calendarPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
         val granted = grants.values.all { it }
-        scope.launch { repo.prefs.setCalendarSync(granted) }
+        scope.launch {
+            repo.prefs.setCalendarSync(granted)
+            if (granted) repo.backfillCalendarEvents()
+        }
+        if (!granted) message = context.getString(R.string.calendar_perm_denied)
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -469,7 +477,14 @@ fun SettingsScreen(
                             subtitle = stringResource(R.string.notif_perm_body),
                         ) {
                             TextButton(onClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                val activity = context as? Activity
+                                val permanentlyDenied = notifRequested &&
+                                    activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == false
+                                if (permanentlyDenied) {
+                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                        data = Uri.parse("package:" + context.packageName)
+                                    })
+                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                     notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 }
                             }) { Text(stringResource(R.string.allow_word)) }
@@ -510,14 +525,20 @@ fun SettingsScreen(
                                     val readGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
                                     val writeGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
                                     if (readGranted && writeGranted) {
-                                        scope.launch { repo.prefs.setCalendarSync(true) }
+                                        scope.launch {
+                                            repo.prefs.setCalendarSync(true)
+                                            repo.backfillCalendarEvents()
+                                        }
                                     } else {
                                         calendarPermLauncher.launch(
                                             arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR),
                                         )
                                     }
                                 } else {
-                                    scope.launch { repo.prefs.setCalendarSync(false) }
+                                    scope.launch {
+                                        repo.prefs.setCalendarSync(false)
+                                        repo.removeAllCalendarEvents()
+                                    }
                                 }
                             },
                         )
@@ -540,14 +561,14 @@ fun SettingsScreen(
                                     }
                                     context.startActivity(Intent.createChooser(intent, context.getString(R.string.export_backup)))
                                 } catch (e: Exception) {
-                                    message = context.getString(R.string.import_failed)
+                                    message = context.getString(R.string.export_failed)
                                 }
                             }
                         }) { Text(stringResource(R.string.choose_word)) }
                     }
                     SettingsRow(title = stringResource(R.string.import_backup), subtitle = stringResource(R.string.import_backup_body)) {
                         TextButton(onClick = {
-                            importLauncher.launch(arrayOf("application/json"))
+                            importLauncher.launch(arrayOf("*/*"))
                         }) { Text(stringResource(R.string.choose_word)) }
                     }
                 }
@@ -623,6 +644,8 @@ fun SettingsScreen(
 
     if (showPinDialog) {
         PinSetDialog(
+            requireCurrent = settings.pinHash.isNotBlank(),
+            onCheckCurrent = { candidate -> repo.prefs.checkPin(candidate, settings.pinHash) },
             onDismiss = { showPinDialog = false },
             onSave = { pin ->
                 scope.launch {
@@ -635,10 +658,9 @@ fun SettingsScreen(
         )
     }
     if (confirmRemovePin) {
-        ConfirmDialog(
-            title = stringResource(R.string.lock_remove_confirm_title),
-            body = stringResource(R.string.lock_remove_confirm_body),
-            confirmLabel = stringResource(R.string.lock_remove),
+        PinCheckDialog(
+            titleRes = R.string.lock_remove_confirm_title,
+            onCheck = { candidate -> repo.prefs.checkPin(candidate, settings.pinHash) },
             onConfirm = {
                 scope.launch { repo.prefs.setPinHash("") }
                 confirmRemovePin = false
@@ -687,14 +709,78 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun PinSetDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
+private fun PinCheckDialog(
+    titleRes: Int,
+    onCheck: (String) -> Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     var pin by remember { mutableStateOf("") }
+    var invalid by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(titleRes)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.lock_remove_confirm_body))
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = {
+                        pin = it.filter { ch -> ch.isDigit() }.take(6)
+                        invalid = false
+                    },
+                    label = { Text(stringResource(R.string.lock_pin_hint)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true,
+                )
+                if (invalid) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(stringResource(R.string.lock_wrong), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (onCheck(pin)) onConfirm() else invalid = true
+            }) { Text(stringResource(R.string.lock_remove)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_word)) }
+        },
+    )
+}
+
+@Composable
+private fun PinSetDialog(
+    requireCurrent: Boolean,
+    onCheckCurrent: (String) -> Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var pin by remember { mutableStateOf("") }
+    var currentPin by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.lock_set)) },
         text = {
             Column {
+                if (requireCurrent) {
+                    OutlinedTextField(
+                        value = currentPin,
+                        onValueChange = {
+                            currentPin = it.filter { ch -> ch.isDigit() }.take(6)
+                            invalid = false
+                        },
+                        label = { Text(stringResource(R.string.lock_pin_hint)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
                 OutlinedTextField(
                     value = pin,
                     onValueChange = {
@@ -714,7 +800,13 @@ private fun PinSetDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                if (pin.length in 4..6) onSave(pin) else invalid = true
+                if (pin.length !in 4..6) {
+                    invalid = true
+                } else if (requireCurrent && !onCheckCurrent(currentPin)) {
+                    invalid = true
+                } else {
+                    onSave(pin)
+                }
             }) { Text(stringResource(R.string.save_word)) }
         },
         dismissButton = {

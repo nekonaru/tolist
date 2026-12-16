@@ -37,7 +37,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -60,6 +59,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.util.UUID
 
 private data class SubDraft(val key: Long, val title: String, val done: Boolean)
@@ -72,7 +73,20 @@ private fun copyAttachment(context: Context, uri: Uri, kind: String): String? {
             ?: if (kind == "image") "jpg" else "m4a"
         val target = File(dir, "${UUID.randomUUID()}.$ext")
         context.contentResolver.openInputStream(uri)?.use { input ->
-            target.outputStream().use { output -> input.copyTo(output) }
+            target.outputStream().use { output ->
+                val buffer = ByteArray(8192)
+                var total = 0L
+                var read = input.read(buffer)
+                while (read >= 0) {
+                    total += read
+                    if (total > 25_000_000L) {
+                        target.delete()
+                        return null
+                    }
+                    output.write(buffer, 0, read)
+                    read = input.read(buffer)
+                }
+            }
         }
         if (target.exists() && target.length() > 0) target.absolutePath else null
     } catch (e: Exception) {
@@ -108,10 +122,11 @@ fun TaskEditorScreen(
     val scope = rememberCoroutineScope()
     val categories by repo.categories.collectAsState(initial = emptyList())
 
-    val existingState = produceState<TaskEntity?>(initialValue = null, taskId) {
-        value = if (taskId > 0) repo.getTask(taskId) else null
+    var existingState by remember(taskId) { mutableStateOf<TaskEntity?>(null) }
+    LaunchedEffect(taskId) {
+        existingState = if (taskId > 0) repo.getTask(taskId) else null
     }
-    val existing = existingState.value
+    val existing = existingState
 
     var initialized by remember(taskId) { mutableStateOf(false) }
     var title by remember(taskId) { mutableStateOf(prefill?.title ?: "") }
@@ -151,11 +166,15 @@ fun TaskEditorScreen(
             categoryId = loaded.categoryId
             priority = loaded.priority
             starred = loaded.starred
-            date = LocalDate.ofEpochDay(loaded.dateEpochDay)
-            hasTime = loaded.timeMinutes >= 0
-            if (loaded.timeMinutes >= 0) timeMinutes = loaded.timeMinutes
-            hasDeadline = loaded.deadlineEpochDay >= 0
-            if (loaded.deadlineEpochDay >= 0) deadline = LocalDate.ofEpochDay(loaded.deadlineEpochDay)
+            val safeEpoch = loaded.dateEpochDay.coerceIn(
+                LocalDate.of(1900, 1, 1).toEpochDay(),
+                LocalDate.of(2200, 12, 31).toEpochDay(),
+            )
+            date = LocalDate.ofEpochDay(safeEpoch)
+            hasTime = loaded.timeMinutes in 0..1439
+            if (hasTime) timeMinutes = loaded.timeMinutes
+            hasDeadline = loaded.deadlineEpochDay in LocalDate.of(1900, 1, 1).toEpochDay()..LocalDate.of(2200, 12, 31).toEpochDay()
+            if (hasDeadline) deadline = LocalDate.ofEpochDay(loaded.deadlineEpochDay)
             reminder = loaded.reminderMinutesBefore
             repeatType = loaded.repeatType
             repeatInterval = loaded.repeatInterval
@@ -182,6 +201,8 @@ fun TaskEditorScreen(
             scope.launch {
                 val copied = withContext(Dispatchers.IO) { copyAttachment(context, uri, "image") }
                 if (copied != null) {
+                    val oldPath = attachPath
+                    if (oldPath.isNotBlank()) withContext(Dispatchers.IO) { File(oldPath).delete() }
                     attachPath = copied
                     attachKind = "image"
                 }
@@ -193,6 +214,8 @@ fun TaskEditorScreen(
             scope.launch {
                 val copied = withContext(Dispatchers.IO) { copyAttachment(context, uri, "audio") }
                 if (copied != null) {
+                    val oldPath = attachPath
+                    if (oldPath.isNotBlank()) withContext(Dispatchers.IO) { File(oldPath).delete() }
                     attachPath = copied
                     attachKind = "audio"
                 }
@@ -205,6 +228,18 @@ fun TaskEditorScreen(
         if (cleanTitle.isEmpty()) {
             errorText = context.getString(R.string.title_required)
             return
+        }
+        if (repeatType == "CUSTOM" && repeatWeekdays == 0) {
+            errorText = context.getString(R.string.editor_custom_days_required)
+            return
+        }
+        if (reminder >= 0 && existing?.completed != true) {
+            val baseTime = if (hasTime) LocalTime.of(timeMinutes / 60, timeMinutes % 60) else LocalTime.of(9, 0)
+            val trigger = LocalDateTime.of(date, baseTime).minusMinutes(reminder.toLong())
+            if (!trigger.isAfter(LocalDateTime.now())) {
+                errorText = context.getString(R.string.editor_reminder_past)
+                return
+            }
         }
         val base = existing
         val entity = TaskEntity(
@@ -439,7 +474,7 @@ fun TaskEditorScreen(
                 SectionTitle(stringResource(R.string.field_subtasks))
                 Spacer(modifier = Modifier.height(8.dp))
             }
-            itemsIndexed(subs, key = { index, draft -> draft.key * 1000 + index }) { index, draft ->
+            itemsIndexed(subs, key = { _, draft -> draft.key }) { index, draft ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(bottom = 8.dp),
@@ -485,6 +520,10 @@ fun TaskEditorScreen(
                     AttachmentPreview(path = attachPath, kind = attachKind)
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(onClick = {
+                        val oldPath = attachPath
+                        if (oldPath.isNotBlank()) {
+                            scope.launch { withContext(Dispatchers.IO) { File(oldPath).delete() } }
+                        }
                         attachPath = ""
                         attachKind = ""
                     }) { Text(stringResource(R.string.remove_attachment)) }
@@ -540,7 +579,9 @@ fun TaskEditorScreen(
             Spacer(modifier = Modifier.weight(1f))
             TextButton(onClick = onBack) { Text(stringResource(R.string.cancel_word)) }
             Spacer(modifier = Modifier.width(8.dp))
-            Button(onClick = { save() }) { Text(stringResource(R.string.save_word)) }
+            Button(onClick = { save() }, enabled = !(taskId > 0 && existing == null)) {
+                Text(stringResource(R.string.save_word))
+            }
         }
     }
 
@@ -564,10 +605,11 @@ fun TaskEditorScreen(
 @Composable
 private fun AttachmentPreview(path: String, kind: String) {
     if (kind == "image") {
-        val bitmapState = produceState<Bitmap?>(initialValue = null, path) {
-            value = withContext(Dispatchers.IO) { decodeSampledFile(path) }
+        var bitmapState by remember(path) { mutableStateOf<Bitmap?>(null) }
+        LaunchedEffect(path) {
+            bitmapState = withContext(Dispatchers.IO) { decodeSampledFile(path) }
         }
-        val bitmap = bitmapState.value
+        val bitmap = bitmapState
         if (bitmap != null) {
             Image(
                 bitmap = bitmap.asImageBitmap(),
@@ -586,11 +628,11 @@ private fun AttachmentPreview(path: String, kind: String) {
 @Composable
 private fun AudioPlayerControls(path: String) {
     var playing by remember(path) { mutableStateOf(false) }
+    var prepared by remember(path) { mutableStateOf(false) }
     val player = remember(path) {
         try {
             MediaPlayer().apply {
                 setDataSource(path)
-                prepare()
             }
         } catch (e: Exception) {
             null
@@ -606,10 +648,20 @@ private fun AudioPlayerControls(path: String) {
         }
     }
     LaunchedEffect(player) {
+        player?.setOnPreparedListener {
+            prepared = true
+        }
         player?.setOnCompletionListener { playing = false }
+        try {
+            player?.prepareAsync()
+        } catch (e: Exception) {
+            prepared = false
+        }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Button(onClick = {
+        Button(
+            enabled = prepared,
+            onClick = {
             val mp = player ?: return@Button
             if (playing) {
                 mp.pause()

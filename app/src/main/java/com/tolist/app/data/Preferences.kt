@@ -6,12 +6,16 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -22,6 +26,8 @@ data class AppSettings(
     val alarmSoundUri: String = "",
     val notificationSoundUri: String = "",
     val pinHash: String = "",
+    val pinFailures: Int = 0,
+    val pinLockedUntilMs: Long = 0,
     val calendarSync: Boolean = false,
     val showCompletedOnToday: Boolean = true,
 )
@@ -33,6 +39,8 @@ class PreferencesRepository(private val context: Context) {
     private val alarmSoundKey = stringPreferencesKey("alarm_sound_uri")
     private val notificationSoundKey = stringPreferencesKey("notification_sound_uri")
     private val pinHashKey = stringPreferencesKey("pin_hash")
+    private val pinFailuresKey = intPreferencesKey("pin_failures")
+    private val pinLockedUntilKey = longPreferencesKey("pin_locked_until_ms")
     private val calendarSyncKey = booleanPreferencesKey("calendar_sync")
     private val showCompletedKey = booleanPreferencesKey("show_completed_on_today")
 
@@ -44,6 +52,8 @@ class PreferencesRepository(private val context: Context) {
             alarmSoundUri = prefs[alarmSoundKey] ?: "",
             notificationSoundUri = prefs[notificationSoundKey] ?: "",
             pinHash = prefs[pinHashKey] ?: "",
+            pinFailures = prefs[pinFailuresKey] ?: 0,
+            pinLockedUntilMs = prefs[pinLockedUntilKey] ?: 0L,
             calendarSync = prefs[calendarSyncKey] ?: false,
             showCompletedOnToday = prefs[showCompletedKey] ?: true,
         )
@@ -62,7 +72,27 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setNotificationSoundUri(value: String) =
         context.dataStore.edit { it[notificationSoundKey] = value }
 
-    suspend fun setPinHash(value: String) = context.dataStore.edit { it[pinHashKey] = value }
+    suspend fun setPinHash(value: String) = context.dataStore.edit {
+        it[pinHashKey] = value
+        if (value.isBlank()) {
+            it[pinFailuresKey] = 0
+            it[pinLockedUntilKey] = 0L
+        }
+    }
+
+    suspend fun registerPinFailure() = context.dataStore.edit { prefs ->
+        val failures = (prefs[pinFailuresKey] ?: 0) + 1
+        prefs[pinFailuresKey] = failures
+        if (failures >= 5) {
+            val backoffMs = (30_000L * (failures - 4)).coerceAtMost(300_000L)
+            prefs[pinLockedUntilKey] = System.currentTimeMillis() + backoffMs
+        }
+    }
+
+    suspend fun resetPinFailures() = context.dataStore.edit {
+        it[pinFailuresKey] = 0
+        it[pinLockedUntilKey] = 0L
+    }
 
     suspend fun setCalendarSync(value: Boolean) = context.dataStore.edit { it[calendarSyncKey] = value }
 
@@ -70,10 +100,44 @@ class PreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[showCompletedKey] = value }
 
     fun hashPin(pin: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        val bytes = digest.digest(("tolist-pin:" + pin).toByteArray(Charsets.UTF_8))
-        return bytes.joinToString("") { "%02x".format(it) }
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val iterations = 310_000
+        val hash = pbkdf2(pin, salt, iterations)
+        return "pbkdf2:$iterations:${salt.toHex()}:${hash.toHex()}"
     }
 
-    fun checkPin(pin: String, expectedHash: String): Boolean = hashPin(pin) == expectedHash
+    fun checkPin(pin: String, expectedHash: String): Boolean {
+        if (expectedHash.startsWith("pbkdf2:")) {
+            val parts = expectedHash.split(":")
+            if (parts.size != 4) return false
+            val iterations = parts[1].toIntOrNull() ?: return false
+            val salt = parts[2].decodeHex() ?: return false
+            val expected = parts[3].decodeHex() ?: return false
+            val actual = pbkdf2(pin, salt, iterations)
+            return MessageDigest.isEqual(actual, expected)
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+        val bytes = digest.digest(("tolist-pin:" + pin).toByteArray(Charsets.UTF_8))
+        val legacy = bytes.joinToString("") { "%02x".format(it) }
+        return MessageDigest.isEqual(legacy.toByteArray(Charsets.UTF_8), expectedHash.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun pbkdf2(pin: String, salt: ByteArray, iterations: Int): ByteArray {
+        val spec = PBEKeySpec(pin.toCharArray(), salt, iterations, 256)
+        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+    }
+
+    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+
+    private fun String.decodeHex(): ByteArray? {
+        if (length % 2 != 0) return null
+        val result = ByteArray(length / 2)
+        for (index in result.indices) {
+            val high = Character.digit(this[index * 2], 16)
+            val low = Character.digit(this[index * 2 + 1], 16)
+            if (high < 0 || low < 0) return null
+            result[index] = ((high shl 4) + low).toByte()
+        }
+        return result
+    }
 }

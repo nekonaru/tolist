@@ -14,6 +14,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.tolist.app.MainActivity
 import com.tolist.app.R
+import com.tolist.app.data.FocusSessionEntity
 import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.ToListRepository
 import kotlinx.coroutines.CoroutineScope
@@ -48,12 +49,16 @@ object ReminderScheduler {
         taskId: Long,
         kind: String,
         label: String = "",
+        plannedMinutes: Int = 0,
+        startedAtMs: Long = 0,
     ): PendingIntent {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = ReminderIntents.ACTION_ALARM
             putExtra(ReminderIntents.EXTRA_TASK_ID, taskId)
             putExtra(ReminderIntents.EXTRA_KIND, kind)
             putExtra(ReminderIntents.EXTRA_LABEL, label)
+            putExtra("planned_minutes", plannedMinutes)
+            putExtra("started_at", startedAtMs)
         }
         return PendingIntent.getBroadcast(
             context,
@@ -67,19 +72,40 @@ object ReminderScheduler {
 
     fun focusRequestCode(): Int = 900001
 
+    fun triggerMs(task: TaskEntity): Long {
+        val minDay = LocalDate.of(1900, 1, 1).toEpochDay()
+        val maxDay = LocalDate.of(2200, 12, 31).toEpochDay()
+        if (task.dateEpochDay !in minDay..maxDay) return Long.MAX_VALUE
+        val date = LocalDate.ofEpochDay(task.dateEpochDay)
+        val time = if (task.timeMinutes in 0..1439) {
+            LocalDateTime.of(date, java.time.LocalTime.of(task.timeMinutes / 60, task.timeMinutes % 60))
+        } else {
+            LocalDateTime.of(date, java.time.LocalTime.of(9, 0))
+        }
+        return time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() -
+            task.reminderMinutesBefore.toLong() * 60_000L
+    }
+
+    private fun snoozePrefs(context: Context) =
+        context.getSharedPreferences("snoozes", Context.MODE_PRIVATE)
+
+    fun saveSnooze(context: Context, taskId: Long, triggerMs: Long) {
+        snoozePrefs(context).edit().putLong(taskId.toString(), triggerMs).apply()
+    }
+
+    fun snoozeTrigger(context: Context, taskId: Long): Long =
+        snoozePrefs(context).getLong(taskId.toString(), 0L)
+
+    fun clearSnooze(context: Context, taskId: Long) {
+        snoozePrefs(context).edit().remove(taskId.toString()).apply()
+    }
+
     fun scheduleTask(context: Context, task: TaskEntity) {
         if (task.completed || task.reminderMinutesBefore < 0) {
             cancelTask(context, task.id)
             return
         }
-        val date = LocalDate.ofEpochDay(task.dateEpochDay)
-        val time = if (task.timeMinutes >= 0) {
-            LocalDateTime.of(date, java.time.LocalTime.of(task.timeMinutes / 60, task.timeMinutes % 60))
-        } else {
-            LocalDateTime.of(date, java.time.LocalTime.of(9, 0))
-        }
-        val triggerMs = time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() -
-            task.reminderMinutesBefore.toLong() * 60_000L
+        val triggerMs = triggerMs(task)
         if (triggerMs <= System.currentTimeMillis()) {
             cancelTask(context, task.id)
             return
@@ -100,9 +126,11 @@ object ReminderScheduler {
         taskId: Long,
         kind: String,
         label: String = "",
+        plannedMinutes: Int = 0,
+        startedAtMs: Long = 0,
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val pendingIntent = alarmPendingIntent(context, requestCode, taskId, kind, label)
+        val pendingIntent = alarmPendingIntent(context, requestCode, taskId, kind, label, plannedMinutes, startedAtMs)
         try {
             if (canScheduleExact(context)) {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pendingIntent)
@@ -114,7 +142,13 @@ object ReminderScheduler {
         }
     }
 
-    fun scheduleFocusEnd(context: Context, triggerMs: Long, label: String) {
+    fun scheduleFocusEnd(
+        context: Context,
+        triggerMs: Long,
+        label: String,
+        plannedMinutes: Int,
+        startedAtMs: Long,
+    ) {
         scheduleAt(
             context = context,
             requestCode = focusRequestCode(),
@@ -122,12 +156,15 @@ object ReminderScheduler {
             taskId = 0,
             kind = ReminderIntents.KIND_FOCUS,
             label = label,
+            plannedMinutes = plannedMinutes,
+            startedAtMs = startedAtMs,
         )
     }
 
     fun cancelTask(context: Context, taskId: Long) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarmManager.cancel(alarmPendingIntent(context, taskRequestCode(taskId), taskId, ReminderIntents.KIND_TASK))
+        clearSnooze(context, taskId)
     }
 
     fun cancelFocus(context: Context) {
@@ -140,11 +177,25 @@ object NotifHelper {
     const val CHANNEL_REMINDERS = "reminders"
     const val CHANNEL_FOCUS = "focus"
 
+    fun reminderChannelId(soundUri: String): String =
+        "reminders_" + soundUri.hashCode().toString().replace("-", "m")
+
+    fun focusChannelId(soundUri: String): String =
+        "focus_" + soundUri.hashCode().toString().replace("-", "m")
+
+    private fun pruneChannels(manager: NotificationManager, prefix: String, keepId: String) {
+        manager.notificationChannels
+            .filter { it.id.startsWith(prefix) && it.id != keepId }
+            .forEach { manager.deleteNotificationChannel(it.id) }
+    }
+
     fun ensureChannels(context: Context, alarmSoundUri: String, notificationSoundUri: String) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val reminderId = reminderChannelId(alarmSoundUri)
+        pruneChannels(manager, "reminders_", reminderId)
         val reminderSound = soundUri(context, alarmSoundUri, RingtoneManager.TYPE_ALARM)
         val reminderChannel = NotificationChannel(
-            CHANNEL_REMINDERS,
+            reminderId,
             context.getString(R.string.notif_channel_reminders),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
@@ -153,9 +204,11 @@ object NotifHelper {
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 250, 120, 250)
         }
+        val focusId = focusChannelId(notificationSoundUri)
+        pruneChannels(manager, "focus_", focusId)
         val focusSound = soundUri(context, notificationSoundUri, RingtoneManager.TYPE_NOTIFICATION)
         val focusChannel = NotificationChannel(
-            CHANNEL_FOCUS,
+            focusId,
             context.getString(R.string.notif_channel_focus),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
@@ -178,6 +231,7 @@ object NotifHelper {
         .build()
 
     fun soundUri(context: Context, stored: String, type: Int): Uri? {
+        if (stored == "silent") return null
         if (stored.isNotBlank()) {
             return try {
                 Uri.parse(stored)
@@ -190,7 +244,13 @@ object NotifHelper {
 
     fun taskNotificationId(taskId: Long): Int = (taskId * 10 + 3).toInt()
 
-    fun showTaskNotification(context: Context, task: TaskEntity, snoozeMinutes: Int, soundUris: Pair<String, String>) {
+    fun showTaskNotification(
+        context: Context,
+        task: TaskEntity,
+        snoozeMinutes: Int,
+        soundUris: Pair<String, String>,
+        pinSet: Boolean = false,
+    ) {
         ensureChannels(context, soundUris.first, soundUris.second)
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -228,13 +288,16 @@ object NotifHelper {
             task.notes.ifBlank { null },
             dateText,
         ).joinToString(" - ")
-        val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
+        val notification = NotificationCompat.Builder(context, reminderChannelId(soundUris.first))
             .setSmallIcon(R.drawable.ic_stat_tolist)
             .setContentTitle(task.title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(
+                if (pinSet) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PRIVATE,
+            )
             .setContentIntent(openPending)
             .addAction(0, context.getString(R.string.notif_complete), completePending)
             .addAction(0, context.getString(R.string.notif_snooze), snoozePending)
@@ -261,7 +324,7 @@ object NotifHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val title = context.getString(R.string.notif_focus_title)
-        val notification = NotificationCompat.Builder(context, CHANNEL_FOCUS)
+        val notification = NotificationCompat.Builder(context, focusChannelId(soundUris.second))
             .setSmallIcon(R.drawable.ic_stat_tolist)
             .setContentTitle(title)
             .setContentText(label.ifBlank { title })
@@ -301,14 +364,39 @@ class AlarmReceiver : BroadcastReceiver() {
                 val sounds = settings.alarmSoundUri to settings.notificationSoundUri
                 if (kind == ReminderIntents.KIND_FOCUS) {
                     val label = intent.getStringExtra(ReminderIntents.EXTRA_LABEL) ?: ""
+                    val plannedMinutes = intent.getIntExtra("planned_minutes", 0)
+                    val startedAtMs = intent.getLongExtra("started_at", 0L)
+                    if (plannedMinutes > 0 && startedAtMs > 0L) {
+                        val alreadyRecorded = repo.database().focusSessionDao().countStartedAt(startedAtMs)
+                        if (alreadyRecorded == 0) {
+                            repo.insertFocusSession(
+                                FocusSessionEntity(
+                                    label = label,
+                                    plannedMinutes = plannedMinutes,
+                                    elapsedSeconds = plannedMinutes * 60,
+                                    startedAtEpochMs = startedAtMs,
+                                    finishedAtEpochMs = System.currentTimeMillis(),
+                                    completed = true,
+                                ),
+                            )
+                        }
+                    }
                     NotifHelper.showFocusFinished(context, label, sounds)
                 } else {
                     val taskId = intent.getLongExtra(ReminderIntents.EXTRA_TASK_ID, 0)
                     val task = repo.getTask(taskId)
                     if (task != null && !task.completed) {
-                        NotifHelper.showTaskNotification(context, task, settings.snoozeMinutes, sounds)
+                        NotifHelper.showTaskNotification(
+                            context,
+                            task,
+                            settings.snoozeMinutes,
+                            sounds,
+                            settings.pinHash.isNotBlank(),
+                        )
                     }
                 }
+            } catch (e: Exception) {
+                android.util.Log.e("tolist", "background receiver failed", e)
             } finally {
                 pendingResult.finish()
             }
@@ -331,17 +419,27 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         NotifHelper.cancelTaskNotification(context, taskId)
                     }
                     ReminderIntents.ACTION_SNOOZE -> {
-                        val minutes = intent.getIntExtra("snooze_minutes", 10).coerceAtLeast(1)
-                        NotifHelper.cancelTaskNotification(context, taskId)
-                        ReminderScheduler.scheduleAt(
-                            context = context,
-                            requestCode = ReminderScheduler.taskRequestCode(taskId),
-                            triggerMs = System.currentTimeMillis() + minutes.toLong() * 60_000L,
-                            taskId = taskId,
-                            kind = ReminderIntents.KIND_TASK,
-                        )
+                        val currentTask = repo.getTask(taskId)
+                        if (currentTask != null && !currentTask.completed) {
+                            val currentSettings = repo.prefs.current()
+                            val minutes = currentSettings.snoozeMinutes.coerceAtLeast(1)
+                            NotifHelper.cancelTaskNotification(context, taskId)
+                            val triggerMs = System.currentTimeMillis() + minutes.toLong() * 60_000L
+                            ReminderScheduler.saveSnooze(context, taskId, triggerMs)
+                            ReminderScheduler.scheduleAt(
+                                context = context,
+                                requestCode = ReminderScheduler.taskRequestCode(taskId),
+                                triggerMs = triggerMs,
+                                taskId = taskId,
+                                kind = ReminderIntents.KIND_TASK,
+                            )
+                        } else {
+                            NotifHelper.cancelTaskNotification(context, taskId)
+                        }
                     }
                 }
+            } catch (e: Exception) {
+                android.util.Log.e("tolist", "background receiver failed", e)
             } finally {
                 pendingResult.finish()
             }
@@ -351,16 +449,47 @@ class NotificationActionReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val allowedActions = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_DATE_CHANGED,
+        )
+        if (intent.action !in allowedActions) return
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val repo = ToListRepository(context)
+                val settings = repo.prefs.current()
+                val sounds = settings.alarmSoundUri to settings.notificationSoundUri
                 val tasks = repo.tasks.first()
+                val now = System.currentTimeMillis()
                 tasks.filter { !it.completed && it.reminderMinutesBefore >= 0 }.forEach { task ->
-                    ReminderScheduler.scheduleTask(context, task)
+                    val snoozedAt = ReminderScheduler.snoozeTrigger(context, task.id)
+                    val trigger = ReminderScheduler.triggerMs(task)
+                    when {
+                        snoozedAt > now -> ReminderScheduler.scheduleAt(
+                            context = context,
+                            requestCode = ReminderScheduler.taskRequestCode(task.id),
+                            triggerMs = snoozedAt,
+                            taskId = task.id,
+                            kind = ReminderIntents.KIND_TASK,
+                        )
+                        trigger in (now - 86_400_000L)..now -> NotifHelper.showTaskNotification(
+                            context,
+                            task,
+                            settings.snoozeMinutes,
+                            sounds,
+                            settings.pinHash.isNotBlank(),
+                        )
+                        else -> ReminderScheduler.scheduleTask(context, task)
+                    }
                 }
-                com.tolist.app.widget.WidgetUpdater.refreshFromTasks(context, tasks)
+                com.tolist.app.widget.WidgetUpdater.refreshFromTasks(context, tasks, settings.pinHash.isNotBlank())
                 com.tolist.app.widget.WidgetUpdater.updateAll(context)
+            } catch (e: Exception) {
+                android.util.Log.e("tolist", "background receiver failed", e)
             } finally {
                 pendingResult.finish()
             }

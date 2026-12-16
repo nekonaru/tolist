@@ -40,9 +40,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -357,18 +357,19 @@ fun FocusScreen(
     val sessions by repo.focusSessions.collectAsState(initial = emptyList())
     val openTasks = tasks.filter { !it.completed }
 
-    var selectedTaskId by remember { mutableLongStateOf(0L) }
-    var customLabel by remember { mutableStateOf("") }
-    var durationMinutes by remember { mutableIntStateOf(25) }
-    var ambient by remember { mutableStateOf("SILENT") }
-    var running by remember { mutableStateOf(false) }
-    var paused by remember { mutableStateOf(false) }
-    var started by remember { mutableStateOf(false) }
-    var endAtMs by remember { mutableLongStateOf(0L) }
-    var remainingMs by remember { mutableLongStateOf(25L * 60_000L) }
-    var plannedMinutes by remember { mutableIntStateOf(25) }
-    var startedAtMs by remember { mutableLongStateOf(0L) }
+    var selectedTaskId by rememberSaveable { mutableLongStateOf(0L) }
+    var customLabel by rememberSaveable { mutableStateOf("") }
+    var durationMinutes by rememberSaveable { mutableIntStateOf(25) }
+    var ambient by rememberSaveable { mutableStateOf("SILENT") }
+    var running by rememberSaveable { mutableStateOf(false) }
+    var paused by rememberSaveable { mutableStateOf(false) }
+    var started by rememberSaveable { mutableStateOf(false) }
+    var endAtMs by rememberSaveable { mutableLongStateOf(0L) }
+    var remainingMs by rememberSaveable { mutableLongStateOf(25L * 60_000L) }
+    var plannedMinutes by rememberSaveable { mutableIntStateOf(25) }
+    var startedAtMs by rememberSaveable { mutableLongStateOf(0L) }
     var message by remember { mutableStateOf("") }
+    var endRingtone by remember { mutableStateOf<android.media.Ringtone?>(null) }
 
     LaunchedEffect(initialTaskId, initialLabel) {
         if (initialTaskId > 0L && selectedTaskId != initialTaskId) {
@@ -410,7 +411,12 @@ fun FocusScreen(
         }
         val uri = NotifHelper.soundUri(context, settings.alarmSoundUri, RingtoneManager.TYPE_ALARM)
         try {
-            RingtoneManager.getRingtone(context, uri)?.play()
+            endRingtone?.stop()
+        } catch (e: Exception) {
+            // Already stopped.
+        }
+        try {
+            endRingtone = RingtoneManager.getRingtone(context, uri)?.also { it.play() }
         } catch (e: Exception) {
             // No sound available.
         }
@@ -569,7 +575,7 @@ fun FocusScreen(
                             running = true
                             paused = false
                             message = ""
-                            ReminderScheduler.scheduleFocusEnd(context, endAtMs, currentLabel())
+                            ReminderScheduler.scheduleFocusEnd(context, endAtMs, currentLabel(), plannedMinutes, startedAtMs)
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.focus_start)) }
@@ -581,8 +587,9 @@ fun FocusScreen(
                                     endAtMs = System.currentTimeMillis() + remainingMs
                                     paused = false
                                     running = true
-                                    ReminderScheduler.scheduleFocusEnd(context, endAtMs, currentLabel())
+                                    ReminderScheduler.scheduleFocusEnd(context, endAtMs, currentLabel(), plannedMinutes, startedAtMs)
                                 } else {
+                                    ReminderScheduler.cancelFocus(context)
                                     paused = true
                                 }
                             },
@@ -859,8 +866,9 @@ private fun NoteCard(note: NoteEntity, onClick: () -> Unit) {
 @Composable
 fun NoteEditorScreen(repo: ToListRepository, noteId: Long, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val existingState = produceState<NoteEntity?>(initialValue = null, noteId) {
-        value = if (noteId > 0) repo.noteById(noteId).first() else null
+    var existingState by remember(noteId) { mutableStateOf<NoteEntity?>(null) }
+    LaunchedEffect(noteId) {
+        existingState = if (noteId > 0) repo.noteById(noteId).first() else null
     }
     var initialized by remember(noteId) { mutableStateOf(false) }
     var title by remember(noteId) { mutableStateOf("") }
@@ -869,8 +877,8 @@ fun NoteEditorScreen(repo: ToListRepository, noteId: Long, onBack: () -> Unit) {
     var color by remember(noteId) { mutableLongStateOf(0xFFFFF3C4) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    LaunchedEffect(existingState.value) {
-        val loaded = existingState.value
+    LaunchedEffect(existingState) {
+        val loaded = existingState
         if (loaded != null && !initialized) {
             title = loaded.title
             body = loaded.body
@@ -946,7 +954,7 @@ fun NoteEditorScreen(repo: ToListRepository, noteId: Long, onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val existing = existingState.value
+            val existing = existingState
             if (existing != null) {
                 TextButton(onClick = { confirmDelete = true }) {
                     Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
@@ -955,7 +963,9 @@ fun NoteEditorScreen(repo: ToListRepository, noteId: Long, onBack: () -> Unit) {
             Spacer(modifier = Modifier.weight(1f))
             TextButton(onClick = onBack) { Text(stringResource(R.string.cancel_word)) }
             Spacer(modifier = Modifier.width(8.dp))
-            Button(onClick = {
+            Button(
+                enabled = !(noteId > 0 && existingState == null),
+                onClick = {
                 if (title.isBlank() && body.isBlank() && noteId == 0L) {
                     onBack()
                     return@Button
@@ -979,7 +989,7 @@ fun NoteEditorScreen(repo: ToListRepository, noteId: Long, onBack: () -> Unit) {
     }
 
     if (confirmDelete) {
-        val existing = existingState.value
+        val existing = existingState
         if (existing != null) {
             ConfirmDialog(
                 title = stringResource(R.string.delete_note_confirm_title),
@@ -1070,10 +1080,12 @@ fun TemplatesScreen(
 
 @Composable
 fun TemplateEditorScreen(repo: ToListRepository, templateId: Long, onBack: () -> Unit) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val categories by repo.categories.collectAsState(initial = emptyList())
-    val existingState = produceState<TemplateEntity?>(initialValue = null, templateId) {
-        value = if (templateId > 0) repo.database().templateDao().getById(templateId) else null
+    var existingState by remember(templateId) { mutableStateOf<TemplateEntity?>(null) }
+    LaunchedEffect(templateId) {
+        existingState = if (templateId > 0) repo.database().templateDao().getById(templateId) else null
     }
     var initialized by remember(templateId) { mutableStateOf(false) }
     var title by remember(templateId) { mutableStateOf("") }
@@ -1083,10 +1095,11 @@ fun TemplateEditorScreen(repo: ToListRepository, templateId: Long, onBack: () ->
     var reminder by remember(templateId) { mutableIntStateOf(-1) }
     var repeatType by remember(templateId) { mutableStateOf("NONE") }
     var subtasksText by remember(templateId) { mutableStateOf("") }
+    var errorText by remember(templateId) { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    LaunchedEffect(existingState.value) {
-        val loaded = existingState.value
+    LaunchedEffect(existingState) {
+        val loaded = existingState
         if (loaded != null && !initialized) {
             title = loaded.title
             notes = loaded.notes
@@ -1113,6 +1126,14 @@ fun TemplateEditorScreen(repo: ToListRepository, templateId: Long, onBack: () ->
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (errorText.isNotEmpty()) {
+                    Text(
+                        text = errorText,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(
                     value = notes,
@@ -1180,7 +1201,7 @@ fun TemplateEditorScreen(repo: ToListRepository, templateId: Long, onBack: () ->
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val existing = existingState.value
+            val existing = existingState
             if (existing != null) {
                 TextButton(onClick = { confirmDelete = true }) {
                     Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
@@ -1190,8 +1211,12 @@ fun TemplateEditorScreen(repo: ToListRepository, templateId: Long, onBack: () ->
             TextButton(onClick = onBack) { Text(stringResource(R.string.cancel_word)) }
             Spacer(modifier = Modifier.width(8.dp))
             Button(
+                enabled = !(templateId > 0 && existingState == null),
                 onClick = {
-                    if (title.isBlank()) return@Button
+                    if (title.isBlank()) {
+                        errorText = context.getString(R.string.title_required)
+                        return@Button
+                    }
                     scope.launch {
                         repo.saveTemplate(
                             TemplateEntity(
@@ -1215,7 +1240,7 @@ fun TemplateEditorScreen(repo: ToListRepository, templateId: Long, onBack: () ->
     }
 
     if (confirmDelete) {
-        val existing = existingState.value
+        val existing = existingState
         if (existing != null) {
             ConfirmDialog(
                 title = stringResource(R.string.delete_template_confirm_title),

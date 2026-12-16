@@ -117,7 +117,7 @@ fun weekdayShort(day: DayOfWeek): String =
     day.getDisplayName(TextStyle.SHORT, Locale.getDefault())
 
 fun formatTimeMinutes(minutes: Int): String {
-    if (minutes < 0) return ""
+    if (minutes !in 0..1439) return ""
     val time = LocalTime.of(minutes / 60, minutes % 60)
     return time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()))
 }

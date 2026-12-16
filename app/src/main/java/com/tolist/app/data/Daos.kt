@@ -189,6 +189,12 @@ interface FocusSessionDao {
     @Query("SELECT * FROM focus_sessions ORDER BY finishedAtEpochMs DESC LIMIT 50")
     fun observeRecent(): Flow<List<FocusSessionEntity>>
 
+    @Query("SELECT * FROM focus_sessions ORDER BY finishedAtEpochMs DESC")
+    fun observeAllSessions(): Flow<List<FocusSessionEntity>>
+
+    @Query("SELECT COUNT(*) FROM focus_sessions WHERE startedAtEpochMs = :startedAt")
+    suspend fun countStartedAt(startedAt: Long): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(session: FocusSessionEntity): Long
 
@@ -215,6 +221,9 @@ interface TemplateDao {
 
     @Update
     suspend fun update(template: TemplateEntity)
+
+    @Query("UPDATE templates SET categoryId = 0 WHERE categoryId = :categoryId")
+    suspend fun clearCategory(categoryId: Long)
 
     @Query("DELETE FROM templates WHERE id = :id")
     suspend fun deleteById(id: Long)
