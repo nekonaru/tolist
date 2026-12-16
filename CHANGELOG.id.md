@@ -2,6 +2,22 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v1.3.0
+
+Scan teks, widget bulan, suara alarm rekaman sendiri, dan cadangan lengkap.
+
+### Fitur baru
+
+- **Scan pintar.** Foto atau pilih gambar, baca teksnya di perangkat, edit, lalu kirim langsung ke Buat pintar.
+- **Widget bulan.** Kisi sebulan penuh dengan titik di setiap hari yang punya tugas, dan hari ini disorot.
+- **Rekam suara alarm.** Rekam suara dengan mikrofon dan pakai sebagai nada dering alarm.
+- **Cadangan lengkap.** Cadangan kini berupa file ZIP berisi data JSON dan semua file lampiran, jadi pemulihan juga mengembalikan foto dan audio.
+
+### Peningkatan
+
+- **Lima jenis widget.** Hari ini, input cepat, jumlah tugas, minggu dan bulan.
+- **Pemulihan lebih aman.** Entri ZIP divalidasi, dan batas ukuran melindungi dari file raksasa atau rusak.
+
 ## v1.2.0
 
 Pengelolaan media lebih kaya, galeri, review akhir hari, dan warna aksen kustom.

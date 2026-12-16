@@ -28,6 +28,8 @@ object WidgetUpdater {
     private const val KEY_TODAY_COUNT = "today_count"
     private const val KEY_OVERDUE_COUNT = "overdue_count"
     private const val KEY_WEEK_COUNTS = "week_counts"
+    private const val KEY_MONTH_COUNTS = "month_counts"
+    private const val KEY_MONTH_KEY = "month_key"
 
     fun openAppIntent(context: Context, action: String?): Intent {
         return Intent(context, MainActivity::class.java).apply {
@@ -80,6 +82,21 @@ object WidgetUpdater {
                 if (index in 0..6) weekCounts[index]++
             }
         }
+        val month = java.time.YearMonth.now()
+        val monthStart = month.atDay(1)
+        val monthEnd = month.atEndOfMonth()
+        val monthCounts = IntArray(month.lengthOfMonth())
+        tasks.forEach { task ->
+            val dates = com.tolist.app.domain.RepeatLogic.expand(
+                start = LocalDate.ofEpochDay(task.dateEpochDay),
+                repeatType = task.repeatType,
+                interval = task.repeatInterval,
+                weekdaysBitmask = task.repeatWeekdays,
+                fromInclusive = monthStart,
+                toInclusive = monthEnd,
+            )
+            dates.forEach { day -> monthCounts[day.dayOfMonth - 1]++ }
+        }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_BODY, body)
@@ -87,6 +104,8 @@ object WidgetUpdater {
             .putInt(KEY_TODAY_COUNT, todayCount)
             .putInt(KEY_OVERDUE_COUNT, overdueCount)
             .putString(KEY_WEEK_COUNTS, weekCounts.joinToString(","))
+            .putString(KEY_MONTH_COUNTS, monthCounts.joinToString(","))
+            .putString(KEY_MONTH_KEY, month.toString())
             .apply()
     }
 
@@ -105,6 +124,49 @@ object WidgetUpdater {
         countIds.forEach { updateCountWidget(context, manager, it) }
         val weekIds = manager.getAppWidgetIds(ComponentName(context, WeekWidgetProvider::class.java))
         weekIds.forEach { updateWeekWidget(context, manager, it) }
+        val monthIds = manager.getAppWidgetIds(ComponentName(context, MonthWidgetProvider::class.java))
+        monthIds.forEach { updateMonthWidget(context, manager, it) }
+    }
+
+    fun updateMonthWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val month = java.time.YearMonth.now()
+        val counts = if (prefs.getString(KEY_MONTH_KEY, "") == month.toString()) {
+            (prefs.getString(KEY_MONTH_COUNTS, "") ?: "").split(",").mapNotNull { it.toIntOrNull() }
+        } else {
+            emptyList()
+        }
+        val views = RemoteViews(context.packageName, R.layout.widget_month)
+        val monthTitle = month.format(
+            java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()),
+        )
+        views.setTextViewText(R.id.month_title, monthTitle)
+        val firstDayOffset = month.atDay(1).dayOfWeek.value - 1
+        val length = month.lengthOfMonth()
+        val today = LocalDate.now()
+        val highlight = context.getColor(com.tolist.app.R.color.widget_highlight)
+        val normal = context.getColor(com.tolist.app.R.color.widget_day)
+        for (index in 0..41) {
+            val id = context.resources.getIdentifier("month_day_$index", "id", context.packageName)
+            val day = index - firstDayOffset + 1
+            if (day in 1..length) {
+                val count = counts.getOrNull(day - 1) ?: 0
+                val isToday = today.year == month.year && today.monthValue == month.monthValue && today.dayOfMonth == day
+                views.setTextViewText(id, if (count > 0) "$day •" else day.toString())
+                views.setTextColor(id, if (isToday) highlight else normal)
+            } else {
+                views.setTextViewText(id, "")
+            }
+        }
+        val openPending = PendingIntent.getActivity(
+            context,
+            1006,
+            openAppIntent(context, null),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        views.setOnClickPendingIntent(R.id.month_root, openPending)
+        views.setOnClickPendingIntent(R.id.month_title, openPending)
+        manager.updateAppWidget(widgetId, views)
     }
 
     fun updateCountWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
@@ -252,5 +314,11 @@ class CountWidgetProvider : AppWidgetProvider() {
 class WeekWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { WidgetUpdater.updateWeekWidget(context, appWidgetManager, it) }
+    }
+}
+
+class MonthWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        appWidgetIds.forEach { WidgetUpdater.updateMonthWidget(context, appWidgetManager, it) }
     }
 }

@@ -673,8 +673,20 @@ class ToListRepository(context: Context) {
 
         val dir = File(appContext.cacheDir, "backup").apply { mkdirs() }
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(java.util.Date())
-        val file = File(dir, "tolist-backup-$stamp.json")
-        file.writeText(root.toString(2), Charsets.UTF_8)
+        val file = File(dir, "tolist-backup-$stamp.zip")
+        java.util.zip.ZipOutputStream(file.outputStream().buffered()).use { zip ->
+            zip.putNextEntry(java.util.zip.ZipEntry("backup.json"))
+            zip.write(root.toString(2).toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+            db.attachmentDao().observeAll().first().forEach { attachment ->
+                val source = File(attachment.path)
+                if (source.exists()) {
+                    zip.putNextEntry(java.util.zip.ZipEntry("attachments/" + source.name))
+                    source.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+        }
         return file
     }
 
@@ -693,26 +705,92 @@ class ToListRepository(context: Context) {
         val attachments: List<TaskAttachmentEntity>,
     )
 
+    private fun extractBackupZip(zipFile: File): String? {
+        var json: String? = null
+        val attachmentDir = File(appContext.filesDir, "attachments").apply { mkdirs() }
+        var total = 0L
+        java.util.zip.ZipInputStream(zipFile.inputStream().buffered()).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                val name = entry.name
+                when {
+                    name == "backup.json" -> {
+                        val out = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var read = zip.read(buffer)
+                        var size = 0L
+                        while (read >= 0) {
+                            size += read
+                            if (size > 10_000_000L) return null
+                            out.write(buffer, 0, read)
+                            read = zip.read(buffer)
+                        }
+                        json = String(out.toByteArray(), Charsets.UTF_8)
+                    }
+                    name.startsWith("attachments/") -> {
+                        val fileName = name.removePrefix("attachments/")
+                        if (fileName.isBlank() || fileName.startsWith(".") || File(fileName).name != fileName) {
+                            return null
+                        }
+                        val target = File(attachmentDir, fileName)
+                        if (!target.exists()) {
+                            target.outputStream().use { out ->
+                                val buffer = ByteArray(8192)
+                                var read = zip.read(buffer)
+                                var size = 0L
+                                while (read >= 0) {
+                                    size += read
+                                    total += read
+                                    if (size > 50_000_000L || total > 250_000_000L) {
+                                        target.delete()
+                                        return null
+                                    }
+                                    out.write(buffer, 0, read)
+                                    read = zip.read(buffer)
+                                }
+                            }
+                        }
+                    }
+                    else -> return null
+                }
+                zip.closeEntry()
+                entry = zip.nextEntry
+            }
+        }
+        return json
+    }
+
     private suspend fun importBackupBlocking(uri: Uri): Boolean {
         return try {
-            val bytes = appContext.contentResolver.openInputStream(uri)?.use { input ->
-                val buffer = ByteArray(16384)
-                val out = java.io.ByteArrayOutputStream()
-                var total = 0L
-                var read = input.read(buffer)
-                var tooBig = false
-                while (read >= 0) {
-                    total += read
-                    if (total > 10_000_000L) {
-                        tooBig = true
-                        break
+            val tempDir = File(appContext.cacheDir, "backup").apply { mkdirs() }
+            val temp = File(tempDir, "import-${System.currentTimeMillis()}.tmp")
+            appContext.contentResolver.openInputStream(uri)?.use { source ->
+                temp.outputStream().use { sink ->
+                    val buffer = ByteArray(16384)
+                    var total = 0L
+                    var read = source.read(buffer)
+                    while (read >= 0) {
+                        total += read
+                        if (total > 250_000_000L) {
+                            temp.delete()
+                            return false
+                        }
+                        sink.write(buffer, 0, read)
+                        read = source.read(buffer)
                     }
-                    out.write(buffer, 0, read)
-                    read = input.read(buffer)
                 }
-                if (tooBig) null else out.toByteArray()
             } ?: return false
-            val root = JSONObject(String(bytes, Charsets.UTF_8))
+            val isZip = java.io.RandomAccessFile(temp, "r").use { raf ->
+                raf.read() == 'P'.code && raf.read() == 'K'.code
+            }
+            val jsonText = if (isZip) {
+                extractBackupZip(temp)
+            } else {
+                if (temp.length() > 10_000_000L) null else temp.readText(Charsets.UTF_8)
+            }
+            temp.delete()
+            if (jsonText == null) return false
+            val root = JSONObject(jsonText)
             if (root.optString("app") != "tolist") return false
             if (root.optInt("version", 0) != 1) return false
             val prepared = validateBackup(root) ?: return false

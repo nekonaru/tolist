@@ -7,6 +7,7 @@
     <string name="widget_count_title">Perlu dikerjakan</string>
     <string name="widget_count_overdue">%1$d terlewat</string>
     <string name="widget_week_title">Minggu ini</string>
+    <string name="widget_month_title">Bulan</string>
     <string name="widget_quick_title">tolist</string>
     <string name="widget_quick_subtitle">Ketuk untuk menambah tugas</string>
     <string name="notif_channel_reminders">Pengingat tugas</string>
@@ -67,6 +68,14 @@
     <string name="smart_field_priority">Prioritas</string>
     <string name="smart_field_repeat">Pengulangan</string>
     <string name="smart_field_reminder">Pengingat</string>
+    <string name="smart_scan">Scan</string>
+    <string name="smart_scan_title">Scan teks</string>
+    <string name="scan_pick_image">Pilih gambar</string>
+    <string name="scan_camera">Kamera</string>
+    <string name="scan_read_text">Baca teks</string>
+    <string name="scan_reading">Membaca...</string>
+    <string name="scan_result_hint">Teks hasil baca muncul di sini, bisa diedit</string>
+    <string name="scan_use">Pakai teks ini</string>
     <string name="smart_examples_title">Coba contoh ini</string>
     <string name="smart_example_1">Telepon ibu besok jam 7 malam</string>
     <string name="smart_example_2">Olahraga setiap senin rabu jumat</string>
@@ -240,6 +249,13 @@
     <string name="snooze_label">Durasi tunda</string>
     <string name="alarm_sound_label">Suara alarm</string>
     <string name="notification_sound_label">Suara notifikasi</string>
+    <string name="record_sound_label">Rekam suara alarm</string>
+    <string name="record_word">Rekam</string>
+    <string name="stop_word">Berhenti</string>
+    <string name="use_word">Pakai</string>
+    <string name="recording_word">Merekam...</string>
+    <string name="record_permission_denied">Izin mikrofon dibutuhkan untuk merekam suara.</string>
+    <string name="record_failed">Gagal merekam. Coba lagi.</string>
     <string name="default_sound">Bawaan</string>
     <string name="choose_word">Pilih</string>
     <string name="exact_alarm_title">Alarm eksak mati</string>
@@ -259,7 +275,7 @@
     <string name="calendar_sync_body">Tugas berjam juga ditambahkan ke kalender perangkatmu.</string>
     <string name="show_completed_label">Tampilkan selesai di Hari ini</string>
     <string name="export_backup">Ekspor cadangan</string>
-    <string name="export_backup_body">Bagikan satu file JSON berisi semua tugas, kebiasaan, dan catatan. Lampiran foto dan audio tidak termasuk dalam cadangan.</string>
+    <string name="export_backup_body">Bagikan satu file ZIP berisi semua tugas, kebiasaan, catatan, dan file lampiran.</string>
     <string name="import_backup">Impor cadangan</string>
     <string name="import_backup_body">Pulihkan dari file cadangan. Data saat ini akan diganti.</string>
     <string name="import_success">Cadangan berhasil diimpor</string>

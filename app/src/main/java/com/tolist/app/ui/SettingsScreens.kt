@@ -325,6 +325,7 @@ fun SettingsScreen(
     var confirmDeleteCompleted by remember { mutableStateOf(false) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
+    var showRecord by remember { mutableStateOf(false) }
     var expandedFaq by remember { mutableIntStateOf(-1) }
 
     val exactAllowed = remember(resumeTick) { ReminderScheduler.canScheduleExact(context) }
@@ -489,6 +490,9 @@ fun SettingsScreen(
                             launchSoundPicker(RingtoneManager.TYPE_ALARM, settings.alarmSoundUri, R.string.alarm_sound_label)
                         }) { Text(stringResource(R.string.choose_word)) }
                     }
+                    SettingsRow(title = stringResource(R.string.record_sound_label)) {
+                        TextButton(onClick = { showRecord = true }) { Text(stringResource(R.string.record_word)) }
+                    }
                     SettingsRow(
                         title = stringResource(R.string.notification_sound_label),
                         subtitle = soundDisplayName(context, settings.notificationSoundUri, RingtoneManager.TYPE_NOTIFICATION),
@@ -600,7 +604,7 @@ fun SettingsScreen(
                                     val file = repo.exportBackupFile()
                                     val uri = FileProvider.getUriForFile(context, "com.tolist.app.fileprovider", file)
                                     val intent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/json"
+                                        type = "application/zip"
                                         putExtra(Intent.EXTRA_STREAM, uri)
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
@@ -751,6 +755,167 @@ fun SettingsScreen(
             },
         )
     }
+    if (showRecord) {
+        RecordSoundDialog(
+            onDismiss = { showRecord = false },
+            onSaved = { uri ->
+                scope.launch { repo.prefs.setAlarmSoundUri(uri) }
+                showRecord = false
+            },
+        )
+    }
+}
+
+private fun saveRecordingAsRingtone(context: Context, file: java.io.File): String? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+        return Uri.fromFile(file).toString()
+    }
+    return try {
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Audio.Media.DISPLAY_NAME, file.name)
+            put(android.provider.MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")
+            put(android.provider.MediaStore.Audio.Media.IS_RINGTONE, 1)
+            put(android.provider.MediaStore.Audio.Media.IS_MUSIC, 0)
+            put(
+                android.provider.MediaStore.Audio.Media.RELATIVE_PATH,
+                android.os.Environment.DIRECTORY_RINGTONES,
+            )
+        }
+        val uri = context.contentResolver.insert(
+            android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            values,
+        )
+        if (uri != null) {
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                file.inputStream().use { it.copyTo(out) }
+            }
+            uri.toString()
+        } else {
+            null
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+@Composable
+private fun RecordSoundDialog(onDismiss: () -> Unit, onSaved: (String) -> Unit) {
+    val context = LocalContext.current
+    var recording by remember { mutableStateOf(false) }
+    var recordedPath by remember { mutableStateOf<String?>(null) }
+    var recorder by remember { mutableStateOf<android.media.MediaRecorder?>(null) }
+    var error by remember { mutableStateOf("") }
+
+    fun startRecording() {
+        try {
+            val dir = java.io.File(context.filesDir, "sounds").apply { mkdirs() }
+            val file = java.io.File(dir, "alarm-${System.currentTimeMillis()}.m4a")
+            val newRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                android.media.MediaRecorder(context)
+            } else {
+                @Suppress("DEPRECATION")
+                android.media.MediaRecorder()
+            }
+            newRecorder.setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
+            newRecorder.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
+            newRecorder.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
+            newRecorder.setOutputFile(file.absolutePath)
+            newRecorder.prepare()
+            newRecorder.start()
+            recorder = newRecorder
+            recordedPath = file.absolutePath
+            recording = true
+            error = ""
+        } catch (e: Exception) {
+            error = context.getString(R.string.record_failed)
+        }
+    }
+
+    fun stopRecording() {
+        try {
+            recorder?.stop()
+        } catch (e: Exception) {
+            error = context.getString(R.string.record_failed)
+        }
+        try {
+            recorder?.release()
+        } catch (e: Exception) {
+            // Already released.
+        }
+        recorder = null
+        recording = false
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startRecording() else error = context.getString(R.string.record_permission_denied)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            try {
+                recorder?.stop()
+            } catch (e: Exception) {
+                // Not started.
+            }
+            try {
+                recorder?.release()
+            } catch (e: Exception) {
+                // Already released.
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = {
+            if (recording) stopRecording()
+            onDismiss()
+        },
+        title = { Text(stringResource(R.string.record_sound_label)) },
+        text = {
+            Column {
+                if (recording) {
+                    Text(stringResource(R.string.recording_word), color = MaterialTheme.colorScheme.error)
+                } else if (recordedPath != null) {
+                    Text(stringResource(R.string.focus_saved))
+                }
+                if (error.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            if (recording) {
+                TextButton(onClick = { stopRecording() }) { Text(stringResource(R.string.stop_word)) }
+            } else {
+                TextButton(
+                    onClick = {
+                        val path = recordedPath ?: return@TextButton
+                        val file = java.io.File(path)
+                        val uri = saveRecordingAsRingtone(context, file) ?: Uri.fromFile(file).toString()
+                        onSaved(uri)
+                    },
+                    enabled = recordedPath != null,
+                ) { Text(stringResource(R.string.use_word)) }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                if (recording) {
+                    stopRecording()
+                } else {
+                    val path = recordedPath
+                    if (path != null) java.io.File(path).delete()
+                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }) {
+                Text(
+                    if (recording) stringResource(R.string.cancel_word)
+                    else stringResource(R.string.record_word),
+                )
+            }
+        },
+    )
 }
 
 @Composable

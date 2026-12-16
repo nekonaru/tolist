@@ -91,6 +91,7 @@
 | **Natural language input** | Type "Dentist tomorrow 9 am @Health #urgent" and get a parsed preview |
 | **English and Indonesian** | Understands words like "besok", "jam 7 malam", "lusa", "setiap senin rabu jumat" |
 | **Nothing hidden** | The preview shows every parsed field, then the normal editor opens for a final check |
+| **Smart scan** | Photograph or pick an image, read its text on-device with ML Kit, edit it, then send it to Smart create |
 
 ### Habits
 
@@ -126,6 +127,7 @@
 | **Quick capture widget** | One tap opens a new task |
 | **Task count widget** | Open tasks for today plus an overdue count |
 | **Week widget** | This week at a glance, with the task count per day |
+| **Month widget** | A full month grid with a dot on every day that has a task |
 | **Launcher shortcuts** | New task and open Today, from a long press on the icon |
 
 ### Reminders
@@ -135,7 +137,7 @@
 | **Exact alarms when allowed** | Uses exact alarms when the system permits, and a graceful fallback otherwise |
 | **Snooze and complete** | Act on a reminder straight from its notification |
 | **Survives reboot** | Alarms are rescheduled after boot, time change or app update, and reminders missed while the device was off are delivered late |
-| **Your sounds** | Pick the alarm and notification ringtone, including silence, and the snooze duration |
+| **Your sounds** | Pick the alarm and notification ringtone, including silence, record your own alarm sound, and set the snooze duration |
 | **Calendar sync (optional)** | Timed tasks can also be written to your device calendar, off by default |
 
 ### Privacy, Look and Language
@@ -145,7 +147,7 @@
 | **Fully offline** | No internet permission at all |
 | **No account** | No login, no ads, no billing. Every feature and theme is free |
 | **PIN lock** | Optional 4 to 6 digit lock, hashed with PBKDF2, with attempt backoff, a confirmed reset path, and hidden previews while locked |
-| **Backup and restore** | Export everything as one JSON file, import it with full validation |
+| **Backup and restore** | Export everything as one ZIP file (JSON plus attachments), import it with full validation |
 | **8 themes** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee and Mono, each in light and dark, or follow the system, plus a custom accent color |
 | **English and Indonesian UI** | Switch language inside the app, English is the source language |
 

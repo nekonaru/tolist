@@ -91,6 +91,7 @@
 | **Input bahasa alami** | Ketik "Ke dokter besok jam 9 pagi @Kesehatan #penting" dan lihat pratinjaunya |
 | **Bahasa Indonesia dan Inggris** | Mengerti kata seperti "besok", "jam 7 malam", "lusa", "setiap senin rabu jumat" |
 | **Tidak ada yang tersembunyi** | Pratinjau menampilkan setiap kolom hasil baca, lalu editor biasa terbuka untuk pemeriksaan akhir |
+| **Scan pintar** | Foto atau pilih gambar, baca teksnya di perangkat dengan ML Kit, edit, lalu kirim ke Buat pintar |
 
 ### Kebiasaan
 
@@ -126,6 +127,7 @@
 | **Widget input cepat** | Satu ketukan membuka tugas baru |
 | **Widget jumlah tugas** | Tugas terbuka hari ini plus jumlah yang terlewat |
 | **Widget minggu** | Seminggu sekilas, dengan jumlah tugas per hari |
+| **Widget bulan** | Kisi sebulan penuh dengan titik di setiap hari yang punya tugas |
 | **Pintasan launcher** | Tugas baru dan buka Hari ini, dari tekan lama ikon |
 
 ### Pengingat
@@ -135,7 +137,7 @@
 | **Alarm eksak saat diizinkan** | Memakai alarm eksak saat sistem mengizinkan, dengan cadangan yang tetap aman |
 | **Tunda dan selesaikan** | Tangani pengingat langsung dari notifikasinya |
 | **Bertahan setelah restart** | Alarm dijadwalkan ulang setelah boot, perubahan waktu atau update aplikasi, dan pengingat yang terlewat saat perangkat mati tetap dikirim |
-| **Suara pilihanmu** | Pilih nada alarm dan notifikasi, termasuk senyap, serta durasi tunda |
+| **Suara pilihanmu** | Pilih nada alarm dan notifikasi, termasuk senyap, rekam suara alarm sendiri, dan atur durasi tunda |
 | **Sinkron kalender (opsional)** | Tugas berjam bisa ditulis ke kalender perangkat, mati secara bawaan |
 
 ### Privasi, Tampilan dan Bahasa
@@ -145,7 +147,7 @@
 | **Sepenuhnya offline** | Tanpa izin internet sama sekali |
 | **Tanpa akun** | Tanpa login, iklan atau pembayaran. Semua fitur dan tema gratis |
 | **Kunci PIN** | Kunci opsional 4 sampai 6 digit, di-hash dengan PBKDF2, dengan jeda setelah salah, jalur reset yang dikonfirmasi, dan pratinjau tersembunyi saat terkunci |
-| **Cadangan dan pulihkan** | Ekspor semua data sebagai satu file JSON, impor dengan validasi penuh |
+| **Cadangan dan pulihkan** | Ekspor semua data sebagai satu file ZIP (JSON plus lampiran), impor dengan validasi penuh |
 | **8 tema** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee dan Mono, masing-masing terang dan gelap, atau ikuti sistem, plus warna aksen kustom |
 | **UI Inggris dan Indonesia** | Ganti bahasa di dalam aplikasi, bahasa Inggris adalah bahasa sumber |
 
