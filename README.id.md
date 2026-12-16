@@ -67,7 +67,7 @@
 
 | Fitur | Deskripsi |
 |---------|-------------|
-| **Editor tugas lengkap** | Judul, catatan, kategori, prioritas, bintang, tanggal, jam, tenggat, pengulangan, pengingat, dan beberapa lampiran foto atau audio |
+| **Editor tugas lengkap** | Judul, catatan, kategori, prioritas, bintang, tanggal, jam, tenggat, pengulangan, pengingat, dan beberapa lampiran foto, audio atau video |
 | **Potong foto dan galeri** | Potong foto dengan preset bebas, 1:1, 4:3 atau 16:9, dan jelajahi semua foto di Galeri |
 | **Subtugas** | Tambah, centang dan hapus subtugas di dalam tugas |
 | **Pengulangan khusus** | Harian, mingguan, bulanan, tahunan, atau kombinasi hari apa pun, dengan interval seperti setiap 2 minggu |
@@ -92,6 +92,7 @@
 | **Bahasa Indonesia dan Inggris** | Mengerti kata seperti "besok", "jam 7 malam", "lusa", "setiap senin rabu jumat" |
 | **Tidak ada yang tersembunyi** | Pratinjau menampilkan setiap kolom hasil baca, lalu editor biasa terbuka untuk pemeriksaan akhir |
 | **Scan pintar** | Foto atau pilih gambar, baca teksnya di perangkat dengan ML Kit, edit, lalu kirim ke Buat pintar |
+| **Pengaturan parser** | Pilih bagian mana yang dibaca Buat pintar: tanggal, jam, kategori, prioritas atau kata berulang |
 
 ### Kebiasaan
 
@@ -128,6 +129,7 @@
 | **Widget jumlah tugas** | Tugas terbuka hari ini plus jumlah yang terlewat |
 | **Widget minggu** | Seminggu sekilas, dengan jumlah tugas per hari |
 | **Widget bulan** | Kisi sebulan penuh dengan titik di setiap hari yang punya tugas |
+| **Widget inspirasi harian** | Kalimat pendek yang berganti setiap hari, dengan tanggal hari ini |
 | **Pintasan launcher** | Tugas baru dan buka Hari ini, dari tekan lama ikon |
 
 ### Pengingat

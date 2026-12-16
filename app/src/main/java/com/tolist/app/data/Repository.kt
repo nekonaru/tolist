@@ -1074,7 +1074,7 @@ class ToListRepository(context: Context) {
                 val path = item.getString("path")
                 val kind = item.getString("kind")
                 if (taskId !in taskIds) throw IllegalArgumentException("attachment parent")
-                if (kind !in setOf("image", "audio")) throw IllegalArgumentException("attachment kind")
+                if (kind !in setOf("image", "audio", "video")) throw IllegalArgumentException("attachment kind")
                 if (path.isBlank() || File(path).name != path) throw IllegalArgumentException("attachment path")
                 val file = File(attachmentDir, path)
                 if (!file.exists()) continue

@@ -62,6 +62,7 @@ import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.domain.ParsedTask
 import com.tolist.app.domain.RepeatLogic
+import com.tolist.app.domain.SmartOptions
 import com.tolist.app.domain.SmartParser
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -650,6 +651,14 @@ fun SmartCreateScreen(
     var parsed by remember { mutableStateOf<ParsedTask?>(null) }
     var showScan by remember { mutableStateOf(false) }
     val categories by repo.categories.collectAsState(initial = emptyList())
+    val settings by repo.settings.collectAsState(initial = AppSettings())
+    val smartOptions = SmartOptions(
+        dates = settings.smartDates,
+        times = settings.smartTimes,
+        categories = settings.smartCategories,
+        priority = settings.smartPriority,
+        repeat = settings.smartRepeat,
+    )
     val examples = listOf(
         stringResource(R.string.smart_example_1),
         stringResource(R.string.smart_example_2),
@@ -677,7 +686,7 @@ fun SmartCreateScreen(
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(modifier = Modifier.fillMaxWidth()) {
                     Button(
-                        onClick = { parsed = SmartParser.parse(text, LocalDate.now()) },
+                        onClick = { parsed = SmartParser.parse(text, LocalDate.now(), smartOptions) },
                         enabled = text.isNotBlank(),
                         modifier = Modifier.weight(1f),
                     ) { Text(stringResource(R.string.smart_analyze)) }

@@ -111,6 +111,7 @@ fun TaskEditorScreen(
     var repeatWeekdays by remember(taskId) { mutableIntStateOf(prefill?.repeatWeekdays ?: 0) }
     val attachments = remember(taskId) { mutableStateListOf<AttachmentDraft>() }
     var cropSource by remember(taskId) { mutableStateOf<String?>(null) }
+    var videoPath by remember(taskId) { mutableStateOf<String?>(null) }
     var errorText by remember(taskId) { mutableStateOf("") }
     var confirmDelete by remember(taskId) { mutableStateOf(false) }
     var newSubText by remember(taskId) { mutableStateOf("") }
@@ -168,6 +169,16 @@ fun TaskEditorScreen(
                 val copied = withContext(Dispatchers.IO) { copyAttachment(context, uri, "audio") }
                 if (copied != null) {
                     attachments.add(AttachmentDraft(System.nanoTime(), copied, "audio"))
+                }
+            }
+        }
+    }
+    val videoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val copied = withContext(Dispatchers.IO) { copyAttachment(context, uri, "video") }
+                if (copied != null) {
+                    attachments.add(AttachmentDraft(System.nanoTime(), copied, "video"))
                 }
             }
         }
@@ -473,10 +484,12 @@ fun TaskEditorScreen(
                             .padding(bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (draft.kind == "image") {
-                            AttachmentThumb(path = draft.path)
-                        } else {
-                            AudioPlayerControls(path = draft.path)
+                        when (draft.kind) {
+                            "image" -> AttachmentThumb(path = draft.path)
+                            "video" -> OutlinedButton(onClick = { videoPath = draft.path }) {
+                                Text(stringResource(R.string.play_word))
+                            }
+                            else -> AudioPlayerControls(path = draft.path)
                         }
                         Spacer(modifier = Modifier.weight(1f))
                         TextButton(onClick = {
@@ -492,6 +505,10 @@ fun TaskEditorScreen(
                     Spacer(modifier = Modifier.width(10.dp))
                     OutlinedButton(onClick = { audioLauncher.launch(arrayOf("audio/*")) }) {
                         Text(stringResource(R.string.attach_audio))
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    OutlinedButton(onClick = { videoLauncher.launch(arrayOf("video/*")) }) {
+                        Text(stringResource(R.string.attach_video))
                     }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
@@ -555,6 +572,11 @@ fun TaskEditorScreen(
             },
             onDismiss = { confirmDelete = false },
         )
+    }
+
+    val playingVideo = videoPath
+    if (playingVideo != null) {
+        VideoPlayerDialog(path = playingVideo, onDismiss = { videoPath = null })
     }
 
     val cropPath = cropSource

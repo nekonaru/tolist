@@ -467,6 +467,41 @@ fun SettingsScreen(
                     }
                 }
 
+                SectionTitle(stringResource(R.string.settings_smart_input))
+                Spacer(modifier = Modifier.height(8.dp))
+                SettingsCard {
+                    SettingsRow(title = stringResource(R.string.smart_opt_dates)) {
+                        Switch(
+                            checked = settings.smartDates,
+                            onCheckedChange = { value -> scope.launch { repo.prefs.setSmartDates(value) } },
+                        )
+                    }
+                    SettingsRow(title = stringResource(R.string.smart_opt_times)) {
+                        Switch(
+                            checked = settings.smartTimes,
+                            onCheckedChange = { value -> scope.launch { repo.prefs.setSmartTimes(value) } },
+                        )
+                    }
+                    SettingsRow(title = stringResource(R.string.smart_opt_categories)) {
+                        Switch(
+                            checked = settings.smartCategories,
+                            onCheckedChange = { value -> scope.launch { repo.prefs.setSmartCategories(value) } },
+                        )
+                    }
+                    SettingsRow(title = stringResource(R.string.smart_opt_priority)) {
+                        Switch(
+                            checked = settings.smartPriority,
+                            onCheckedChange = { value -> scope.launch { repo.prefs.setSmartPriority(value) } },
+                        )
+                    }
+                    SettingsRow(title = stringResource(R.string.smart_opt_repeat)) {
+                        Switch(
+                            checked = settings.smartRepeat,
+                            onCheckedChange = { value -> scope.launch { repo.prefs.setSmartRepeat(value) } },
+                        )
+                    }
+                }
+
                 SectionTitle(stringResource(R.string.settings_reminders))
                 Spacer(modifier = Modifier.height(8.dp))
                 SettingsCard {
