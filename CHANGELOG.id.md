@@ -2,6 +2,20 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v1.1.0
+
+Dua widget tambahan dan peningkatan privasi untuk kunci PIN.
+
+### Fitur baru
+
+- **Widget jumlah tugas.** Menampilkan tugas terbuka hari ini plus jumlah yang terlewat.
+- **Widget minggu.** Menampilkan minggu ini dengan jumlah tugas per hari, termasuk tugas berulang.
+- **Pratinjau tersembunyi saat terkunci.** Screenshot dan pratinjau app switcher diblokir, dan notifikasi menyembunyikan isinya, selama PIN aktif.
+
+### Peningkatan
+
+- **Empat jenis widget.** Hari ini, input cepat, jumlah tugas dan minggu, semuanya diperbarui saat tugas berubah.
+
 ## v1.0.1
 
 Bahasa kini bisa diganti di dalam aplikasi, dan proyek punya logo sendiri.

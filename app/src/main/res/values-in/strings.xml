@@ -4,6 +4,9 @@
     <string name="widget_today_title">Hari ini</string>
     <string name="widget_empty">Belum ada rencana. Ketuk + Tugas untuk menambah.</string>
     <string name="widget_add_task">+ Tugas</string>
+    <string name="widget_count_title">Perlu dikerjakan</string>
+    <string name="widget_count_overdue">%1$d terlewat</string>
+    <string name="widget_week_title">Minggu ini</string>
     <string name="widget_quick_title">tolist</string>
     <string name="widget_quick_subtitle">Ketuk untuk menambah tugas</string>
     <string name="notif_channel_reminders">Pengingat tugas</string>

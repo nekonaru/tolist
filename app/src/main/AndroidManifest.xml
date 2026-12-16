@@ -76,6 +76,30 @@
         </receiver>
 
         <receiver
+            android:name=".widget.CountWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_count_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_count_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WeekWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_week_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_week_info" />
+        </receiver>
+
+        <receiver
             android:name=".widget.QuickCaptureWidgetProvider"
             android:exported="true"
             android:label="@string/widget_add_task">

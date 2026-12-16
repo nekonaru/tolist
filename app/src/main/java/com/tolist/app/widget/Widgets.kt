@@ -25,6 +25,9 @@ object WidgetUpdater {
     private const val PREFS = "widget_cache"
     private const val KEY_BODY = "today_body"
     private const val KEY_DATE = "today_date"
+    private const val KEY_TODAY_COUNT = "today_count"
+    private const val KEY_OVERDUE_COUNT = "overdue_count"
+    private const val KEY_WEEK_COUNTS = "week_counts"
 
     fun openAppIntent(context: Context, action: String?): Intent {
         return Intent(context, MainActivity::class.java).apply {
@@ -57,10 +60,33 @@ object WidgetUpdater {
             lines.isEmpty() -> context.getString(R.string.widget_empty)
             else -> lines.joinToString("\n")
         }
+        val openTasks = tasks.filter { !it.completed }
+        val todayCount = openTasks.count { it.dateEpochDay == today.toEpochDay() }
+        val overdueCount = openTasks.count { it.dateEpochDay < today.toEpochDay() }
+        val weekStart = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        val weekEnd = weekStart.plusDays(6)
+        val weekCounts = IntArray(7)
+        tasks.forEach { task ->
+            val dates = com.tolist.app.domain.RepeatLogic.expand(
+                start = LocalDate.ofEpochDay(task.dateEpochDay),
+                repeatType = task.repeatType,
+                interval = task.repeatInterval,
+                weekdaysBitmask = task.repeatWeekdays,
+                fromInclusive = weekStart,
+                toInclusive = weekEnd,
+            )
+            dates.forEach { day ->
+                val index = (day.toEpochDay() - weekStart.toEpochDay()).toInt()
+                if (index in 0..6) weekCounts[index]++
+            }
+        }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_BODY, body)
             .putString(KEY_DATE, today.toString())
+            .putInt(KEY_TODAY_COUNT, todayCount)
+            .putInt(KEY_OVERDUE_COUNT, overdueCount)
+            .putString(KEY_WEEK_COUNTS, weekCounts.joinToString(","))
             .apply()
     }
 
@@ -75,6 +101,67 @@ object WidgetUpdater {
         todayIds.forEach { updateTodayWidget(context, manager, it) }
         val quickIds = manager.getAppWidgetIds(ComponentName(context, QuickCaptureWidgetProvider::class.java))
         quickIds.forEach { updateQuickWidget(context, manager, it) }
+        val countIds = manager.getAppWidgetIds(ComponentName(context, CountWidgetProvider::class.java))
+        countIds.forEach { updateCountWidget(context, manager, it) }
+        val weekIds = manager.getAppWidgetIds(ComponentName(context, WeekWidgetProvider::class.java))
+        weekIds.forEach { updateWeekWidget(context, manager, it) }
+    }
+
+    fun updateCountWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val current = prefs.getString(KEY_DATE, "") == LocalDate.now().toString()
+        val todayCount = if (current) prefs.getInt(KEY_TODAY_COUNT, 0) else 0
+        val overdueCount = if (current) prefs.getInt(KEY_OVERDUE_COUNT, 0) else 0
+        val views = RemoteViews(context.packageName, R.layout.widget_count)
+        views.setTextViewText(R.id.widget_count_number, (todayCount + overdueCount).toString())
+        views.setTextViewText(R.id.widget_count_label, context.getString(R.string.widget_count_title))
+        views.setTextViewText(
+            R.id.widget_count_overdue,
+            if (overdueCount > 0) context.getString(R.string.widget_count_overdue, overdueCount) else "",
+        )
+        val openPending = PendingIntent.getActivity(
+            context,
+            1004,
+            openAppIntent(context, null),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        views.setOnClickPendingIntent(R.id.widget_count_root, openPending)
+        views.setOnClickPendingIntent(R.id.widget_count_number, openPending)
+        manager.updateAppWidget(widgetId, views)
+    }
+
+    fun updateWeekWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val current = prefs.getString(KEY_DATE, "") == LocalDate.now().toString()
+        val counts = if (current) {
+            (prefs.getString(KEY_WEEK_COUNTS, "") ?: "").split(",").mapNotNull { it.toIntOrNull() }
+        } else {
+            emptyList()
+        }
+        val views = RemoteViews(context.packageName, R.layout.widget_week)
+        val weekStart = LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        val dayIds = intArrayOf(
+            R.id.widget_week_day_0, R.id.widget_week_day_1, R.id.widget_week_day_2, R.id.widget_week_day_3,
+            R.id.widget_week_day_4, R.id.widget_week_day_5, R.id.widget_week_day_6,
+        )
+        val countIds = intArrayOf(
+            R.id.widget_week_count_0, R.id.widget_week_count_1, R.id.widget_week_count_2, R.id.widget_week_count_3,
+            R.id.widget_week_count_4, R.id.widget_week_count_5, R.id.widget_week_count_6,
+        )
+        for (index in 0..6) {
+            val day = weekStart.plusDays(index.toLong())
+            views.setTextViewText(dayIds[index], day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault()))
+            views.setTextViewText(countIds[index], (counts.getOrNull(index) ?: 0).toString())
+        }
+        val openPending = PendingIntent.getActivity(
+            context,
+            1005,
+            openAppIntent(context, null),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        views.setOnClickPendingIntent(R.id.widget_week_root, openPending)
+        views.setOnClickPendingIntent(R.id.widget_week_title, openPending)
+        manager.updateAppWidget(widgetId, views)
     }
 
     fun updateTodayWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
@@ -153,5 +240,17 @@ class TodayWidgetProvider : AppWidgetProvider() {
 class QuickCaptureWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { WidgetUpdater.updateQuickWidget(context, appWidgetManager, it) }
+    }
+}
+
+class CountWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        appWidgetIds.forEach { WidgetUpdater.updateCountWidget(context, appWidgetManager, it) }
+    }
+}
+
+class WeekWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        appWidgetIds.forEach { WidgetUpdater.updateWeekWidget(context, appWidgetManager, it) }
     }
 }
