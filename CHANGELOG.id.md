@@ -2,6 +2,19 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v1.0.1
+
+Bahasa kini bisa diganti di dalam aplikasi, dan proyek punya logo sendiri.
+
+### Fitur baru
+
+- **Bahasa di dalam aplikasi.** Pilih Sistem, English atau Bahasa Indonesia di Pengaturan. Pilihan diingat dan langsung diterapkan.
+- **Logo asli.** Mark checklist untuk header README.
+
+### Peningkatan
+
+- **Dokumen bahasa lebih jelas.** README kini menjelaskan bahwa widget dan notifikasi mengikuti bahasa perangkat.
+
 ## v1.0.0
 
 Rilis pertama: daftar tugas sepenuhnya offline dengan kebiasaan, sesi fokus, catatan, templat dan widget, semua fitur gratis.

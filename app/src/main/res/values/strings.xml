@@ -201,6 +201,10 @@
 
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>
+    <string name="settings_language">Language</string>
+    <string name="lang_system">System</string>
+    <string name="lang_english">English</string>
+    <string name="lang_indonesian">Bahasa Indonesia</string>
     <string name="settings_reminders">Reminders</string>
     <string name="settings_lock">App lock</string>
     <string name="settings_calendar">Device calendar</string>

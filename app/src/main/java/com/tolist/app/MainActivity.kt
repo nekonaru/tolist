@@ -1,5 +1,6 @@
 package com.tolist.app
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -21,6 +22,10 @@ class MainActivity : ComponentActivity() {
     private var pendingTaskId by mutableStateOf(0L)
     private var pendingAction by mutableStateOf<String?>(null)
     private var pendingFocus by mutableStateOf(false)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(com.tolist.app.data.LanguagePrefs.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
