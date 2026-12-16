@@ -2,6 +2,22 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v1.3.0
+
+Text scanning, a month widget, your own recorded alarm sound, and complete backups.
+
+### New features
+
+- **Smart scan.** Photograph or pick an image, read its text on-device, edit it, then send it straight to Smart create.
+- **Month widget.** A full month grid with a dot on every day that has a task, and today highlighted.
+- **Record your alarm sound.** Record a sound with the microphone and use it as the alarm ringtone.
+- **Complete backups.** Backups are now a ZIP file with the JSON data and every attachment file, so a restore brings photos and audio back too.
+
+### Improvements
+
+- **Five widget types.** Today, quick capture, task count, week and month.
+- **Safer restore.** ZIP entries are validated, and size limits protect against oversized or malformed files.
+
 ## v1.2.0
 
 Richer media handling, a gallery, an end-of-day review and a custom accent color.

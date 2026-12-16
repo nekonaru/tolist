@@ -1,6 +1,11 @@
 package com.tolist.app.ui
 
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,6 +34,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -55,7 +63,13 @@ import com.tolist.app.data.ToListRepository
 import com.tolist.app.domain.ParsedTask
 import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.domain.SmartParser
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -634,6 +648,7 @@ fun SmartCreateScreen(
 ) {
     var text by remember { mutableStateOf("") }
     var parsed by remember { mutableStateOf<ParsedTask?>(null) }
+    var showScan by remember { mutableStateOf(false) }
     val categories by repo.categories.collectAsState(initial = emptyList())
     val examples = listOf(
         stringResource(R.string.smart_example_1),
@@ -660,11 +675,15 @@ fun SmartCreateScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                Button(
-                    onClick = { parsed = SmartParser.parse(text, LocalDate.now()) },
-                    enabled = text.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.smart_analyze)) }
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = { parsed = SmartParser.parse(text, LocalDate.now()) },
+                        enabled = text.isNotBlank(),
+                        modifier = Modifier.weight(1f),
+                    ) { Text(stringResource(R.string.smart_analyze)) }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    OutlinedButton(onClick = { showScan = true }) { Text(stringResource(R.string.smart_scan)) }
+                }
                 Spacer(modifier = Modifier.height(18.dp))
                 SectionTitle(stringResource(R.string.smart_examples_title))
                 Spacer(modifier = Modifier.height(8.dp))
@@ -676,6 +695,17 @@ fun SmartCreateScreen(
                         .fillMaxWidth()
                         .padding(bottom = 8.dp),
                 ) { Text(example) }
+            }
+            if (showScan) {
+                item {
+                    SmartScanDialog(
+                        onDismiss = { showScan = false },
+                        onText = { scanned ->
+                            text = scanned
+                            parsed = null
+                        },
+                    )
+                }
             }
             parsed?.let { result ->
                 item {
@@ -724,6 +754,128 @@ fun SmartCreateScreen(
             }
         }
     }
+}
+
+@Composable
+private fun SmartScanDialog(onDismiss: () -> Unit, onText: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var imagePath by remember { mutableStateOf<String?>(null) }
+    var recognized by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var cameraTarget by remember { mutableStateOf<String?>(null) }
+
+    val pickLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val copied = withContext(Dispatchers.IO) { copyAttachment(context, uri, "image") }
+                if (copied != null) {
+                    imagePath = copied
+                    recognized = ""
+                }
+            }
+        }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) {
+            imagePath = cameraTarget
+            recognized = ""
+        }
+    }
+
+    fun runOcr() {
+        val path = imagePath ?: return
+        busy = true
+        scope.launch {
+            val bitmap: Bitmap? = withContext(Dispatchers.IO) { decodeSampledFile(path, 1600) }
+            if (bitmap == null) {
+                busy = false
+                return@launch
+            }
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            recognizer.process(InputImage.fromBitmap(bitmap, 0))
+                .addOnSuccessListener { result ->
+                    recognized = result.text
+                    busy = false
+                    recognizer.close()
+                }
+                .addOnFailureListener {
+                    busy = false
+                    recognizer.close()
+                }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.smart_scan_title)) },
+        text = {
+            Column {
+                val path = imagePath
+                if (path != null) {
+                    var bitmap by remember(path) { mutableStateOf<Bitmap?>(null) }
+                    LaunchedEffect(path) {
+                        bitmap = withContext(Dispatchers.IO) { decodeSampledFile(path, 900) }
+                    }
+                    val shown = bitmap
+                    if (shown != null) {
+                        Image(
+                            bitmap = shown.asImageBitmap(),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(160.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
+                Row {
+                    OutlinedButton(onClick = { pickLauncher.launch(arrayOf("image/*")) }) {
+                        Text(stringResource(R.string.scan_pick_image))
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedButton(onClick = {
+                        val dir = File(context.cacheDir, "scans").apply { mkdirs() }
+                        val file = File(dir, "scan-${System.currentTimeMillis()}.jpg")
+                        cameraTarget = file.absolutePath
+                        val uri = androidx.core.content.FileProvider.getUriForFile(
+                            context,
+                            "com.tolist.app.fileprovider",
+                            file,
+                        )
+                        cameraLauncher.launch(uri)
+                    }) { Text(stringResource(R.string.scan_camera)) }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { runOcr() },
+                    enabled = imagePath != null && !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(if (busy) R.string.scan_reading else R.string.scan_read_text)) }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = recognized,
+                    onValueChange = { recognized = it },
+                    placeholder = { Text(stringResource(R.string.scan_result_hint)) },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onText(recognized)
+                    onDismiss()
+                },
+                enabled = recognized.isNotBlank(),
+            ) { Text(stringResource(R.string.scan_use)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_word)) }
+        },
+    )
 }
 
 @Composable

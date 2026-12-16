@@ -7,6 +7,7 @@
     <string name="widget_count_title">To do</string>
     <string name="widget_count_overdue">%1$d overdue</string>
     <string name="widget_week_title">This week</string>
+    <string name="widget_month_title">Month</string>
     <string name="widget_quick_title">tolist</string>
     <string name="widget_quick_subtitle">Tap to add a task</string>
     <string name="notif_channel_reminders">Task reminders</string>
@@ -67,6 +68,14 @@
     <string name="smart_field_priority">Priority</string>
     <string name="smart_field_repeat">Repeat</string>
     <string name="smart_field_reminder">Reminder</string>
+    <string name="smart_scan">Scan</string>
+    <string name="smart_scan_title">Scan text</string>
+    <string name="scan_pick_image">Pick image</string>
+    <string name="scan_camera">Camera</string>
+    <string name="scan_read_text">Read text</string>
+    <string name="scan_reading">Reading...</string>
+    <string name="scan_result_hint">Recognized text appears here, editable</string>
+    <string name="scan_use">Use this text</string>
     <string name="smart_examples_title">Try these</string>
     <string name="smart_example_1">Call mom tomorrow at 7 pm</string>
     <string name="smart_example_2">Gym every Monday Wednesday Friday</string>
@@ -240,6 +249,13 @@
     <string name="snooze_label">Snooze duration</string>
     <string name="alarm_sound_label">Alarm sound</string>
     <string name="notification_sound_label">Notification sound</string>
+    <string name="record_sound_label">Record alarm sound</string>
+    <string name="record_word">Record</string>
+    <string name="stop_word">Stop</string>
+    <string name="use_word">Use</string>
+    <string name="recording_word">Recording...</string>
+    <string name="record_permission_denied">Microphone permission is needed to record a sound.</string>
+    <string name="record_failed">Could not record. Try again.</string>
     <string name="default_sound">Default</string>
     <string name="choose_word">Choose</string>
     <string name="exact_alarm_title">Exact alarms are off</string>
@@ -259,7 +275,7 @@
     <string name="calendar_sync_body">Timed tasks are also added to your device calendar.</string>
     <string name="show_completed_label">Show completed on Today</string>
     <string name="export_backup">Export backup</string>
-    <string name="export_backup_body">Share one JSON file with all tasks, habits, and notes. Photo and audio attachments are not included in backups.</string>
+    <string name="export_backup_body">Share one ZIP file with all tasks, habits, notes, and attachment files.</string>
     <string name="import_backup">Import backup</string>
     <string name="import_backup_body">Restore from a backup file. Current data will be replaced.</string>
     <string name="import_success">Backup imported</string>
