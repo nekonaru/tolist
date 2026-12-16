@@ -126,6 +126,29 @@ object WidgetUpdater {
         weekIds.forEach { updateWeekWidget(context, manager, it) }
         val monthIds = manager.getAppWidgetIds(ComponentName(context, MonthWidgetProvider::class.java))
         monthIds.forEach { updateMonthWidget(context, manager, it) }
+        val inspirationIds = manager.getAppWidgetIds(ComponentName(context, InspirationWidgetProvider::class.java))
+        inspirationIds.forEach { updateInspirationWidget(context, manager, it) }
+    }
+
+    fun updateInspirationWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
+        val quotes = context.resources.getStringArray(R.array.inspiration_quotes)
+        val dayOfYear = LocalDate.now().dayOfYear
+        val quote = if (quotes.isEmpty()) "" else quotes[dayOfYear % quotes.size]
+        val views = RemoteViews(context.packageName, R.layout.widget_inspiration)
+        views.setTextViewText(R.id.widget_inspiration_text, quote)
+        views.setTextViewText(
+            R.id.widget_inspiration_date,
+            LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())),
+        )
+        val openPending = PendingIntent.getActivity(
+            context,
+            1007,
+            openAppIntent(context, null),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        views.setOnClickPendingIntent(R.id.widget_inspiration_root, openPending)
+        views.setOnClickPendingIntent(R.id.widget_inspiration_text, openPending)
+        manager.updateAppWidget(widgetId, views)
     }
 
     fun updateMonthWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
@@ -320,5 +343,11 @@ class WeekWidgetProvider : AppWidgetProvider() {
 class MonthWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { WidgetUpdater.updateMonthWidget(context, appWidgetManager, it) }
+    }
+}
+
+class InspirationWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        appWidgetIds.forEach { WidgetUpdater.updateInspirationWidget(context, appWidgetManager, it) }
     }
 }

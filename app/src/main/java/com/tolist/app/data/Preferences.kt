@@ -31,6 +31,11 @@ data class AppSettings(
     val pinLockedUntilMs: Long = 0,
     val calendarSync: Boolean = false,
     val showCompletedOnToday: Boolean = true,
+    val smartDates: Boolean = true,
+    val smartTimes: Boolean = true,
+    val smartCategories: Boolean = true,
+    val smartPriority: Boolean = true,
+    val smartRepeat: Boolean = true,
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -45,6 +50,11 @@ class PreferencesRepository(private val context: Context) {
     private val pinLockedUntilKey = longPreferencesKey("pin_locked_until_ms")
     private val calendarSyncKey = booleanPreferencesKey("calendar_sync")
     private val showCompletedKey = booleanPreferencesKey("show_completed_on_today")
+    private val smartDatesKey = booleanPreferencesKey("smart_dates")
+    private val smartTimesKey = booleanPreferencesKey("smart_times")
+    private val smartCategoriesKey = booleanPreferencesKey("smart_categories")
+    private val smartPriorityKey = booleanPreferencesKey("smart_priority")
+    private val smartRepeatKey = booleanPreferencesKey("smart_repeat")
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
@@ -59,8 +69,23 @@ class PreferencesRepository(private val context: Context) {
             pinLockedUntilMs = prefs[pinLockedUntilKey] ?: 0L,
             calendarSync = prefs[calendarSyncKey] ?: false,
             showCompletedOnToday = prefs[showCompletedKey] ?: true,
+            smartDates = prefs[smartDatesKey] ?: true,
+            smartTimes = prefs[smartTimesKey] ?: true,
+            smartCategories = prefs[smartCategoriesKey] ?: true,
+            smartPriority = prefs[smartPriorityKey] ?: true,
+            smartRepeat = prefs[smartRepeatKey] ?: true,
         )
     }
+
+    suspend fun setSmartDates(value: Boolean) = context.dataStore.edit { it[smartDatesKey] = value }
+
+    suspend fun setSmartTimes(value: Boolean) = context.dataStore.edit { it[smartTimesKey] = value }
+
+    suspend fun setSmartCategories(value: Boolean) = context.dataStore.edit { it[smartCategoriesKey] = value }
+
+    suspend fun setSmartPriority(value: Boolean) = context.dataStore.edit { it[smartPriorityKey] = value }
+
+    suspend fun setSmartRepeat(value: Boolean) = context.dataStore.edit { it[smartRepeatKey] = value }
 
     suspend fun current(): AppSettings = settings.first()
 

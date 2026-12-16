@@ -67,7 +67,7 @@
 
 | Feature | Description |
 |---------|-------------|
-| **Full task editor** | Title, notes, category, priority, star, date, time, deadline, repeat rule, reminder, and multiple photo or audio attachments |
+| **Full task editor** | Title, notes, category, priority, star, date, time, deadline, repeat rule, reminder, and multiple photo, audio or video attachments |
 | **Photo crop and gallery** | Crop a picked photo with free, 1:1, 4:3 or 16:9 presets, and browse every photo in the Gallery |
 | **Subtasks** | Add, check off and remove subtasks inside a task |
 | **Custom repeat** | Daily, weekly, monthly, yearly, or any set of weekdays, with an interval such as every 2 weeks |
@@ -92,6 +92,7 @@
 | **English and Indonesian** | Understands words like "besok", "jam 7 malam", "lusa", "setiap senin rabu jumat" |
 | **Nothing hidden** | The preview shows every parsed field, then the normal editor opens for a final check |
 | **Smart scan** | Photograph or pick an image, read its text on-device with ML Kit, edit it, then send it to Smart create |
+| **Parser settings** | Choose which parts Smart create reads: dates, times, categories, priority or repeat words |
 
 ### Habits
 
@@ -128,6 +129,7 @@
 | **Task count widget** | Open tasks for today plus an overdue count |
 | **Week widget** | This week at a glance, with the task count per day |
 | **Month widget** | A full month grid with a dot on every day that has a task |
+| **Daily inspiration widget** | A short line that changes every day, with today's date |
 | **Launcher shortcuts** | New task and open Today, from a long press on the icon |
 
 ### Reminders

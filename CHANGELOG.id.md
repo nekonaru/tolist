@@ -2,6 +2,20 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v1.4.0
+
+Lampiran video, widget inspirasi harian, dan kendali atas apa yang dibaca Buat pintar.
+
+### Fitur baru
+
+- **Lampiran video.** Lampirkan video ke tugas dan putar di dalam aplikasi.
+- **Widget inspirasi harian.** Kalimat pendek yang berganti setiap hari, dalam bahasa Inggris atau Indonesia, dengan tanggal hari ini.
+- **Pengaturan input pintar.** Pilih tepat apa yang dibaca Buat pintar: tanggal, jam, @kategori, #prioritas atau kata berulang.
+
+### Peningkatan
+
+- **Enam jenis widget.** Hari ini, input cepat, jumlah tugas, minggu, bulan dan inspirasi harian.
+
 ## v1.3.0
 
 Scan teks, widget bulan, suara alarm rekaman sendiri, dan cadangan lengkap.

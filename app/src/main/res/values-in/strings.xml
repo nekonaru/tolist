@@ -8,6 +8,27 @@
     <string name="widget_count_overdue">%1$d terlewat</string>
     <string name="widget_week_title">Minggu ini</string>
     <string name="widget_month_title">Bulan</string>
+    <string name="widget_inspiration_title">Inspirasi harian</string>
+    <string name="settings_smart_input">Input pintar</string>
+    <string name="smart_opt_dates">Baca tanggal</string>
+    <string name="smart_opt_times">Baca jam</string>
+    <string name="smart_opt_categories">Baca @kategori</string>
+    <string name="smart_opt_priority">Baca #prioritas</string>
+    <string name="smart_opt_repeat">Baca kata berulang</string>
+    <string-array name="inspiration_quotes">
+        <item>Langkah kecil tiap hari mengalahkan rencana besar yang jarang jalan.</item>
+        <item>Selesaikan satu hal sebelum memulai tiga.</item>
+        <item>Daftar yang jelas menenangkan pikiran.</item>
+        <item>Kerjakan hal benar berikutnya, lalu yang setelahnya.</item>
+        <item>Istirahat bagian dari kerja, bukan pelarian darinya.</item>
+        <item>Kalau butuh dua menit, kerjakan sekarang.</item>
+        <item>Rencanakan harimu, lalu biarkan hari itu sederhana.</item>
+        <item>Kemajuan bersembunyi di sore-sore biasa.</item>
+        <item>Tulis supaya pikiranmu bisa melepasnya.</item>
+        <item>Satu jam jujur lebih baik dari sehari yang sibuk.</item>
+        <item>Kamu tidak butuh lebih banyak waktu, kamu butuh lebih sedikit urusan menggantung.</item>
+        <item>Besok dimulai dari apa yang kamu selesaikan hari ini.</item>
+    </string-array>
     <string name="widget_quick_title">tolist</string>
     <string name="widget_quick_subtitle">Ketuk untuk menambah tugas</string>
     <string name="notif_channel_reminders">Pengingat tugas</string>
@@ -117,6 +138,7 @@
     <string name="field_attach">Lampiran</string>
     <string name="attach_image">Tambah foto</string>
     <string name="attach_audio">Tambah audio</string>
+    <string name="attach_video">Tambah video</string>
     <string name="remove_attachment">Hapus lampiran</string>
     <string name="play_word">Putar</string>
     <string name="pause_word">Jeda</string>

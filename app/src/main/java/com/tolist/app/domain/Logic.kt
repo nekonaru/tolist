@@ -79,6 +79,14 @@ object HabitLogic {
     }
 }
 
+data class SmartOptions(
+    val dates: Boolean = true,
+    val times: Boolean = true,
+    val categories: Boolean = true,
+    val priority: Boolean = true,
+    val repeat: Boolean = true,
+)
+
 data class ParsedTask(
     val title: String,
     val dateEpochDay: Long,
@@ -127,7 +135,7 @@ object SmartParser {
         "desember" to 12, "december" to 12, "dec" to 12,
     )
 
-    fun parse(rawInput: String, today: LocalDate): ParsedTask {
+    fun parse(rawInput: String, today: LocalDate, options: SmartOptions = SmartOptions()): ParsedTask {
         var text = rawInput.trim()
         var date: LocalDate? = null
         var timeMinutes = -1
@@ -137,17 +145,21 @@ object SmartParser {
         var repeatType = "NONE"
         var repeatWeekdays = 0
 
-        Regex("""@([\p{L}\p{N}_-]+)""").find(text)?.let { match ->
-            categoryName = match.groupValues[1]
-            text = removeRange(text, match.range)
-        }
-
-        Regex("""#\s*(urgent|darurat|penting|high|prioritas|tinggi)\b""", RegexOption.IGNORE_CASE)
-            .find(text)?.let { match ->
-                val word = match.groupValues[1].lowercase()
-                priority = if (word == "urgent" || word == "darurat") 3 else 2
+        if (options.categories) {
+            Regex("""@([\p{L}\p{N}_-]+)""").find(text)?.let { match ->
+                categoryName = match.groupValues[1]
                 text = removeRange(text, match.range)
             }
+        }
+
+        if (options.priority) {
+            Regex("""#\s*(urgent|darurat|penting|high|prioritas|tinggi)\b""", RegexOption.IGNORE_CASE)
+                .find(text)?.let { match ->
+                    val word = match.groupValues[1].lowercase()
+                    priority = if (word == "urgent" || word == "darurat") 3 else 2
+                    text = removeRange(text, match.range)
+                }
+        }
 
         val reminderRegex = Regex(
             """(?i)\b(?:ingatkan|remind(?:er)?(?:\s+me)?)\s+(?:dalam\s+)?(\d+)\s*(menit|jam|hari|minutes?|hours?|days?)\b""",
@@ -172,18 +184,20 @@ object SmartParser {
         val customRegex = Regex(
             """(?i)\b(?:setiap|tiap|every)\s+((?:$weekdayAlt)(?:\s*,\s*(?:$weekdayAlt)|\s+(?:dan|and)\s+(?:$weekdayAlt)|\s+(?:$weekdayAlt))*)""",
         )
-        customRegex.find(text)?.let { match ->
-            val days = Regex(weekdayAlt, RegexOption.IGNORE_CASE).findAll(match.groupValues[1])
-            var bitmask = 0
-            days.forEach { bitmask = bitmask or RepeatLogic.weekdayBit(weekdayNames.getValue(it.value.lowercase())) }
-            if (bitmask != 0) {
-                repeatType = "CUSTOM"
-                repeatWeekdays = bitmask
-                text = removeRange(text, match.range)
+        if (options.repeat) {
+            customRegex.find(text)?.let { match ->
+                val days = Regex(weekdayAlt, RegexOption.IGNORE_CASE).findAll(match.groupValues[1])
+                var bitmask = 0
+                days.forEach { bitmask = bitmask or RepeatLogic.weekdayBit(weekdayNames.getValue(it.value.lowercase())) }
+                if (bitmask != 0) {
+                    repeatType = "CUSTOM"
+                    repeatWeekdays = bitmask
+                    text = removeRange(text, match.range)
+                }
             }
         }
 
-        if (repeatType == "NONE") {
+        if (repeatType == "NONE" && options.repeat) {
             val simpleRepeats = listOf(
                 "DAILY" to Regex("""(?i)\b(?:setiap|tiap|every)\s+(hari|day|pagi|malam)\b|\b(?:daily|harian)\b"""),
                 "WEEKLY" to Regex("""(?i)\b(?:setiap|tiap|every)\s+minggu\b|\b(?:every\s+week|weekly|mingguan)\b"""),
@@ -200,16 +214,18 @@ object SmartParser {
             }
         }
 
-        Regex("""\b(\d{4})-(\d{2})-(\d{2})\b""").find(text)?.let { match ->
-            date = safeDate(
-                match.groupValues[1].toIntOrNull() ?: 0,
-                match.groupValues[2].toIntOrNull() ?: 0,
-                match.groupValues[3].toIntOrNull() ?: 0,
-            )
-            if (date != null) text = removeRange(text, match.range)
+        if (options.dates) {
+            Regex("""\b(\d{4})-(\d{2})-(\d{2})\b""").find(text)?.let { match ->
+                date = safeDate(
+                    match.groupValues[1].toIntOrNull() ?: 0,
+                    match.groupValues[2].toIntOrNull() ?: 0,
+                    match.groupValues[3].toIntOrNull() ?: 0,
+                )
+                if (date != null) text = removeRange(text, match.range)
+            }
         }
 
-        if (date == null) {
+        if (date == null && options.dates) {
             Regex("""\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b""").find(text)?.let { match ->
                 date = safeDate(
                     match.groupValues[3].toIntOrNull() ?: 0,
@@ -220,7 +236,7 @@ object SmartParser {
             }
         }
 
-        if (date == null) {
+        if (date == null && options.dates) {
             val monthAlt = monthNames.keys.joinToString("|")
             Regex("""(?i)\b(\d{1,2})\s+($monthAlt)\s+(\d{4})\b""").find(text)?.let { match ->
                 val month = monthNames[match.groupValues[2].lowercase()]
@@ -235,7 +251,7 @@ object SmartParser {
             }
         }
 
-        if (date == null) {
+        if (date == null && options.dates) {
             val relatives = listOf(
                 Regex("""(?i)\bminggu\s+depan\b""") to today.plusWeeks(1),
                 Regex("""(?i)\bnext\s+week\b""") to today.plusWeeks(1),
@@ -255,7 +271,7 @@ object SmartParser {
             }
         }
 
-        if (date == null) {
+        if (date == null && options.dates) {
             Regex("""(?i)\b($weekdayAlt)\b""").find(text)?.let { match ->
                 val target = weekdayNames.getValue(match.groupValues[1].lowercase())
                 var offset = (target.value - today.dayOfWeek.value + 7) % 7
@@ -265,10 +281,14 @@ object SmartParser {
             }
         }
 
-        timeMinutes = extractTime(text)?.let { found ->
-            text = removeRange(text, found.range)
-            found.minutes
-        } ?: -1
+        timeMinutes = if (options.times) {
+            extractTime(text)?.let { found ->
+                text = removeRange(text, found.range)
+                found.minutes
+            } ?: -1
+        } else {
+            -1
+        }
 
         text = Regex("""#\S+""").replace(text, " ")
         val title = text.replace(Regex("""\s+"""), " ").trim().trim('-', ',', '.', ' ')

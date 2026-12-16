@@ -8,6 +8,27 @@
     <string name="widget_count_overdue">%1$d overdue</string>
     <string name="widget_week_title">This week</string>
     <string name="widget_month_title">Month</string>
+    <string name="widget_inspiration_title">Daily inspiration</string>
+    <string name="settings_smart_input">Smart input</string>
+    <string name="smart_opt_dates">Read dates</string>
+    <string name="smart_opt_times">Read times</string>
+    <string name="smart_opt_categories">Read @categories</string>
+    <string name="smart_opt_priority">Read #priority</string>
+    <string name="smart_opt_repeat">Read repeat words</string>
+    <string-array name="inspiration_quotes">
+        <item>Small steps, done daily, beat big plans done rarely.</item>
+        <item>Finish one thing before you start three.</item>
+        <item>A clear list is a calm mind.</item>
+        <item>Do the next right thing, then the one after.</item>
+        <item>Rest is part of the work, not a break from it.</item>
+        <item>If it takes two minutes, do it now.</item>
+        <item>Plan the day, then let the day be simple.</item>
+        <item>Progress hides in ordinary afternoons.</item>
+        <item>Write it down so your mind can let it go.</item>
+        <item>One honest hour beats a busy day.</item>
+        <item>You do not need more time, you need fewer open loops.</item>
+        <item>Tomorrow starts with what you finish today.</item>
+    </string-array>
     <string name="widget_quick_title">tolist</string>
     <string name="widget_quick_subtitle">Tap to add a task</string>
     <string name="notif_channel_reminders">Task reminders</string>
@@ -117,6 +138,7 @@
     <string name="field_attach">Attachments</string>
     <string name="attach_image">Add photo</string>
     <string name="attach_audio">Add audio</string>
+    <string name="attach_video">Add video</string>
     <string name="remove_attachment">Remove attachment</string>
     <string name="play_word">Play</string>
     <string name="pause_word">Pause</string>

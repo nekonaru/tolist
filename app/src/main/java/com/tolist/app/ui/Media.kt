@@ -2,6 +2,7 @@ package com.tolist.app.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.widget.VideoView
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.webkit.MimeTypeMap
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.tolist.app.R
@@ -111,6 +115,36 @@ fun saveCroppedBitmap(context: Context, bitmap: Bitmap): String? {
         if (target.exists() && target.length() > 0) target.absolutePath else null
     } catch (e: Exception) {
         null
+    }
+}
+
+@Composable
+fun VideoPlayerDialog(path: String, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(16.dp)) {
+            Column {
+                AndroidView(
+                    factory = { context ->
+                        VideoView(context).apply {
+                            setVideoPath(path)
+                            setOnPreparedListener { prepared ->
+                                prepared.isLooping = false
+                                start()
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(260.dp),
+                )
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .padding(8.dp),
+                ) { Text(stringResource(R.string.done_word)) }
+            }
+        }
     }
 }
 

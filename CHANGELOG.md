@@ -2,6 +2,20 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v1.4.0
+
+Video attachments, a daily inspiration widget and control over what Smart create reads.
+
+### New features
+
+- **Video attachments.** Attach a video to a task and play it inside the app.
+- **Daily inspiration widget.** A short line that changes every day, in English or Indonesian, with today's date.
+- **Smart input settings.** Choose exactly what Smart create reads: dates, times, @categories, #priority or repeat words.
+
+### Improvements
+
+- **Six widget types.** Today, quick capture, task count, week, month and daily inspiration.
+
 ## v1.3.0
 
 Text scanning, a month widget, your own recorded alarm sound, and complete backups.
