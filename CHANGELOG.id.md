@@ -32,7 +32,3 @@ Rilis pertama: daftar tugas sepenuhnya offline dengan kebiasaan, sesi fokus, cat
 ### Perbaikan bug
 
 - Belum ada yang perlu diperbaiki, ini rilis pertama.
-
-## Instalasi / Update
-
-Download `tolist-v1.0.0.apk` dari aset rilis, buka, lalu ikuti petunjuknya. Membutuhkan Android 8.0 (API 26).

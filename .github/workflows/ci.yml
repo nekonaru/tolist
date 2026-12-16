@@ -29,7 +29,6 @@ jobs:
           packages: "platforms;android-35 build-tools;35.0.0 platform-tools"
 
       - name: Decode release keystore
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -37,6 +36,10 @@ jobs:
           KEY_STORE_PASSWORD_VALUE: ${{ secrets.KEY_STORE_PASSWORD }}
           KEY_PASSWORD_VALUE: ${{ secrets.KEY_PASSWORD }}
         run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "No keystore secret, skipping release signing."
+            exit 0
+          fi
           mkdir -p keystore
           echo "$KEYSTORE_BASE64" | base64 --decode > keystore/release.jks
           {

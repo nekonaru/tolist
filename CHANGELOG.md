@@ -32,7 +32,3 @@ The first release: a fully offline to-do list with habits, focus sessions, notes
 ### Bug fixes
 
 - Nothing to fix yet, this is the first release.
-
-## Install / Update
-
-Download `tolist-v1.0.0.apk` from the release assets, open it and follow the prompts. Requires Android 8.0 (API 26).
