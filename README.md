@@ -131,7 +131,8 @@
 | **Week widget** | This week at a glance, with the task count per day |
 | **Month widget** | A full month grid with a dot on every day that has a task |
 | **Daily inspiration widget** | A short line that changes every day, with today's date |
-| **Launcher shortcuts** | New task and open Today, from a long press on the icon |
+| **Next up widget** | The next five upcoming tasks with their date and time |
+| **Launcher shortcuts** | New task and open Today, from a long press on the icon, and a one-tap pin to the home screen |
 
 ### Reminders
 

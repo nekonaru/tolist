@@ -2,6 +2,19 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v1.9.0
+
+Satu widget lagi dan jalan lebih cepat ke Hari ini dari layar utama.
+
+### Fitur baru
+
+- **Widget Berikutnya.** Lima tugas mendatang dengan tanggal dan jamnya.
+- **Sematkan pintasan.** Tambahkan pintasan Hari ini ke layar utama dari Pengaturan dengan satu ketukan.
+
+### Peningkatan
+
+- **Tujuh jenis widget.** Hari ini, input cepat, jumlah tugas, minggu, bulan, inspirasi harian dan berikutnya.
+
 ## v1.8.0
 
 Tangkap tugas dalam hitungan detik tanpa meninggalkan daftar.

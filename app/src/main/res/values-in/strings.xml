@@ -29,6 +29,11 @@
         <item>Kamu tidak butuh lebih banyak waktu, kamu butuh lebih sedikit urusan menggantung.</item>
         <item>Besok dimulai dari apa yang kamu selesaikan hari ini.</item>
     </string-array>
+    <string name="widget_next_title">Berikutnya</string>
+    <string name="widget_next_empty">Tidak ada agenda berikutnya. Nikmati ketenangannya.</string>
+    <string name="pin_shortcut_label">Sematkan pintasan</string>
+    <string name="pin_shortcut_body">Tambahkan pintasan Hari ini ke layar utama.</string>
+    <string name="pin_word">Sematkan</string>
     <string name="widget_quick_title">tolist</string>
     <string name="widget_quick_subtitle">Ketuk untuk menambah tugas</string>
     <string name="notif_channel_reminders">Pengingat tugas</string>

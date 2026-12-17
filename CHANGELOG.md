@@ -2,6 +2,19 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v1.9.0
+
+One more widget and a faster way to reach Today from the home screen.
+
+### New features
+
+- **Next up widget.** The next five upcoming tasks with their date and time.
+- **Pin shortcut.** Add a Today shortcut to the home screen from Settings in one tap.
+
+### Improvements
+
+- **Seven widget types.** Today, quick capture, task count, week, month, daily inspiration and next up.
+
 ## v1.8.0
 
 Capture a task in seconds without leaving the list.

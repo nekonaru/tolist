@@ -29,6 +29,11 @@
         <item>You do not need more time, you need fewer open loops.</item>
         <item>Tomorrow starts with what you finish today.</item>
     </string-array>
+    <string name="widget_next_title">Next up</string>
+    <string name="widget_next_empty">Nothing upcoming. Enjoy the quiet.</string>
+    <string name="pin_shortcut_label">Pin shortcut</string>
+    <string name="pin_shortcut_body">Add a Today shortcut to your home screen.</string>
+    <string name="pin_word">Pin</string>
     <string name="widget_quick_title">tolist</string>
     <string name="widget_quick_subtitle">Tap to add a task</string>
     <string name="notif_channel_reminders">Task reminders</string>

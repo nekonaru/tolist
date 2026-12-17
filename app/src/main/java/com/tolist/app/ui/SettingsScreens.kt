@@ -605,6 +605,28 @@ fun SettingsScreen(
                                 }
                         }
                     }
+                    SettingsRow(
+                        title = stringResource(R.string.pin_shortcut_label),
+                        subtitle = stringResource(R.string.pin_shortcut_body),
+                    ) {
+                        TextButton(onClick = {
+                            val shortcut = androidx.core.content.pm.ShortcutInfoCompat.Builder(context, "open_today_pin")
+                                .setShortLabel(context.getString(R.string.shortcut_today_short))
+                                .setLongLabel(context.getString(R.string.shortcut_today_long))
+                                .setIcon(
+                                    androidx.core.graphics.drawable.IconCompat.createWithResource(
+                                        context,
+                                        R.mipmap.ic_launcher,
+                                    ),
+                                )
+                                .setIntent(
+                                    Intent(context, com.tolist.app.MainActivity::class.java)
+                                        .setAction(Intent.ACTION_VIEW),
+                                )
+                                .build()
+                            androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
+                        }) { Text(stringResource(R.string.pin_word)) }
+                    }
                     SettingsRow(title = stringResource(R.string.show_completed_label)) {
                         Switch(
                             checked = settings.showCompletedOnToday,

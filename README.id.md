@@ -131,7 +131,8 @@
 | **Widget minggu** | Seminggu sekilas, dengan jumlah tugas per hari |
 | **Widget bulan** | Kisi sebulan penuh dengan titik di setiap hari yang punya tugas |
 | **Widget inspirasi harian** | Kalimat pendek yang berganti setiap hari, dengan tanggal hari ini |
-| **Pintasan launcher** | Tugas baru dan buka Hari ini, dari tekan lama ikon |
+| **Widget berikutnya** | Lima tugas mendatang dengan tanggal dan jamnya |
+| **Pintasan launcher** | Tugas baru dan buka Hari ini, dari tekan lama ikon, serta semat sekali ketuk ke layar utama |
 
 ### Pengingat
 
