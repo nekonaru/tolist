@@ -30,6 +30,7 @@ object WidgetUpdater {
     private const val KEY_WEEK_COUNTS = "week_counts"
     private const val KEY_MONTH_COUNTS = "month_counts"
     private const val KEY_MONTH_KEY = "month_key"
+    private const val KEY_NEXT_BODY = "next_body"
 
     fun openAppIntent(context: Context, action: String?): Intent {
         return Intent(context, MainActivity::class.java).apply {
@@ -97,8 +98,29 @@ object WidgetUpdater {
             )
             dates.forEach { day -> monthCounts[day.dayOfMonth - 1]++ }
         }
+        val upcomingLines = tasks
+            .filter { !it.completed && it.dateEpochDay > today.toEpochDay() }
+            .sortedWith(compareBy({ it.dateEpochDay }, { if (it.timeMinutes < 0) Int.MAX_VALUE else it.timeMinutes }, { it.id }))
+            .take(5)
+            .map { task ->
+                val day = LocalDate.ofEpochDay(task.dateEpochDay)
+                val dateText = day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(Locale.getDefault()))
+                val timeText = if (task.timeMinutes in 0..1439) {
+                    " " + LocalTime.of(task.timeMinutes / 60, task.timeMinutes % 60)
+                        .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()))
+                } else {
+                    ""
+                }
+                "- ${task.title} ($dateText$timeText)"
+            }
+        val nextBody = if (upcomingLines.isEmpty()) {
+            context.getString(R.string.widget_next_empty)
+        } else {
+            upcomingLines.joinToString("\n")
+        }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
+            .putString(KEY_NEXT_BODY, nextBody)
             .putString(KEY_BODY, body)
             .putString(KEY_DATE, today.toString())
             .putInt(KEY_TODAY_COUNT, todayCount)
@@ -128,6 +150,25 @@ object WidgetUpdater {
         monthIds.forEach { updateMonthWidget(context, manager, it) }
         val inspirationIds = manager.getAppWidgetIds(ComponentName(context, InspirationWidgetProvider::class.java))
         inspirationIds.forEach { updateInspirationWidget(context, manager, it) }
+        val nextIds = manager.getAppWidgetIds(ComponentName(context, NextWidgetProvider::class.java))
+        nextIds.forEach { updateNextWidget(context, manager, it) }
+    }
+
+    fun updateNextWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val body = prefs.getString(KEY_NEXT_BODY, null) ?: context.getString(R.string.widget_next_empty)
+        val views = RemoteViews(context.packageName, R.layout.widget_next)
+        views.setTextViewText(R.id.widget_next_body, body)
+        val openPending = PendingIntent.getActivity(
+            context,
+            1008,
+            openAppIntent(context, null),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        views.setOnClickPendingIntent(R.id.widget_next_root, openPending)
+        views.setOnClickPendingIntent(R.id.widget_next_title, openPending)
+        views.setOnClickPendingIntent(R.id.widget_next_body, openPending)
+        manager.updateAppWidget(widgetId, views)
     }
 
     fun updateInspirationWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
@@ -349,5 +390,11 @@ class MonthWidgetProvider : AppWidgetProvider() {
 class InspirationWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { WidgetUpdater.updateInspirationWidget(context, appWidgetManager, it) }
+    }
+}
+
+class NextWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        appWidgetIds.forEach { WidgetUpdater.updateNextWidget(context, appWidgetManager, it) }
     }
 }
