@@ -93,6 +93,9 @@
     <string name="smart_field_priority">Priority</string>
     <string name="smart_field_repeat">Repeat</string>
     <string name="smart_field_reminder">Reminder</string>
+    <string name="quick_add_title">Quick add</string>
+    <string name="quick_add_hint">What needs doing? Try "Call mom tomorrow 7 pm"</string>
+    <string name="quick_add_more">More options</string>
     <string name="smart_scan">Scan</string>
     <string name="smart_scan_title">Scan text</string>
     <string name="scan_pick_image">Pick image</string>

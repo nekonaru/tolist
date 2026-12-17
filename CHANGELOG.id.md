@@ -2,6 +2,18 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v1.8.0
+
+Tangkap tugas dalam hitungan detik tanpa meninggalkan daftar.
+
+### Fitur baru
+
+- **Lembar tambah cepat.** Tombol tambah membuka lembar yang fokus: ketik secara alami, lihat apa yang dipahami tolist (tanggal, jam, kategori, prioritas, pengulangan) sebagai chip, lalu tambahkan dengan satu ketukan atau lompat ke editor lengkap dengan semua terisi.
+
+### Peningkatan
+
+- **Pencatatan harian lebih cepat.** Tanpa pindah layar saat mengetik, dan pratinjau hasil baca ikut diperbarui memakai pengaturan input pintar yang sama.
+
 ## v1.7.0
 
 Polesan terakhir: daftar dan kalender lebih halus, target sentuh lebih besar, dan tema hitam pekat.

@@ -67,6 +67,7 @@
 
 | Fitur | Deskripsi |
 |---------|-------------|
+| **Lembar tambah cepat** | Ketik secara alami dari layar Hari ini, lihat chip hasil baca, tambahkan dengan satu ketukan atau lanjut ke editor lengkap |
 | **Editor tugas lengkap** | Judul, catatan, kategori, prioritas, bintang, tanggal, jam, tenggat, pengulangan, pengingat, dan beberapa lampiran foto, audio atau video |
 | **Potong foto dan galeri** | Potong foto dengan preset bebas, 1:1, 4:3 atau 16:9, dan jelajahi semua foto di Galeri |
 | **Subtugas** | Tambah, centang dan hapus subtugas di dalam tugas |

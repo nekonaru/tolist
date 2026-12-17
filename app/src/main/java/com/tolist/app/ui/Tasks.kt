@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -229,9 +231,11 @@ fun TodayScreen(
     settings: AppSettings,
     onOpenTask: (Long) -> Unit,
     onAddTask: (LocalDate?) -> Unit,
+    onMoreOptions: (ParsedTask) -> Unit,
     onOpenSmart: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    var quickAdd by remember { mutableStateOf(false) }
     val allTasks by repo.tasks.collectAsState(initial = emptyList())
     val categories by repo.categories.collectAsState(initial = emptyList())
     val categoryById = remember(categories) { categories.associateBy { it.id } }
@@ -439,7 +443,7 @@ fun TodayScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            Button(onClick = { onAddTask(null) }, modifier = Modifier.weight(1f)) {
+            Button(onClick = { quickAdd = true }, modifier = Modifier.weight(1f)) {
                 Text("+ ${stringResource(R.string.add_task)}")
             }
             Spacer(modifier = Modifier.width(10.dp))
@@ -464,6 +468,149 @@ fun TodayScreen(
             },
             onDismiss = { confirmDeleteSelected = false },
         )
+    }
+
+    if (quickAdd) {
+        QuickAddSheet(
+            repo = repo,
+            settings = settings,
+            categories = categories,
+            onDismiss = { quickAdd = false },
+            onMoreOptions = { parsed ->
+                quickAdd = false
+                onMoreOptions(parsed)
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuickAddSheet(
+    repo: ToListRepository,
+    settings: AppSettings,
+    categories: List<CategoryEntity>,
+    onDismiss: () -> Unit,
+    onMoreOptions: (ParsedTask) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var text by remember { mutableStateOf("") }
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val smartOptions = SmartOptions(
+        dates = settings.smartDates,
+        times = settings.smartTimes,
+        categories = settings.smartCategories,
+        priority = settings.smartPriority,
+        repeat = settings.smartRepeat,
+    )
+    val parsed = remember(text, smartOptions) {
+        if (text.isBlank()) null else SmartParser.parse(text, LocalDate.now(), smartOptions)
+    }
+    val matchedCategory = parsed?.let { result ->
+        categories.firstOrNull { it.name.equals(result.categoryName, ignoreCase = true) }
+    }
+
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.quick_add_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = { Text(stringResource(R.string.quick_add_hint)) },
+                minLines = 1,
+                maxLines = 4,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester),
+            )
+            LaunchedEffect(Unit) { focusRequester.requestFocus() }
+            val preview = parsed
+            if (preview != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                ) {
+                    AppChip(formatDate(LocalDate.ofEpochDay(preview.dateEpochDay)), false, {})
+                    if (preview.timeMinutes >= 0) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        AppChip(formatTimeMinutes(preview.timeMinutes), false, {})
+                    }
+                    if (preview.categoryName.isNotBlank()) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        AppChip(
+                            text = preview.categoryName,
+                            selected = false,
+                            onClick = {},
+                            dotColor = matchedCategory?.colorHex?.toComposeColor() ?: MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if (preview.priority > 1) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        AppChip(priorityLabel(preview.priority), false, {}, dotColor = priorityColor(preview.priority))
+                    }
+                    if (preview.repeatType != "NONE") {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        AppChip(repeatLabel(preview.repeatType, preview.repeatWeekdays), false, {})
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = {
+                        val base = parsed ?: ParsedTask(text.trim(), LocalDate.now().toEpochDay())
+                        onMoreOptions(base)
+                    },
+                    enabled = text.isNotBlank(),
+                ) { Text(stringResource(R.string.quick_add_more)) }
+                Spacer(modifier = Modifier.width(10.dp))
+                Button(
+                    onClick = {
+                        val result = parsed ?: ParsedTask(text.trim(), LocalDate.now().toEpochDay())
+                        val categoryId = categories
+                            .firstOrNull { it.name.equals(result.categoryName, ignoreCase = true) }
+                            ?.id ?: 0L
+                        val now = System.currentTimeMillis()
+                        scope.launch {
+                            repo.saveTask(
+                                TaskEntity(
+                                    title = result.title,
+                                    categoryId = categoryId,
+                                    priority = result.priority,
+                                    dateEpochDay = result.dateEpochDay,
+                                    timeMinutes = result.timeMinutes,
+                                    reminderMinutesBefore = result.reminderMinutesBefore,
+                                    repeatType = result.repeatType,
+                                    repeatInterval = result.repeatInterval,
+                                    repeatWeekdays = result.repeatWeekdays,
+                                    createdAtEpochMs = now,
+                                    updatedAtEpochMs = now,
+                                ),
+                                emptyList(),
+                            )
+                        }
+                        text = ""
+                        onDismiss()
+                    },
+                    enabled = text.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.add_word)) }
+            }
+        }
     }
 }
 
