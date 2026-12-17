@@ -2,6 +2,18 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v1.8.0
+
+Capture a task in seconds without leaving the list.
+
+### New features
+
+- **Quick add sheet.** The add button opens a focused sheet: type naturally, see what tolist understood (date, time, category, priority, repeat) as chips, then add in one tap or jump to the full editor with everything prefilled.
+
+### Improvements
+
+- **Faster everyday capture.** No screen change while typing, and the parsed preview updates as you type using the same Smart input settings.
+
 ## v1.7.0
 
 A final polish pass: smoother lists and calendars, bigger touch targets and a true-black theme.

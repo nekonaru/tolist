@@ -93,6 +93,9 @@
     <string name="smart_field_priority">Prioritas</string>
     <string name="smart_field_repeat">Pengulangan</string>
     <string name="smart_field_reminder">Pengingat</string>
+    <string name="quick_add_title">Tambah cepat</string>
+    <string name="quick_add_hint">Apa yang mau dikerjakan? Coba "Telepon ibu besok jam 7 malam"</string>
+    <string name="quick_add_more">Opsi lengkap</string>
     <string name="smart_scan">Scan</string>
     <string name="smart_scan_title">Scan teks</string>
     <string name="scan_pick_image">Pilih gambar</string>

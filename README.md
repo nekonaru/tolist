@@ -67,6 +67,7 @@
 
 | Feature | Description |
 |---------|-------------|
+| **Quick add sheet** | Type naturally from the Today screen, see the parsed chips, add in one tap or continue in the full editor |
 | **Full task editor** | Title, notes, category, priority, star, date, time, deadline, repeat rule, reminder, and multiple photo, audio or video attachments |
 | **Photo crop and gallery** | Crop a picked photo with free, 1:1, 4:3 or 16:9 presets, and browse every photo in the Gallery |
 | **Subtasks** | Add, check off and remove subtasks inside a task |
