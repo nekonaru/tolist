@@ -2,6 +2,18 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v1.10.0
+
+Pengenalan singkat saat pertama dibuka supaya pengguna baru tahu kemampuan tolist.
+
+### Fitur baru
+
+- **Onboarding.** Tiga halaman singkat saat pertama dibuka: satu daftar untuk hari ini, mengetik secara alami, dan privat secara bawaan, dengan tombol Lewati dan Lanjut.
+
+### Peningkatan
+
+- **Hanya sekali.** Pengenalan diingat dan tidak muncul lagi, serta menunggu di belakang kunci PIN jika dipasang.
+
 ## v1.9.0
 
 Satu widget lagi dan jalan lebih cepat ke Hari ini dari layar utama.

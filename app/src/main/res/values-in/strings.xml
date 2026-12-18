@@ -98,6 +98,15 @@
     <string name="smart_field_priority">Prioritas</string>
     <string name="smart_field_repeat">Pengulangan</string>
     <string name="smart_field_reminder">Pengingat</string>
+    <string name="onboard_skip">Lewati</string>
+    <string name="onboard_next">Lanjut</string>
+    <string name="onboard_start">Mulai merencanakan</string>
+    <string name="onboard_title_1">Satu daftar untuk harimu</string>
+    <string name="onboard_body_1">Tugas, kebiasaan, waktu fokus dan catatan di satu tempat. Semua tetap di ponselmu.</string>
+    <string name="onboard_title_2">Cukup ketik</string>
+    <string name="onboard_body_2">Tambah cepat dan Buat pintar membaca tanggal, jam, kategori dan prioritas dari kalimat biasa, dalam bahasa Inggris atau Indonesia.</string>
+    <string name="onboard_title_3">Privat secara bawaan</string>
+    <string name="onboard_body_3">Tanpa akun, iklan, atau izin internet. Tambahkan kunci PIN dan cadangan kapan pun kamu mau.</string>
     <string name="quick_add_title">Tambah cepat</string>
     <string name="quick_add_hint">Apa yang mau dikerjakan? Coba "Telepon ibu besok jam 7 malam"</string>
     <string name="quick_add_more">Opsi lengkap</string>
