@@ -2,6 +2,14 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.5.2
+
+A status bar you can always read.
+
+### Bug fixes
+
+- **Status bar icons.** They now follow the app theme instead of only the system mode, so a forced dark theme no longer leaves dark icons on a dark header, and a forced light theme no longer leaves light icons on a light one.
+
 ## v2.5.1
 
 Small accessibility and documentation fixes.
