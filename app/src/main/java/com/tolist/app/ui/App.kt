@@ -117,6 +117,17 @@ private fun ToListAppContent(
     var moreTemplateId by remember { mutableLongStateOf(0L) }
     var moreNoteId by remember { mutableLongStateOf(0L) }
     val appScope = rememberCoroutineScope()
+    val contentAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(tab) {
+        contentAlpha.snapTo(0.15f)
+        contentAlpha.animateTo(
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.tween(
+                durationMillis = Motion.Medium,
+                easing = Motion.StandardEasing,
+            ),
+        )
+    }
 
     LaunchedEffect(tab) {
         if (tab != MainTab.MORE) moreDest = MoreDest.ROOT
@@ -275,7 +286,8 @@ private fun ToListAppContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .padding(padding)
+                .graphicsLayer { alpha = contentAlpha.value },
         ) {
             when (tab) {
                 MainTab.TODAY -> TodayScreen(

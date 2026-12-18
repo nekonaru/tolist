@@ -2,6 +2,19 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.2.0
+
+Gestures and transitions that make the app feel native.
+
+### New features
+
+- **Swipe actions on tasks.** Swipe a task right to complete it, or left to delete it with a confirmation. Both give a haptic tick.
+- **Tab transition.** Switching tabs fades the new screen in instead of snapping.
+
+### Improvements
+
+- **Safer swiping.** Swipe actions are disabled while multi-select is active, so selection stays predictable.
+
 ## v2.1.0
 
 A sharper identity, drawn from one consistent icon set.
