@@ -934,7 +934,10 @@ fun CalendarScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = { month = month.minusMonths(1) }) {
-                androidx.compose.material3.Icon(imageVector = ToIcons.ChevronLeft, contentDescription = null)
+                androidx.compose.material3.Icon(
+                    imageVector = ToIcons.ChevronLeft,
+                    contentDescription = stringResource(R.string.content_prev_month),
+                )
             }
             Text(
                 text = formatMonthYear(month),
@@ -943,7 +946,10 @@ fun CalendarScreen(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { month = month.plusMonths(1) }) {
-                androidx.compose.material3.Icon(imageVector = ToIcons.ChevronRight, contentDescription = null)
+                androidx.compose.material3.Icon(
+                    imageVector = ToIcons.ChevronRight,
+                    contentDescription = stringResource(R.string.content_next_month),
+                )
             }
         }
 

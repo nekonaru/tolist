@@ -257,7 +257,10 @@ fun TaskEditorScreen(
                         }
                         context.startActivity(android.content.Intent.createChooser(intent, context.getString(R.string.share_word)))
                     }) {
-                        androidx.compose.material3.Icon(imageVector = ToIcons.Share, contentDescription = null)
+                        androidx.compose.material3.Icon(
+                            imageVector = ToIcons.Share,
+                            contentDescription = stringResource(R.string.content_share_task),
+                        )
                     }
                     if (existing != null) {
                         TextButton(onClick = {
@@ -281,13 +284,18 @@ fun TaskEditorScreen(
                                 onBack()
                             }
                         }) {
-                            androidx.compose.material3.Icon(imageVector = ToIcons.Copy, contentDescription = null)
+                            androidx.compose.material3.Icon(
+                                imageVector = ToIcons.Copy,
+                                contentDescription = stringResource(R.string.content_duplicate_task),
+                            )
                         }
                     }
                     TextButton(onClick = { starred = !starred }) {
                         androidx.compose.material3.Icon(
                             imageVector = if (starred) ToIcons.StarFilled else ToIcons.Star,
-                            contentDescription = null,
+                            contentDescription = stringResource(
+                                if (starred) R.string.content_unstar_task else R.string.content_star_task,
+                            ),
                             tint = if (starred) priorityColor(2) else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
