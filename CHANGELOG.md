@@ -2,6 +2,19 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.5.0
+
+Accessibility and colour quality, checked by tests.
+
+### New features
+
+- **Automated contrast test.** Every skin is measured against WCAG AA in unit tests, so a new theme cannot ship with unreadable text.
+
+### Improvements
+
+- **Fixed two themes.** Forest and Sunset had white-on-colour text below 4.5:1, their colours are now darker.
+- **Labelled icon actions.** Share, duplicate, star and month arrows now have accessibility labels for TalkBack.
+
 ## v2.4.0
 
 See your consistency at a glance and stay in the zone.

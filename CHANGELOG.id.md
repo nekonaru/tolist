@@ -2,6 +2,19 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.5.0
+
+Aksesibilitas dan kualitas warna, diperiksa lewat test.
+
+### Fitur baru
+
+- **Test kontras otomatis.** Setiap skin diukur terhadap WCAG AA di unit test, jadi tema baru tidak bisa lolos dengan teks yang sulit dibaca.
+
+### Peningkatan
+
+- **Dua tema diperbaiki.** Forest dan Sunset punya teks putih di atas warna di bawah 4.5:1, warnanya kini lebih gelap.
+- **Label aksi ikon.** Bagikan, duplikat, bintang dan panah bulan kini punya label aksesibilitas untuk TalkBack.
+
 ## v2.4.0
 
 Lihat konsistensimu sekilas dan tetap fokus.

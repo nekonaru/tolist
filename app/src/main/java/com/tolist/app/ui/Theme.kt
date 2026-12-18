@@ -66,8 +66,8 @@ internal fun darkScheme(skin: Skin): ColorScheme {
 object Skins {
     val all: List<Skin> = listOf(
         Skin("ocean", "Ocean", Color(0xFF2563EB), Color(0xFF0891B2), Color(0xFFF4F7FE), Color(0xFF0B1220)),
-        Skin("forest", "Forest", Color(0xFF059669), Color(0xFF84CC16), Color(0xFFF1F8F3), Color(0xFF0A1710)),
-        Skin("sunset", "Sunset", Color(0xFFEA580C), Color(0xFFDB2777), Color(0xFFFFF6EC), Color(0xFF1A0F08)),
+        Skin("forest", "Forest", Color(0xFF047857), Color(0xFF65A30D), Color(0xFFF1F8F3), Color(0xFF0A1710)),
+        Skin("sunset", "Sunset", Color(0xFFC2410C), Color(0xFFBE185D), Color(0xFFFFF6EC), Color(0xFF1A0F08)),
         Skin("sakura", "Sakura", Color(0xFFDB2777), Color(0xFF9333EA), Color(0xFFFFF1F6), Color(0xFF1A0B14)),
         Skin("grape", "Grape", Color(0xFF7C3AED), Color(0xFF2563EB), Color(0xFFF6F2FF), Color(0xFF120A24)),
         Skin("teal", "Teal", Color(0xFF0F766E), Color(0xFF0284C7), Color(0xFFEFF9F8), Color(0xFF081A18)),
