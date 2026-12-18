@@ -226,6 +226,85 @@ fun TaskCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SwipeableTaskCard(
+    repo: ToListRepository,
+    task: TaskEntity,
+    category: CategoryEntity?,
+    selected: Boolean,
+    selectionMode: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggleComplete: () -> Unit,
+    onToggleStar: () -> Unit,
+    onDeleteRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val state = androidx.compose.material3.rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            when (value) {
+                androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    onToggleComplete()
+                }
+                androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    onDeleteRequest()
+                }
+                else -> Unit
+            }
+            false
+        },
+    )
+    androidx.compose.material3.SwipeToDismissBox(
+        state = state,
+        backgroundContent = {
+            val direction = state.dismissDirection
+            val background = when (direction) {
+                androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primary
+                androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.surfaceVariant
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(background)
+                    .padding(horizontal = 22.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                androidx.compose.material3.Icon(
+                    imageVector = if (direction == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) {
+                        ToIcons.Delete
+                    } else {
+                        ToIcons.Check
+                    },
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                )
+            }
+        },
+        enableDismissFromStartToEnd = !selectionMode,
+        enableDismissFromEndToStart = !selectionMode,
+    ) {
+        TaskCard(
+            repo = repo,
+            task = task,
+            category = category,
+            selected = selected,
+            selectionMode = selectionMode,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            onToggleComplete = onToggleComplete,
+            onToggleStar = onToggleStar,
+            modifier = modifier,
+        )
+    }
+}
+
 @Composable
 fun TodayScreen(
     repo: ToListRepository,
@@ -246,6 +325,7 @@ fun TodayScreen(
     var showSearch by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDeleteSelected by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<TaskEntity?>(null) }
     val today = LocalDate.now()
 
     val searching = query.isNotBlank()
@@ -377,7 +457,7 @@ fun TodayScreen(
                         )
                     }
                     items(overdue, key = { "overdue-${it.id}" }) { task ->
-                        TaskCard(
+                        SwipeableTaskCard(
                             modifier = Modifier.animateItem(),
                             repo = repo,
                             task = task,
@@ -388,6 +468,7 @@ fun TodayScreen(
                             onLongClick = { toggleSelect(task) },
                             onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
                             onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
+                            onDeleteRequest = { pendingDelete = task },
                         )
                     }
                 }
@@ -402,7 +483,7 @@ fun TodayScreen(
                     }
                 } else {
                     items(todayList, key = { "today-${it.id}-${it.dateEpochDay}" }) { task ->
-                        TaskCard(
+                        SwipeableTaskCard(
                             modifier = Modifier.animateItem(),
                             repo = repo,
                             task = task,
@@ -413,6 +494,7 @@ fun TodayScreen(
                             onLongClick = { toggleSelect(task) },
                             onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
                             onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
+                            onDeleteRequest = { pendingDelete = task },
                         )
                     }
                 }
@@ -425,7 +507,7 @@ fun TodayScreen(
                 }
             } else {
                 items(filtered, key = { "list-${it.id}-${it.dateEpochDay}-${it.completed}" }) { task ->
-                    TaskCard(
+                    SwipeableTaskCard(
                         modifier = Modifier.animateItem(),
                         repo = repo,
                         task = task,
@@ -436,6 +518,7 @@ fun TodayScreen(
                         onLongClick = { toggleSelect(task) },
                         onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
                         onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
+                        onDeleteRequest = { pendingDelete = task },
                     )
                 }
             }
@@ -470,6 +553,20 @@ fun TodayScreen(
                 confirmDeleteSelected = false
             },
             onDismiss = { confirmDeleteSelected = false },
+        )
+    }
+
+    val toDelete = pendingDelete
+    if (toDelete != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.delete_task_confirm_title),
+            body = stringResource(R.string.delete_task_confirm_body),
+            confirmLabel = stringResource(R.string.delete_word),
+            onConfirm = {
+                scope.launch { repo.deleteTask(toDelete) }
+                pendingDelete = null
+            },
+            onDismiss = { pendingDelete = null },
         )
     }
 

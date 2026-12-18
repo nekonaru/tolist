@@ -2,6 +2,19 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.2.0
+
+Gesture dan transisi yang membuat aplikasi terasa native.
+
+### Fitur baru
+
+- **Aksi geser pada tugas.** Geser tugas ke kanan untuk menyelesaikannya, atau ke kiri untuk menghapus dengan konfirmasi. Keduanya memberi getaran haptic.
+- **Transisi tab.** Berpindah tab memudarkan layar baru, tidak lagi melompat.
+
+### Peningkatan
+
+- **Geser lebih aman.** Aksi geser dimatikan saat multi-pilih aktif, jadi seleksi tetap dapat diprediksi.
+
 ## v2.1.0
 
 Identitas yang lebih tajam, dibangun dari satu set ikon yang konsisten.
