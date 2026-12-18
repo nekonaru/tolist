@@ -68,6 +68,8 @@
     <string name="greet_afternoon">Good afternoon</string>
     <string name="greet_evening">Good evening</string>
     <string name="greet_night">Still up? Go easy</string>
+    <string name="sort_time">By time</string>
+    <string name="sort_priority">By priority</string>
     <string name="seg_today">Today</string>
     <string name="seg_upcoming">Upcoming</string>
     <string name="seg_completed">Completed</string>

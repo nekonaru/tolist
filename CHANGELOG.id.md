@@ -2,6 +2,14 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.6.0
+
+Pilih bagaimana harimu diurutkan.
+
+### Fitur baru
+
+- **Tombol urutan.** Ganti daftar Hari ini antara urutan waktu dan prioritas; pilihannya diingat.
+
 ## v2.5.2
 
 Status bar yang selalu terbaca.

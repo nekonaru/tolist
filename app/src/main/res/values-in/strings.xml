@@ -68,6 +68,8 @@
     <string name="greet_afternoon">Selamat siang</string>
     <string name="greet_evening">Selamat malam</string>
     <string name="greet_night">Masih bangun? Pelan-pelan saja</string>
+    <string name="sort_time">Per waktu</string>
+    <string name="sort_priority">Per prioritas</string>
     <string name="seg_today">Hari ini</string>
     <string name="seg_upcoming">Mendatang</string>
     <string name="seg_completed">Selesai</string>
