@@ -74,7 +74,10 @@
 | **Pengulangan khusus** | Harian, mingguan, bulanan, tahunan, atau kombinasi hari apa pun, dengan interval seperti setiap 2 minggu |
 | **Tenggat** | Tenggat yang terlewat ditandai merah |
 | **Multi-pilih** | Tekan lama untuk memilih banyak tugas, lalu selesaikan atau hapus sekaligus |
-| **Pencarian** | Pencarian langsung pada judul dan catatan |
+| **Pencarian** | Pencarian langsung pada judul, catatan dan judul subtugas |
+| **Aksi geser** | Geser kanan untuk menyelesaikan tugas, kiri untuk menghapus dengan konfirmasi |
+| **Lembar aksi** | Tekan lama untuk bintang, duplikat, bagikan, pindah ke besok, pilih, buka atau hapus |
+| **Bagikan dan duplikat** | Kirim tugas sebagai teks, atau salin beserta subtugas dan lampirannya |
 
 ### Tampilan
 
@@ -103,6 +106,7 @@
 | **Rangkaian hari** | Hitungan hari berturut-turut dengan toleransi untuk kemarin |
 | **Target mingguan** | Bilah progres terhadap target hari per minggu |
 | **Warna per kebiasaan** | Pilih warna untuk setiap kebiasaan |
+| **Heatmap** | 20 minggu terakhir diwarnai sesuai jumlah kebiasaan yang selesai tiap hari |
 
 ### Fokus
 
@@ -112,6 +116,7 @@
 | **Nada ambiens** | Nada lembut berulang opsional selama sesi |
 | **Riwayat nyata** | Setiap sesi yang selesai tersimpan dengan label, rencana dan waktu berjalan, termasuk saat aplikasi ditutup |
 | **Daftar riwayat** | Tinjau dan hapus sesi yang lalu |
+| **Layar tetap menyala** | Layar tidak tidur selama sesi berjalan |
 
 ### Catatan, Templat dan Hari Sempurna
 
@@ -154,6 +159,9 @@
 | **Cadangan dan pulihkan** | Ekspor semua data sebagai satu file ZIP (JSON plus lampiran), impor dengan validasi penuh |
 | **8 tema plus kustom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee dan Mono, masing-masing terang dan gelap, atau ikuti sistem, plus warna aksen kustom, tema kustom yang kamu rancang sendiri, dan mode hitam pekat AMOLED |
 | **UI Inggris dan Indonesia** | Ganti bahasa di dalam aplikasi, bahasa Inggris adalah bahasa sumber |
+| **Onboarding** | Tiga halaman pengenalan saat pertama dibuka, tampil sekali |
+| **Kontras teruji** | Setiap skin diukur terhadap WCAG AA di unit test |
+| **Label aksesibilitas** | Aksi berikon diberi label untuk TalkBack |
 
 ---
 

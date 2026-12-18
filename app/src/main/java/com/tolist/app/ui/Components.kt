@@ -41,6 +41,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -471,7 +475,13 @@ fun TaskMetaLine(task: TaskEntity, categoryName: String?) {
 }
 
 @Composable
-fun CircleCheck(completed: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun CircleCheck(
+    completed: Boolean,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val fill by androidx.compose.animation.animateColorAsState(
         targetValue = if (completed) color else Color.Transparent,
@@ -492,6 +502,11 @@ fun CircleCheck(completed: Boolean, color: Color, onClick: () -> Unit, modifier:
         modifier = modifier
             .size(44.dp)
             .clip(CircleShape)
+            .semantics {
+                if (label != null) contentDescription = label
+                role = androidx.compose.ui.semantics.Role.Checkbox
+                if (completed) stateDescription = "✓"
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
