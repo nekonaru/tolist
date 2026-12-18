@@ -106,15 +106,15 @@ fun MoreScreen(
         }
     }
     val entries = listOf(
-        Triple("✎", R.string.more_templates, onOpenTemplates),
-        Triple("☰", R.string.more_notes, onOpenNotes),
-        Triple("◎", R.string.more_perfect_day, onOpenPerfectDay),
-        Triple("✓", R.string.more_today_review, onOpenTodayReview),
-        Triple("▤", R.string.more_gallery, onOpenGallery),
-        Triple("✦", R.string.more_smart, onOpenSmart),
-        Triple("●", R.string.more_categories, onOpenCategories),
-        Triple("◐", R.string.more_themes, onOpenThemes),
-        Triple("⚙", R.string.settings_title, onOpenSettings),
+        Triple(ToIcons.Template, R.string.more_templates, onOpenTemplates),
+        Triple(ToIcons.Note, R.string.more_notes, onOpenNotes),
+        Triple(ToIcons.Target, R.string.more_perfect_day, onOpenPerfectDay),
+        Triple(ToIcons.Check, R.string.more_today_review, onOpenTodayReview),
+        Triple(ToIcons.Image, R.string.more_gallery, onOpenGallery),
+        Triple(ToIcons.Sparkles, R.string.more_smart, onOpenSmart),
+        Triple(ToIcons.Menu, R.string.more_categories, onOpenCategories),
+        Triple(ToIcons.Sun, R.string.more_themes, onOpenThemes),
+        Triple(ToIcons.Settings, R.string.settings_title, onOpenSettings),
     )
     LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item {
@@ -139,10 +139,10 @@ fun MoreScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = glyph,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.primary,
+                        androidx.compose.material3.Icon(
+                            imageVector = glyph,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.width(36.dp),
                         )
                         Text(

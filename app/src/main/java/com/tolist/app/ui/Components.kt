@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -217,21 +218,42 @@ fun HeroHeader(openCount: Int, doneCount: Int, modifier: Modifier = Modifier) {
         in 17..22 -> R.string.greet_evening
         else -> R.string.greet_night
     }
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-            .background(
-                androidx.compose.ui.graphics.Brush.linearGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.secondary,
-                    ),
-                ),
-            )
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(primary, secondary))),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.Canvas(modifier = Modifier.matchParentSize()) {
+            val topGlowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.88f, size.height * 0.08f)
+            val topGlowRadius = size.width * 0.75f
+            drawCircle(
+                brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                    colors = listOf(secondary.copy(alpha = 0.6f), Color.Transparent),
+                    center = topGlowCenter,
+                    radius = topGlowRadius,
+                ),
+                radius = topGlowRadius,
+                center = topGlowCenter,
+            )
+            val bottomGlowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.08f, size.height * 0.95f)
+            val bottomGlowRadius = size.width * 0.65f
+            drawCircle(
+                brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                    colors = listOf(primary.copy(alpha = 0.55f), Color.Transparent),
+                    center = bottomGlowCenter,
+                    radius = bottomGlowRadius,
+                ),
+                radius = bottomGlowRadius,
+                center = bottomGlowCenter,
+            )
+        }
+        Row(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(greetingRes),
@@ -287,16 +309,35 @@ fun EmptyState(title: String, body: String, actionLabel: String? = null, onActio
         )
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(72.dp)
                 .graphicsLayer {
                     scaleX = pulse
                     scaleY = pulse
-                }
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
+                },
         ) {
-            Text(text = "✓", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(x = (-10).dp, y = 8.dp)
+                    .size(width = 46.dp, height = 40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(x = 8.dp, y = (-6).dp)
+                    .size(width = 46.dp, height = 40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Icon(
+                    imageVector = ToIcons.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
         Spacer(modifier = Modifier.height(12.dp))
         Text(text = title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)

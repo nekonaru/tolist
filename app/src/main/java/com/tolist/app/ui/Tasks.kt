@@ -88,8 +88,8 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, trailing: @Composa
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            TextButton(onClick = onBack) {
-                Text(text = "‹", style = MaterialTheme.typography.titleLarge)
+            androidx.compose.material3.IconButton(onClick = onBack) {
+                androidx.compose.material3.Icon(imageVector = ToIcons.Back, contentDescription = null)
             }
         }
         Text(
@@ -204,13 +204,14 @@ fun TaskCard(
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = if (task.starred) "★" else "☆",
-                    color = if (task.starred) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.titleMedium,
+                androidx.compose.material3.Icon(
+                    imageVector = if (task.starred) ToIcons.StarFilled else ToIcons.Star,
+                    contentDescription = null,
+                    tint = if (task.starred) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
+                        .size(22.dp)
                         .clickable { onToggleStar() }
-                        .padding(4.dp),
+                        .padding(2.dp),
                 )
                 if (task.priority >= 2) {
                     Text(
@@ -293,7 +294,9 @@ fun TodayScreen(
                     }) { Text(stringResource(R.string.clear_word)) }
                 } else {
                     TextButton(onClick = { showSearch = true }) {
-                        Text("⌕ ${stringResource(R.string.search_hint)}")
+                        androidx.compose.material3.Icon(imageVector = ToIcons.Search, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.search_hint))
                     }
                 }
             }
@@ -670,7 +673,7 @@ fun CalendarScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = { month = month.minusMonths(1) }) {
-                Text("‹", style = MaterialTheme.typography.titleLarge)
+                androidx.compose.material3.Icon(imageVector = ToIcons.ChevronLeft, contentDescription = null)
             }
             Text(
                 text = formatMonthYear(month),
@@ -679,7 +682,7 @@ fun CalendarScreen(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { month = month.plusMonths(1) }) {
-                Text("›", style = MaterialTheme.typography.titleLarge)
+                androidx.compose.material3.Icon(imageVector = ToIcons.ChevronRight, contentDescription = null)
             }
         }
 

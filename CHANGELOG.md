@@ -2,6 +2,20 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.1.0
+
+A sharper identity, drawn from one consistent icon set.
+
+### New features
+
+- **tolist's own icon set.** Every navigation and action icon is now a vector drawn on one 24dp grid with a single stroke style, instead of text symbols.
+
+### Improvements
+
+- **Gradient mesh header.** The Today header layers soft radial glows over the primary gradient, in every theme.
+- **Better empty states.** A layered card illustration replaces the plain circle.
+- **Consistent actions.** Tab bar, headers, the More menu, task cards and editor actions all speak the same visual language.
+
 ## v1.11.0
 
 Share, duplicate, and find tasks faster.

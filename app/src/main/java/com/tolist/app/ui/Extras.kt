@@ -640,7 +640,11 @@ fun FocusScreen(
                             )
                         }
                         TextButton(onClick = { scope.launch { repo.deleteFocusSession(session.id) } }) {
-                            Text("×", color = MaterialTheme.colorScheme.error)
+                            androidx.compose.material3.Icon(
+                                imageVector = ToIcons.Close,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                            )
                         }
                     }
                 }
