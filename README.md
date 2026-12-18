@@ -74,7 +74,10 @@
 | **Custom repeat** | Daily, weekly, monthly, yearly, or any set of weekdays, with an interval such as every 2 weeks |
 | **Deadlines** | Overdue deadlines are highlighted in red |
 | **Multi-select** | Long press to select many tasks, then complete or delete them in bulk |
-| **Search** | Real-time search over titles and notes |
+| **Search** | Real-time search over titles, notes and subtask titles |
+| **Swipe actions** | Swipe right to complete a task, left to delete it with confirmation |
+| **Context sheet** | Long press for star, duplicate, share, move to tomorrow, select, open or delete |
+| **Share and duplicate** | Send a task as text, or copy it with its subtasks and attachments |
 
 ### Views
 
@@ -103,6 +106,7 @@
 | **Streaks** | Consecutive day count with a grace day for yesterday |
 | **Weekly target** | Progress bar against a days-per-week goal |
 | **Color per habit** | Pick a color for each habit |
+| **Heatmap** | The last 20 weeks shaded by how many habits you completed each day |
 
 ### Focus
 
@@ -112,6 +116,7 @@
 | **Ambient tone** | Optional gentle looping tone during the session |
 | **Real records** | Every finished session is saved with its label, plan and elapsed time, including when the app is closed |
 | **Records list** | Review and delete past sessions |
+| **Keep screen on** | The display stays awake while a session runs |
 
 ### Notes, Templates and Perfect Day
 
@@ -154,6 +159,9 @@
 | **Backup and restore** | Export everything as one ZIP file (JSON plus attachments), import it with full validation |
 | **8 themes plus custom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee and Mono, each in light and dark, or follow the system, plus a custom accent color, a fully custom theme you design yourself, and an AMOLED pure-black mode |
 | **English and Indonesian UI** | Switch language inside the app, English is the source language |
+| **Onboarding** | Three short intro pages on first launch, shown once |
+| **Contrast tested** | Every skin is measured against WCAG AA in unit tests |
+| **Accessibility labels** | Icon-only actions are labelled for TalkBack |
 
 ---
 

@@ -176,6 +176,7 @@ fun TaskCard(
                     completed = task.completed,
                     color = category?.colorHex?.toComposeColor() ?: MaterialTheme.colorScheme.primary,
                     onClick = onToggleComplete,
+                    label = stringResource(R.string.complete_task_word),
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))

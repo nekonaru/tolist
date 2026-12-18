@@ -2,6 +2,15 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.5.1
+
+Perbaikan kecil untuk aksesibilitas dan dokumentasi.
+
+### Peningkatan
+
+- **Tombol selesai berlabel.** Lingkaran centang tugas kini punya label TalkBack dan peran checkbox.
+- **README disinkronkan.** Kedua bahasa kini mendokumentasikan semua yang rilis sejak v1.4: onboarding, aksi geser, lembar aksi, bagikan dan duplikat, pencarian subtugas, heatmap kebiasaan, layar tetap menyala, tujuh widget dan test kontras.
+
 ## v2.5.0
 
 Aksesibilitas dan kualitas warna, diperiksa lewat test.

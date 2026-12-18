@@ -2,6 +2,15 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.5.1
+
+Small accessibility and documentation fixes.
+
+### Improvements
+
+- **Labelled completion button.** The task check circle now exposes a TalkBack label and a checkbox role.
+- **README synced.** Both language files now document everything that shipped since v1.4: onboarding, swipe actions, the context sheet, share and duplicate, subtask search, the habit heatmap, keep-screen-on, seven widgets and the contrast tests.
+
 ## v2.5.0
 
 Accessibility and colour quality, checked by tests.
