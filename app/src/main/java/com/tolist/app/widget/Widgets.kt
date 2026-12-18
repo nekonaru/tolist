@@ -225,7 +225,7 @@ object WidgetUpdater {
         val openPending = PendingIntent.getActivity(
             context,
             1006,
-            openAppIntent(context, null),
+            openAppIntent(context, "calendar"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         views.setOnClickPendingIntent(R.id.month_root, openPending)
@@ -248,7 +248,7 @@ object WidgetUpdater {
         val openPending = PendingIntent.getActivity(
             context,
             1004,
-            openAppIntent(context, null),
+            openAppIntent(context, "calendar"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         views.setOnClickPendingIntent(R.id.widget_count_root, openPending)
@@ -282,7 +282,7 @@ object WidgetUpdater {
         val openPending = PendingIntent.getActivity(
             context,
             1005,
-            openAppIntent(context, null),
+            openAppIntent(context, "calendar"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         views.setOnClickPendingIntent(R.id.widget_week_root, openPending)

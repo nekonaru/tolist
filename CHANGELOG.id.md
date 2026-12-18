@@ -2,6 +2,18 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.7.0
+
+Navigasi yang bergerak ke arah yang benar.
+
+### Fitur baru
+
+- **Transisi tab sesuai arah.** Berpindah tab menggeser dan memudarkan layar baru sesuai arah maju atau mundur di bilah bawah.
+
+### Peningkatan
+
+- **Deep link widget.** Mengetuk widget bulan, minggu atau jumlah tugas langsung membuka tab Kalender.
+
 ## v2.6.0
 
 Pilih bagaimana harimu diurutkan.
