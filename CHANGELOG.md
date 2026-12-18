@@ -2,6 +2,18 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.3.0
+
+Every task action in one place.
+
+### New features
+
+- **Task context sheet.** Long press a task to complete it, star it, duplicate it, share it, move it to tomorrow, open it, select several, or delete it.
+
+### Improvements
+
+- **Multi-select from the sheet.** Long press no longer toggles selection by surprise; choose Select when you want it.
+
 ## v2.2.0
 
 Gestures and transitions that make the app feel native.

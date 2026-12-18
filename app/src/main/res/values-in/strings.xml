@@ -307,6 +307,12 @@
     <string name="use_word">Pakai</string>
     <string name="share_word">Bagikan</string>
     <string name="copy_suffix"> (salinan)</string>
+    <string name="star_word">Bintangi</string>
+    <string name="unstar_word">Hapus bintang</string>
+    <string name="duplicate_word">Duplikat</string>
+    <string name="select_word">Pilih</string>
+    <string name="open_word">Buka</string>
+    <string name="move_tomorrow_word">Pindah ke besok</string>
     <string name="recording_word">Merekam...</string>
     <string name="record_permission_denied">Izin mikrofon dibutuhkan untuk merekam suara.</string>
     <string name="record_failed">Gagal merekam. Coba lagi.</string>
