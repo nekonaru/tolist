@@ -2,6 +2,14 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.5.2
+
+Status bar yang selalu terbaca.
+
+### Perbaikan bug
+
+- **Ikon status bar.** Kini mengikuti tema aplikasi, bukan hanya mode sistem, jadi tema gelap paksaan tidak lagi meninggalkan ikon gelap di header gelap, dan tema terang paksaan tidak meninggalkan ikon terang di latar terang.
+
 ## v2.5.1
 
 Perbaikan kecil untuk aksesibilitas dan dokumentasi.

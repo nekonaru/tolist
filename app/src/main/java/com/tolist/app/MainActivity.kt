@@ -34,6 +34,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch {
+            repo.settings.collect { settings ->
+                val systemDark = resources.configuration.uiMode and
+                    android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES
+                val dark = when (settings.darkMode) {
+                    "LIGHT" -> false
+                    "DARK" -> true
+                    else -> systemDark
+                }
+                applySystemBarStyle(dark)
+            }
+        }
         handleIntent(intent)
         lifecycleScope.launch {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
@@ -91,6 +104,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Status bar icon colour must follow the app theme, not only the system
+     * mode, otherwise a forced dark theme keeps dark icons on a dark header.
+     */
+    private fun applySystemBarStyle(dark: Boolean) {
+        val style = if (dark) {
+            androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        } else {
+            androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
     override fun onNewIntent(intent: Intent) {
