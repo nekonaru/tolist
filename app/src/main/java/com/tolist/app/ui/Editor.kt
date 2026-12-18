@@ -241,12 +241,54 @@ fun TaskEditorScreen(
             title = stringResource(if (taskId > 0) R.string.editor_edit_title else R.string.editor_new_title),
             onBack = onBack,
             trailing = {
-                TextButton(onClick = { starred = !starred }) {
-                    Text(
-                        text = if (starred) "★" else "☆",
-                        color = if (starred) priorityColor(2) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.titleLarge,
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = {
+                        val lines = mutableListOf(title.trim())
+                        if (notes.isNotBlank()) lines.add(notes.trim())
+                        lines.add(formatDate(date) + if (hasTime) " " + formatTimeMinutes(timeMinutes) else "")
+                        if (subs.isNotEmpty()) {
+                            subs.filter { it.title.isNotBlank() }.forEach { draft ->
+                                lines.add((if (draft.done) "- [x] " else "- [ ] ") + draft.title.trim())
+                            }
+                        }
+                        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_TEXT, lines.joinToString("\n"))
+                        }
+                        context.startActivity(android.content.Intent.createChooser(intent, context.getString(R.string.share_word)))
+                    }) {
+                        Text("⤴", style = MaterialTheme.typography.titleMedium)
+                    }
+                    if (existing != null) {
+                        TextButton(onClick = {
+                            val base = existing ?: return@TextButton
+                            scope.launch {
+                                repo.saveTask(
+                                    base.copy(
+                                        id = 0,
+                                        title = base.title + context.getString(R.string.copy_suffix),
+                                        completed = false,
+                                        completedAtEpochMs = 0,
+                                        calendarEventId = 0,
+                                        attachmentPath = "",
+                                        attachmentKind = "",
+                                    ),
+                                    subs.mapIndexed { index, draft ->
+                                        SubTaskEntity(taskId = 0, title = draft.title.trim(), done = draft.done, sortOrder = index)
+                                    }.filter { it.title.isNotEmpty() },
+                                    attachments.map { it.path to it.kind },
+                                )
+                                onBack()
+                            }
+                        }) { Text("⧉", style = MaterialTheme.typography.titleMedium) }
+                    }
+                    TextButton(onClick = { starred = !starred }) {
+                        Text(
+                            text = if (starred) "★" else "☆",
+                            color = if (starred) priorityColor(2) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    }
                 }
             },
         )

@@ -2,6 +2,19 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v1.11.0
+
+Bagikan, duplikat dan temukan tugas lebih cepat.
+
+### Fitur baru
+
+- **Bagikan tugas.** Kirim tugas sebagai teks biasa (judul, catatan, tanggal, jam, subtugas) ke aplikasi apa pun.
+- **Duplikat tugas.** Satu ketukan menyalin tugas beserta subtugas dan lampirannya.
+
+### Peningkatan
+
+- **Pencarian lebih pintar.** Pencarian kini juga mencocokkan judul subtugas, bukan hanya judul tugas dan catatan.
+
 ## v1.10.0
 
 Pengenalan singkat saat pertama dibuka supaya pengguna baru tahu kemampuan tolist.

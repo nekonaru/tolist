@@ -2,6 +2,19 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v1.11.0
+
+Share, duplicate, and find tasks faster.
+
+### New features
+
+- **Share a task.** Send a task as plain text (title, notes, date, time, subtasks) to any app.
+- **Duplicate a task.** One tap copies a task with its subtasks and attachments.
+
+### Improvements
+
+- **Smarter search.** Search now also matches subtask titles, not only task titles and notes.
+
 ## v1.10.0
 
 A first-run introduction so a new user knows what tolist can do.

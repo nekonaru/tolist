@@ -27,7 +27,11 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE categoryId = :categoryId ORDER BY dateEpochDay ASC, id ASC")
     fun observeByCategory(categoryId: Long): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE title LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%' ORDER BY dateEpochDay ASC, id ASC")
+    @Query(
+        "SELECT * FROM tasks WHERE title LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%' " +
+            "OR EXISTS (SELECT 1 FROM subtasks s WHERE s.taskId = tasks.id AND s.title LIKE '%' || :query || '%') " +
+            "ORDER BY dateEpochDay ASC, id ASC",
+    )
     fun search(query: String): Flow<List<TaskEntity>>
 
     @Query("SELECT * FROM tasks WHERE id = :id")

@@ -305,6 +305,8 @@
     <string name="record_word">Record</string>
     <string name="stop_word">Stop</string>
     <string name="use_word">Use</string>
+    <string name="share_word">Share</string>
+    <string name="copy_suffix"> (copy)</string>
     <string name="recording_word">Recording...</string>
     <string name="record_permission_denied">Microphone permission is needed to record a sound.</string>
     <string name="record_failed">Could not record. Try again.</string>
