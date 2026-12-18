@@ -72,6 +72,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -228,6 +229,155 @@ fun TaskCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun TaskContextSheet(
+    repo: ToListRepository,
+    task: TaskEntity,
+    category: CategoryEntity?,
+    onDismiss: () -> Unit,
+    onOpen: () -> Unit,
+    onSelect: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    fun shareTask() {
+        scope.launch {
+            val subs = repo.subtasksOf(task.id).first()
+            val text = buildString {
+                append(task.title)
+                if (task.notes.isNotBlank()) append("\n").append(task.notes)
+                append("\n").append(formatDate(LocalDate.ofEpochDay(task.dateEpochDay)))
+                if (task.timeMinutes >= 0) append(" ").append(formatTimeMinutes(task.timeMinutes))
+                subs.forEach { sub ->
+                    append("\n").append(if (sub.done) "- [x] " else "- [ ] ").append(sub.title)
+                }
+            }
+            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(android.content.Intent.EXTRA_TEXT, text)
+            }
+            context.startActivity(
+                android.content.Intent.createChooser(intent, context.getString(R.string.share_word)),
+            )
+        }
+    }
+
+    fun duplicateTask() {
+        scope.launch {
+            val subs = repo.subtasksOf(task.id).first()
+            val attachments = repo.attachments(task.id)
+            repo.saveTask(
+                task.copy(
+                    id = 0,
+                    title = task.title + context.getString(R.string.copy_suffix),
+                    completed = false,
+                    completedAtEpochMs = 0,
+                    calendarEventId = 0,
+                    attachmentPath = "",
+                    attachmentKind = "",
+                ),
+                subs,
+                attachments.map { it.path to it.kind },
+            )
+        }
+    }
+
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            Text(
+                text = task.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            if (category != null) {
+                Text(
+                    text = category.name,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            ContextAction(
+                label = stringResource(if (task.completed) R.string.reopen_task_word else R.string.complete_task_word),
+                icon = ToIcons.Check,
+            ) {
+                scope.launch { repo.setTaskCompleted(task, !task.completed) }
+                onDismiss()
+            }
+            ContextAction(
+                label = stringResource(if (task.starred) R.string.unstar_word else R.string.star_word),
+                icon = if (task.starred) ToIcons.StarFilled else ToIcons.Star,
+            ) {
+                scope.launch { repo.toggleStarred(task.id) }
+                onDismiss()
+            }
+            ContextAction(label = stringResource(R.string.duplicate_word), icon = ToIcons.Copy) {
+                duplicateTask()
+                onDismiss()
+            }
+            ContextAction(label = stringResource(R.string.share_word), icon = ToIcons.Share) {
+                shareTask()
+                onDismiss()
+            }
+            ContextAction(label = stringResource(R.string.move_tomorrow_word), icon = ToIcons.Calendar) {
+                scope.launch { repo.moveTaskToDate(task, LocalDate.now().plusDays(1)) }
+                onDismiss()
+            }
+            ContextAction(label = stringResource(R.string.select_word), icon = ToIcons.Menu) {
+                onSelect()
+                onDismiss()
+            }
+            ContextAction(label = stringResource(R.string.open_word), icon = ToIcons.Note) {
+                onOpen()
+                onDismiss()
+            }
+            ContextAction(
+                label = stringResource(R.string.delete_word),
+                icon = ToIcons.Delete,
+                danger = true,
+            ) {
+                onDelete()
+                onDismiss()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContextAction(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    danger: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(imageVector = icon, contentDescription = null, tint = color)
+        Spacer(modifier = Modifier.width(14.dp))
+        Text(text = label, color = color, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun SwipeableTaskCard(
     repo: ToListRepository,
     task: TaskEntity,
@@ -326,6 +476,7 @@ fun TodayScreen(
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDeleteSelected by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<TaskEntity?>(null) }
+    var contextTask by remember { mutableStateOf<TaskEntity?>(null) }
     val today = LocalDate.now()
 
     val searching = query.isNotBlank()
@@ -465,7 +616,7 @@ fun TodayScreen(
                             selected = selectedIds.contains(task.id),
                             selectionMode = selectedIds.isNotEmpty(),
                             onClick = { if (selectedIds.isNotEmpty()) toggleSelect(task) else onOpenTask(task.id) },
-                            onLongClick = { toggleSelect(task) },
+                            onLongClick = { contextTask = task },
                             onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
                             onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
                             onDeleteRequest = { pendingDelete = task },
@@ -491,7 +642,7 @@ fun TodayScreen(
                             selected = selectedIds.contains(task.id),
                             selectionMode = selectedIds.isNotEmpty(),
                             onClick = { if (selectedIds.isNotEmpty()) toggleSelect(task) else onOpenTask(task.id) },
-                            onLongClick = { toggleSelect(task) },
+                            onLongClick = { contextTask = task },
                             onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
                             onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
                             onDeleteRequest = { pendingDelete = task },
@@ -515,7 +666,7 @@ fun TodayScreen(
                         selected = selectedIds.contains(task.id),
                         selectionMode = selectedIds.isNotEmpty(),
                         onClick = { if (selectedIds.isNotEmpty()) toggleSelect(task) else onOpenTask(task.id) },
-                        onLongClick = { toggleSelect(task) },
+                        onLongClick = { contextTask = task },
                         onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
                         onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
                         onDeleteRequest = { pendingDelete = task },
@@ -553,6 +704,19 @@ fun TodayScreen(
                 confirmDeleteSelected = false
             },
             onDismiss = { confirmDeleteSelected = false },
+        )
+    }
+
+    val contextValue = contextTask
+    if (contextValue != null) {
+        TaskContextSheet(
+            repo = repo,
+            task = contextValue,
+            category = categoryById[contextValue.categoryId],
+            onDismiss = { contextTask = null },
+            onOpen = { onOpenTask(contextValue.id) },
+            onSelect = { selectedIds = selectedIds + contextValue.id },
+            onDelete = { pendingDelete = contextValue },
         )
     }
 

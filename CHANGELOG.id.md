@@ -2,6 +2,18 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.3.0
+
+Semua aksi tugas di satu tempat.
+
+### Fitur baru
+
+- **Lembar aksi tugas.** Tekan lama tugas untuk menyelesaikan, membintangi, menduplikat, membagikan, memindahkan ke besok, membuka, memilih beberapa, atau menghapusnya.
+
+### Peningkatan
+
+- **Multi-pilih dari lembar.** Tekan lama tidak lagi tiba-tiba mengubah seleksi; pilih Pilih saat kamu memang ingin itu.
+
 ## v2.2.0
 
 Gesture dan transisi yang membuat aplikasi terasa native.
