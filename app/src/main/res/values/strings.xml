@@ -98,6 +98,15 @@
     <string name="smart_field_priority">Priority</string>
     <string name="smart_field_repeat">Repeat</string>
     <string name="smart_field_reminder">Reminder</string>
+    <string name="onboard_skip">Skip</string>
+    <string name="onboard_next">Next</string>
+    <string name="onboard_start">Start planning</string>
+    <string name="onboard_title_1">One list for your day</string>
+    <string name="onboard_body_1">Tasks, habits, focus time and notes in one place. Everything stays on your phone.</string>
+    <string name="onboard_title_2">Just type it</string>
+    <string name="onboard_body_2">Quick add and Smart create read dates, times, categories and priority from plain sentences, in English or Indonesian.</string>
+    <string name="onboard_title_3">Private by default</string>
+    <string name="onboard_body_3">No account, no ads, no internet permission. Add a PIN lock and a backup whenever you want.</string>
     <string name="quick_add_title">Quick add</string>
     <string name="quick_add_hint">What needs doing? Try "Call mom tomorrow 7 pm"</string>
     <string name="quick_add_more">More options</string>

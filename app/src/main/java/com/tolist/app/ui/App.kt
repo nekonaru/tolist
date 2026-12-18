@@ -125,6 +125,25 @@ private fun ToListAppContent(
         ActivityResultContracts.RequestPermission()
     ) { }
 
+    var onboardingDone by remember {
+        mutableStateOf(
+            context.getSharedPreferences("flags", android.content.Context.MODE_PRIVATE)
+                .getBoolean("onboarding_done", false),
+        )
+    }
+    if (!onboardingDone) {
+        OnboardingScreen(
+            onDone = {
+                context.getSharedPreferences("flags", android.content.Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean("onboarding_done", true)
+                    .apply()
+                onboardingDone = true
+            },
+        )
+        return
+    }
+
     fun openNewTask(date: LocalDate?, prefill: ParsedTask?) {
         editorTaskId = 0
         editorPresetDate = date

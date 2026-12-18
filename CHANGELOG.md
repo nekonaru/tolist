@@ -2,6 +2,18 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v1.10.0
+
+A first-run introduction so a new user knows what tolist can do.
+
+### New features
+
+- **Onboarding.** Three short pages on first launch: one list for the day, natural typing, and privacy by default, with Skip and Next.
+
+### Improvements
+
+- **Shown once.** The intro is remembered and never appears again, and it waits behind the PIN lock if one is set.
+
 ## v1.9.0
 
 One more widget and a faster way to reach Today from the home screen.
