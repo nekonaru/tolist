@@ -2,6 +2,18 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.7.0
+
+Navigation that moves in the right direction.
+
+### New features
+
+- **Directional tab transition.** Switching tabs slides and fades the new screen according to whether you moved forward or backward in the bar.
+
+### Improvements
+
+- **Widget deep links.** Tapping the month, week or task count widget opens the Calendar tab directly.
+
 ## v2.6.0
 
 Choose how your day is ordered.

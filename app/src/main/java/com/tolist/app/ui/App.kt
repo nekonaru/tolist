@@ -118,15 +118,33 @@ private fun ToListAppContent(
     var moreNoteId by remember { mutableLongStateOf(0L) }
     val appScope = rememberCoroutineScope()
     val contentAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
+    val contentShift = remember { androidx.compose.animation.core.Animatable(0f) }
+    var previousTab by remember { mutableStateOf(tab) }
     LaunchedEffect(tab) {
+        val forward = tab.ordinal >= previousTab.ordinal
+        previousTab = tab
         contentAlpha.snapTo(0.15f)
-        contentAlpha.animateTo(
-            targetValue = 1f,
-            animationSpec = androidx.compose.animation.core.tween(
-                durationMillis = Motion.Medium,
-                easing = Motion.StandardEasing,
-            ),
-        )
+        contentShift.snapTo(if (forward) 28f else -28f)
+        kotlinx.coroutines.coroutineScope {
+            launch {
+                contentAlpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = androidx.compose.animation.core.tween(
+                        durationMillis = Motion.Medium,
+                        easing = Motion.StandardEasing,
+                    ),
+                )
+            }
+            launch {
+                contentShift.animateTo(
+                    targetValue = 0f,
+                    animationSpec = androidx.compose.animation.core.tween(
+                        durationMillis = Motion.Medium,
+                        easing = Motion.StandardEasing,
+                    ),
+                )
+            }
+        }
     }
 
     LaunchedEffect(tab) {
@@ -185,6 +203,12 @@ private fun ToListAppContent(
             }
             pendingAction == "today" -> {
                 tab = MainTab.TODAY
+                editorOpen = false
+                smartOpen = false
+                onConsumePending()
+            }
+            pendingAction == "calendar" -> {
+                tab = MainTab.CALENDAR
                 editorOpen = false
                 smartOpen = false
                 onConsumePending()
@@ -287,7 +311,10 @@ private fun ToListAppContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .graphicsLayer { alpha = contentAlpha.value },
+                .graphicsLayer {
+                    alpha = contentAlpha.value
+                    translationX = contentShift.value
+                },
         ) {
             when (tab) {
                 MainTab.TODAY -> TodayScreen(
