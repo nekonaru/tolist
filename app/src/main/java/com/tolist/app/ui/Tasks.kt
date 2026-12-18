@@ -484,11 +484,27 @@ fun TodayScreen(
     val todayOpen = allTasks.count { !it.completed && it.dateEpochDay <= today.toEpochDay() }
     val todayDone = allTasks.count { it.completed && it.dateEpochDay == today.toEpochDay() }
 
+    val byPriority = settings.todaySort == "PRIORITY"
     val overdue = allTasks.filter { !it.completed && it.dateEpochDay < today.toEpochDay() }
-        .sortedWith(compareBy({ it.dateEpochDay }, { it.timeMinutes }, { it.id }))
+        .sortedWith(
+            if (byPriority) {
+                compareByDescending<TaskEntity> { it.priority }.thenBy { it.dateEpochDay }.thenBy { it.id }
+            } else {
+                compareBy({ it.dateEpochDay }, { it.timeMinutes }, { it.id })
+            },
+        )
     val todayList = allTasks.filter {
         it.dateEpochDay == today.toEpochDay() && (settings.showCompletedOnToday || !it.completed)
-    }.sortedWith(compareBy({ it.completed }, { if (it.timeMinutes < 0) Int.MAX_VALUE else it.timeMinutes }, { it.id }))
+    }.sortedWith(
+        if (byPriority) {
+            compareBy<TaskEntity> { it.completed }
+                .thenByDescending { it.priority }
+                .thenBy { if (it.timeMinutes < 0) Int.MAX_VALUE else it.timeMinutes }
+                .thenBy { it.id }
+        } else {
+            compareBy({ it.completed }, { if (it.timeMinutes < 0) Int.MAX_VALUE else it.timeMinutes }, { it.id })
+        },
+    )
 
     val filtered: List<TaskEntity> = when {
         searching -> allTasks.filter {
@@ -538,6 +554,16 @@ fun TodayScreen(
                     .horizontalScroll(rememberScrollState())
                     .padding(vertical = 8.dp),
             ) {
+                AppChip(
+                    text = stringResource(if (byPriority) R.string.sort_priority else R.string.sort_time),
+                    selected = byPriority,
+                    onClick = {
+                        scope.launch {
+                            repo.prefs.setTodaySort(if (byPriority) "TIME" else "PRIORITY")
+                        }
+                    },
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 AppChip(stringResource(R.string.seg_today), filter == TaskFilter.TODAY && !searching, {
                     filter = TaskFilter.TODAY
                 })

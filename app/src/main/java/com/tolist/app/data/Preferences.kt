@@ -40,6 +40,7 @@ data class AppSettings(
     val customBackgroundHex: Long = 0,
     val customThemeName: String = "",
     val amoled: Boolean = false,
+    val todaySort: String = "TIME",
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -63,6 +64,7 @@ class PreferencesRepository(private val context: Context) {
     private val customBackgroundKey = longPreferencesKey("custom_background_hex")
     private val customNameKey = stringPreferencesKey("custom_theme_name")
     private val amoledKey = booleanPreferencesKey("amoled")
+    private val todaySortKey = stringPreferencesKey("today_sort")
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
@@ -86,8 +88,11 @@ class PreferencesRepository(private val context: Context) {
             customBackgroundHex = prefs[customBackgroundKey] ?: 0L,
             customThemeName = prefs[customNameKey] ?: "",
             amoled = prefs[amoledKey] ?: false,
+            todaySort = prefs[todaySortKey] ?: "TIME",
         )
     }
+
+    suspend fun setTodaySort(value: String) = context.dataStore.edit { it[todaySortKey] = value }
 
     suspend fun setAmoled(value: Boolean) = context.dataStore.edit { it[amoledKey] = value }
 

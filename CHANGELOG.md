@@ -2,6 +2,14 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.6.0
+
+Choose how your day is ordered.
+
+### New features
+
+- **Sort toggle.** Switch the Today list between time order and priority order; the choice is remembered.
+
 ## v2.5.2
 
 A status bar you can always read.
