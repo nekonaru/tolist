@@ -2,6 +2,20 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.1.0
+
+Identitas yang lebih tajam, dibangun dari satu set ikon yang konsisten.
+
+### Fitur baru
+
+- **Set ikon milik tolist.** Semua ikon navigasi dan aksi kini berupa vektor pada satu grid 24dp dengan gaya garis yang sama, bukan simbol teks.
+
+### Peningkatan
+
+- **Header gradient mesh.** Header Hari ini melapisi cahaya radial lembut di atas gradien utama, di semua tema.
+- **Empty state lebih baik.** Ilustrasi kartu berlapis menggantikan lingkaran polos.
+- **Aksi konsisten.** Tab bar, header, menu Lainnya, kartu tugas dan aksi editor memakai bahasa visual yang sama.
+
 ## v1.11.0
 
 Bagikan, duplikat dan temukan tugas lebih cepat.

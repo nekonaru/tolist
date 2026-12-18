@@ -257,7 +257,7 @@ fun TaskEditorScreen(
                         }
                         context.startActivity(android.content.Intent.createChooser(intent, context.getString(R.string.share_word)))
                     }) {
-                        Text("⤴", style = MaterialTheme.typography.titleMedium)
+                        androidx.compose.material3.Icon(imageVector = ToIcons.Share, contentDescription = null)
                     }
                     if (existing != null) {
                         TextButton(onClick = {
@@ -280,13 +280,15 @@ fun TaskEditorScreen(
                                 )
                                 onBack()
                             }
-                        }) { Text("⧉", style = MaterialTheme.typography.titleMedium) }
+                        }) {
+                            androidx.compose.material3.Icon(imageVector = ToIcons.Copy, contentDescription = null)
+                        }
                     }
                     TextButton(onClick = { starred = !starred }) {
-                        Text(
-                            text = if (starred) "★" else "☆",
-                            color = if (starred) priorityColor(2) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.titleLarge,
+                        androidx.compose.material3.Icon(
+                            imageVector = if (starred) ToIcons.StarFilled else ToIcons.Star,
+                            contentDescription = null,
+                            tint = if (starred) priorityColor(2) else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -538,7 +540,13 @@ fun TaskEditorScreen(
                         TextButton(onClick = {
                             scope.launch { withContext(Dispatchers.IO) { File(draft.path).delete() } }
                             attachments.removeAt(index)
-                        }) { Text("×", color = MaterialTheme.colorScheme.error) }
+                        }) {
+                            androidx.compose.material3.Icon(
+                                imageVector = ToIcons.Close,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
                     }
                 }
                 Row {

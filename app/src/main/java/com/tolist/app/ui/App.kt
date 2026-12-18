@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -376,11 +377,11 @@ private fun ToListAppContent(
 private fun ToListBottomBar(current: MainTab, onSelect: (MainTab) -> Unit) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val tabs = listOf(
-        Triple(MainTab.TODAY, "✓", R.string.nav_today),
-        Triple(MainTab.CALENDAR, "▦", R.string.nav_calendar),
-        Triple(MainTab.HABITS, "◎", R.string.nav_habits),
-        Triple(MainTab.FOCUS, "◷", R.string.nav_focus),
-        Triple(MainTab.MORE, "•••", R.string.nav_more),
+        Triple(MainTab.TODAY, ToIcons.Check, R.string.nav_today),
+        Triple(MainTab.CALENDAR, ToIcons.Calendar, R.string.nav_calendar),
+        Triple(MainTab.HABITS, ToIcons.Target, R.string.nav_habits),
+        Triple(MainTab.FOCUS, ToIcons.Clock, R.string.nav_focus),
+        Triple(MainTab.MORE, ToIcons.More, R.string.nav_more),
     )
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -436,7 +437,12 @@ private fun ToListBottomBar(current: MainTab, onSelect: (MainTab) -> Unit) {
                         },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(text = glyph, color = content, style = MaterialTheme.typography.titleMedium)
+                    androidx.compose.material3.Icon(
+                        imageVector = glyph,
+                        contentDescription = null,
+                        tint = content,
+                        modifier = Modifier.size(22.dp),
+                    )
                     Text(
                         text = stringResource(labelRes),
                         color = content,
