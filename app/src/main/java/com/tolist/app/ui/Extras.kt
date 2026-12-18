@@ -106,6 +106,11 @@ fun HabitsScreen(repo: ToListRepository) {
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(title = stringResource(R.string.nav_habits))
         LazyColumn(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            if (habits.isNotEmpty()) {
+                item {
+                    HabitHeatmap(logs = logs, color = habits.firstOrNull()?.colorHex?.toComposeColor() ?: MaterialTheme.colorScheme.primary)
+                }
+            }
             if (habits.isEmpty()) {
                 item {
                     EmptyState(
@@ -236,6 +241,65 @@ fun HabitsScreen(repo: ToListRepository) {
             habit = editing,
             onDismiss = { showDialog = false },
         )
+    }
+}
+
+@Composable
+private fun HabitHeatmap(logs: List<com.tolist.app.data.HabitLogEntity>, color: Color) {
+    val today = LocalDate.now()
+    val weeks = 20
+    val start = today.minusDays((weeks * 7 - 1).toLong()).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val counts = remember(logs) {
+        logs.filter { it.done }.groupBy { it.dateEpochDay }.mapValues { entry -> entry.value.distinctBy { it.habitId }.size }
+    }
+    val emptyColor = MaterialTheme.colorScheme.surfaceVariant
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = stringResource(R.string.habit_year_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            androidx.compose.foundation.Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(96.dp),
+            ) {
+                val gap = 3.dp.toPx()
+                val cell = ((size.width - gap * (weeks - 1)) / weeks).coerceAtMost((size.height - gap * 6) / 7f)
+                for (week in 0 until weeks) {
+                    for (day in 0 until 7) {
+                        val date = start.plusDays((week * 7 + day).toLong())
+                        if (date.isAfter(today)) continue
+                        val count = counts[date.toEpochDay()] ?: 0
+                        val alpha = when {
+                            count <= 0 -> 0f
+                            count == 1 -> 0.35f
+                            count == 2 -> 0.6f
+                            else -> 1f
+                        }
+                        drawRoundRect(
+                            color = if (alpha == 0f) emptyColor else color.copy(alpha = alpha),
+                            topLeft = androidx.compose.ui.geometry.Offset(week * (cell + gap), day * (cell + gap)),
+                            size = androidx.compose.ui.geometry.Size(cell, cell),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cell * 0.25f),
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.habit_year_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -486,6 +550,12 @@ fun FocusScreen(
                 // Already stopped.
             }
         }
+    }
+
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(started) {
+        view.keepScreenOn = started
+        onDispose { view.keepScreenOn = false }
     }
 
     val totalMs = (plannedMinutes.toLong() * 60_000L).coerceAtLeast(1L)

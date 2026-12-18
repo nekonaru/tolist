@@ -235,6 +235,8 @@
     <string name="habit_streak">%1$d day streak</string>
     <string name="habit_this_week">This week</string>
     <string name="habit_done_today">Done today</string>
+    <string name="habit_year_title">Last 20 weeks</string>
+    <string name="habit_year_body">Each square is a day. Darker means more habits done that day.</string>
     <string name="delete_habit_confirm_title">Delete this habit?</string>
     <string name="delete_habit_confirm_body">Its history will be removed too.</string>
 

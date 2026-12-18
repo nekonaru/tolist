@@ -2,6 +2,15 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.4.0
+
+See your consistency at a glance and stay in the zone.
+
+### New features
+
+- **Habit heatmap.** The last 20 weeks as a grid of days, shaded by how many habits you completed each day.
+- **Screen stays on.** The display no longer sleeps during an active focus session.
+
 ## v2.3.0
 
 Every task action in one place.
