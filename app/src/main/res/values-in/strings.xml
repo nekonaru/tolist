@@ -235,6 +235,8 @@
     <string name="habit_streak">Rangkaian %1$d hari</string>
     <string name="habit_this_week">Minggu ini</string>
     <string name="habit_done_today">Selesai hari ini</string>
+    <string name="habit_year_title">20 minggu terakhir</string>
+    <string name="habit_year_body">Setiap kotak adalah satu hari. Makin gelap, makin banyak kebiasaan yang selesai hari itu.</string>
     <string name="delete_habit_confirm_title">Hapus kebiasaan ini?</string>
     <string name="delete_habit_confirm_body">Riwayatnya juga akan dihapus.</string>
 

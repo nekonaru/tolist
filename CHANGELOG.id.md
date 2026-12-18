@@ -2,6 +2,15 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.4.0
+
+Lihat konsistensimu sekilas dan tetap fokus.
+
+### Fitur baru
+
+- **Heatmap kebiasaan.** 20 minggu terakhir sebagai kisi hari, diwarnai sesuai jumlah kebiasaan yang selesai tiap hari.
+- **Layar tetap menyala.** Layar tidak tidur selama sesi fokus aktif.
+
 ## v2.3.0
 
 Semua aksi tugas di satu tempat.
