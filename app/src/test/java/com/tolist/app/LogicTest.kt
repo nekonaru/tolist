@@ -145,4 +145,19 @@ class LogicTest {
         assertEquals(0, HabitLogic.streak(setOf(today.minusDays(3)), today))
         assertEquals(2, HabitLogic.streak(setOf(today.minusDays(1), today.minusDays(2)), today))
     }
+
+    @Test
+    fun habitBestStreakFindsLongestRun() {
+        val days = setOf(
+            LocalDate.of(2026, 1, 1),
+            LocalDate.of(2026, 1, 2),
+            LocalDate.of(2026, 1, 3),
+            LocalDate.of(2026, 1, 10),
+            LocalDate.of(2026, 1, 11),
+        )
+        assertEquals(3, HabitLogic.bestStreak(days))
+        assertEquals(0, HabitLogic.bestStreak(emptySet()))
+        assertEquals(1, HabitLogic.bestStreak(setOf(LocalDate.of(2026, 2, 1))))
+        assertEquals(4, HabitLogic.bestStreak((1..4).map { LocalDate.of(2026, 3, it) }.toSet()))
+    }
 }

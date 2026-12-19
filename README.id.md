@@ -107,6 +107,8 @@
 | **Target mingguan** | Bilah progres terhadap target hari per minggu |
 | **Warna per kebiasaan** | Pilih warna untuk setiap kebiasaan |
 | **Heatmap** | 20 minggu terakhir diwarnai sesuai jumlah kebiasaan yang selesai tiap hari |
+| **Detail kebiasaan** | Ketuk kebiasaan untuk melihat heatmap setahun, total selesai, rangkaian saat ini dan terbaik |
+| **Pencapaian rangkaian** | Lencana animasi singkat saat rangkaian mencapai 7, 30 atau 100 hari |
 
 ### Fokus
 

@@ -239,6 +239,15 @@
     <string name="habit_done_today">Selesai hari ini</string>
     <string name="habit_year_title">20 minggu terakhir</string>
     <string name="habit_year_body">Setiap kotak adalah satu hari. Makin gelap, makin banyak kebiasaan yang selesai hari itu.</string>
+    <string name="habit_detail_total">Total selesai</string>
+    <string name="habit_detail_current">Rangkaian saat ini</string>
+    <string name="habit_detail_best">Rangkaian terbaik</string>
+    <string name="habit_detail_week">Minggu ini</string>
+    <string name="habit_year_detail_title">Tahun ini</string>
+    <string name="habit_year_detail_body">Setiap kotak adalah satu hari. Kotak terisi berarti kebiasaan selesai hari itu.</string>
+    <string name="habit_milestone_title">Pencapaian baru</string>
+    <string name="habit_milestone_body">%1$d hari berturut-turut. Pertahankan!</string>
+    <string name="habit_milestone_keep">Lanjutkan</string>
     <string name="delete_habit_confirm_title">Hapus kebiasaan ini?</string>
     <string name="delete_habit_confirm_body">Riwayatnya juga akan dihapus.</string>
 
