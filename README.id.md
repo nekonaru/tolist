@@ -170,6 +170,7 @@
 | **Pencarian pengaturan** | Ketik kata untuk menyaring bagian pengaturan, baris dan FAQ |
 | **Teks besar** | Tata letak tetap terbaca pada skala font 200% |
 | **Gerak dikurangi** | Animasi dekoratif berhenti saat sistem mematikan animasi |
+| **Kembali prediktif** | Layar mengikuti gestur kembali dan tertutup saat dilepas, atau kembali dengan pegas saat dibatalkan tanpa kehilangan isian |
 
 ---
 

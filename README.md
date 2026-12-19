@@ -170,6 +170,7 @@
 | **Settings search** | Type a word to filter settings sections, rows and the FAQ |
 | **Large text** | Layouts stay readable at 200% font scale |
 | **Reduced motion** | Decorative animations stop when the system removes animations |
+| **Predictive back** | Screens follow the back gesture and close on release, or spring back on cancel without losing input |
 
 ---
 

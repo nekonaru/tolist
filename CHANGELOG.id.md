@@ -2,6 +2,15 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.13.0
+
+Gestur kembali yang menunjukkan tujuannya, dan menyimpan pekerjaanmu jika berubah pikiran.
+
+### Fitur baru
+
+- **Kembali prediktif.** Geser kembali dari tepi layar dan layar mengikuti jarimu: editor tugas, Buat pintar, dan setiap sublayar Lainnya mengecil, memudar, dan bergeser mengikuti gestur, lalu tertutup saat dilepas. Batalkan gestur dan semuanya kembali dengan pegas, teks dan pilihan yang sudah kamu isi tetap ada.
+- **Beranda tetap beranda.** Saat tidak ada yang terbuka, kembali tetap keluar dari aplikasi dengan animasi prediktif bawaan sistem.
+
 ## v2.12.0
 
 Atur urutan harimu sendiri, dan batalkan hapus.
