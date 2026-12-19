@@ -1,6 +1,7 @@
 package com.tolist.app
 
 import com.tolist.app.domain.HabitLogic
+import com.tolist.app.domain.NoteChecklist
 import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.domain.SmartParser
 import org.junit.Assert.assertEquals
@@ -159,5 +160,36 @@ class LogicTest {
         assertEquals(0, HabitLogic.bestStreak(emptySet()))
         assertEquals(1, HabitLogic.bestStreak(setOf(LocalDate.of(2026, 2, 1))))
         assertEquals(4, HabitLogic.bestStreak((1..4).map { LocalDate.of(2026, 3, it) }.toSet()))
+    }
+
+    @Test
+    fun noteChecklistParsesOnlyChecklistLines() {
+        val body = "Shopping\n- [ ] milk\n  - [x] eggs\nplain line\n- [X] Bread"
+        val items = NoteChecklist.parse(body)
+        assertEquals(3, items.size)
+        assertEquals(1, items[0].lineIndex)
+        assertEquals("milk", items[0].text)
+        assertEquals(false, items[0].done)
+        assertEquals(2, items[1].lineIndex)
+        assertEquals(true, items[1].done)
+        assertEquals(4, items[2].lineIndex)
+        assertEquals("Bread", items[2].text)
+        assertEquals(true, items[2].done)
+    }
+
+    @Test
+    fun noteChecklistToggleFlipsOneLineOnly() {
+        val body = "- [ ] first\n- [x] second\nkeep me"
+        val checked = NoteChecklist.toggle(body, 0)
+        assertEquals("- [x] first\n- [x] second\nkeep me", checked)
+        val unchecked = NoteChecklist.toggle(checked, 1)
+        assertEquals("- [x] first\n- [ ] second\nkeep me", unchecked)
+    }
+
+    @Test
+    fun noteChecklistToggleIgnoresPlainLines() {
+        val body = "just text"
+        assertEquals(body, NoteChecklist.toggle(body, 0))
+        assertEquals(body, NoteChecklist.toggle(body, 7))
     }
 }

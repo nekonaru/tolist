@@ -2,6 +2,20 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.10.0
+
+Fokus yang memenuhi layar, daftar centang yang bisa diketuk, dan galeri untuk semua lampiran.
+
+### Fitur baru
+
+- **Fokus imersif.** Saat sesi fokus berjalan, bilah sistem disembunyikan dan gradien bernapas yang lembut muncul di belakang timer. Jeda, selesai, atau keluar mengembalikan semuanya.
+- **Pratinjau daftar centang catatan.** Baris yang ditulis sebagai `- [ ] item` atau `- [x] item` di catatan tampil sebagai daftar centang yang bisa diketuk di bawah editor. Mengetuknya membalik status di teks asli, yang tetap bisa diedit.
+- **Galeri media.** Galeri kini punya tab Foto, Audio, dan Video. Foto membuka penampil, audio diputar langsung, dan video membuka pemutar.
+
+### Peningkatan
+
+- **Galeri dari semua lampiran.** Galeri menampilkan semua lampiran milik tugas, bukan hanya foto.
+
 ## v2.9.0
 
 Kebiasaan yang bisa ditelusuri, dan kalender yang bergerak mengikuti arah.

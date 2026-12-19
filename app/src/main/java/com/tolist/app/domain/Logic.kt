@@ -92,6 +92,42 @@ object HabitLogic {
     }
 }
 
+data class NoteChecklistItem(
+    val lineIndex: Int,
+    val text: String,
+    val done: Boolean,
+)
+
+/**
+ * Reads markdown style checklist lines ("- [ ] text", "- [x] text") from a
+ * note body and flips a single line without touching the rest of the text.
+ */
+object NoteChecklist {
+    private val pattern = Regex("""^\s*-\s*\[( |x|X)]\s+(.+)$""")
+
+    fun parse(body: String): List<NoteChecklistItem> =
+        body.split("\n").mapIndexedNotNull { index, line ->
+            val match = pattern.matchEntire(line) ?: return@mapIndexedNotNull null
+            NoteChecklistItem(
+                lineIndex = index,
+                text = match.groupValues[2].trim(),
+                done = match.groupValues[1].equals("x", ignoreCase = true),
+            )
+        }
+
+    fun toggle(body: String, lineIndex: Int): String {
+        val lines = body.split("\n").toMutableList()
+        val line = lines.getOrNull(lineIndex) ?: return body
+        val match = pattern.matchEntire(line) ?: return body
+        val open = line.indexOf('[', match.range.first)
+        val close = line.indexOf(']', open + 1)
+        if (open < 0 || close < 0) return body
+        val marker = if (match.groupValues[1].equals("x", ignoreCase = true)) " " else "x"
+        lines[lineIndex] = line.substring(0, open + 1) + marker + line.substring(close)
+        return lines.joinToString("\n")
+    }
+}
+
 data class SmartOptions(
     val dates: Boolean = true,
     val times: Boolean = true,

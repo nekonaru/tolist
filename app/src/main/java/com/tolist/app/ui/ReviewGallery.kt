@@ -1,8 +1,10 @@
 package com.tolist.app.ui
 
 import android.graphics.Bitmap
+import android.media.MediaPlayer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,20 +21,25 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +58,7 @@ import com.tolist.app.data.ToListRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -65,48 +73,155 @@ private fun rememberBitmap(path: String, maxSize: Int): Bitmap? {
 
 @Composable
 fun GalleryScreen(repo: ToListRepository, onBack: () -> Unit) {
-    val images by repo.galleryImages.collectAsState(initial = emptyList())
-    var selected by remember { mutableStateOf<TaskAttachmentEntity?>(null) }
+    val attachments by repo.galleryAttachments.collectAsState(initial = emptyList())
+    var tab by rememberSaveable { mutableStateOf(GalleryTab.PHOTOS) }
+    var selectedImage by remember { mutableStateOf<TaskAttachmentEntity?>(null) }
+    var videoPath by remember { mutableStateOf<String?>(null) }
+    var playingAudioId by remember { mutableStateOf<Long?>(null) }
+
+    val photos = remember(attachments) { attachments.filter { it.kind == "image" } }
+    val audio = remember(attachments) { attachments.filter { it.kind == "audio" } }
+    val videos = remember(attachments) { attachments.filter { it.kind == "video" } }
+
+    DisposableEffect(playingAudioId) {
+        val item = attachments.firstOrNull { it.id == playingAudioId && it.kind == "audio" }
+        var player: MediaPlayer? = null
+        if (item != null) {
+            try {
+                val mp = MediaPlayer()
+                mp.setDataSource(item.path)
+                mp.setOnPreparedListener { prepared -> prepared.start() }
+                mp.setOnCompletionListener { playingAudioId = null }
+                mp.setOnErrorListener { _, _, _ ->
+                    playingAudioId = null
+                    true
+                }
+                mp.prepareAsync()
+                player = mp
+            } catch (e: Exception) {
+                try {
+                    player?.release()
+                } catch (ignored: Exception) {
+                    // Player never started.
+                }
+                player = null
+            }
+        }
+        onDispose {
+            try {
+                player?.stop()
+            } catch (e: Exception) {
+                // Already stopped.
+            }
+            try {
+                player?.release()
+            } catch (e: Exception) {
+                // Already released.
+            }
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(title = stringResource(R.string.gallery_title), onBack = onBack)
-        if (images.isEmpty()) {
+        if (attachments.isEmpty()) {
             EmptyState(
                 title = stringResource(R.string.gallery_empty_title),
                 body = stringResource(R.string.gallery_empty_body),
             )
         } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp),
             ) {
-                items(images, key = { it.id }) { item ->
-                    val bitmap = rememberBitmap(item.path, 400)
-                    Box(
-                        modifier = Modifier
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { selected = item },
-                        contentAlignment = Alignment.Center,
+                AppChip(
+                    text = stringResource(R.string.gallery_tab_photos),
+                    selected = tab == GalleryTab.PHOTOS,
+                    onClick = {
+                        tab = GalleryTab.PHOTOS
+                        playingAudioId = null
+                    },
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                AppChip(
+                    text = stringResource(R.string.gallery_tab_audio),
+                    selected = tab == GalleryTab.AUDIO,
+                    onClick = { tab = GalleryTab.AUDIO },
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                AppChip(
+                    text = stringResource(R.string.gallery_tab_video),
+                    selected = tab == GalleryTab.VIDEO,
+                    onClick = {
+                        tab = GalleryTab.VIDEO
+                        playingAudioId = null
+                    },
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            when (tab) {
+                GalleryTab.PHOTOS -> if (photos.isEmpty()) {
+                    GallerySectionEmpty(R.string.gallery_empty_body)
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(3),
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        if (bitmap != null) {
-                            Image(
-                                bitmap = bitmap.asImageBitmap(),
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize(),
+                        items(photos, key = { it.id }) { item ->
+                            val bitmap = rememberBitmap(item.path, 400)
+                            Box(
+                                modifier = Modifier
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { selectedImage = item },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (bitmap != null) {
+                                    Image(
+                                        bitmap = bitmap.asImageBitmap(),
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    Text("?", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+                GalleryTab.AUDIO -> if (audio.isEmpty()) {
+                    GallerySectionEmpty(R.string.gallery_audio_empty)
+                } else {
+                    LazyColumn(modifier = Modifier.weight(1f)) {
+                        items(audio, key = { it.id }) { item ->
+                            AudioAttachmentRow(
+                                path = item.path,
+                                playing = playingAudioId == item.id,
+                                onToggle = {
+                                    playingAudioId = if (playingAudioId == item.id) null else item.id
+                                },
                             )
-                        } else {
-                            Text("?", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                GalleryTab.VIDEO -> if (videos.isEmpty()) {
+                    GallerySectionEmpty(R.string.gallery_video_empty)
+                } else {
+                    LazyColumn(modifier = Modifier.weight(1f)) {
+                        items(videos, key = { it.id }) { item ->
+                            VideoAttachmentRow(path = item.path, onOpen = { videoPath = item.path })
                         }
                     }
                 }
             }
         }
     }
-    selected?.let { item ->
+    selectedImage?.let { item ->
         Dialog(
-            onDismissRequest = { selected = null },
+            onDismissRequest = { selectedImage = null },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Surface(modifier = Modifier.fillMaxSize()) {
@@ -117,7 +232,7 @@ fun GalleryScreen(repo: ToListRepository, onBack: () -> Unit) {
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = { selected = null }) { Text(stringResource(R.string.done_word)) }
+                        TextButton(onClick = { selectedImage = null }) { Text(stringResource(R.string.done_word)) }
                     }
                     val bitmap = rememberBitmap(item.path, 1600)
                     Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -133,6 +248,77 @@ fun GalleryScreen(repo: ToListRepository, onBack: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+    videoPath?.let { path ->
+        VideoPlayerDialog(path = path, onDismiss = { videoPath = null })
+    }
+}
+
+private enum class GalleryTab { PHOTOS, AUDIO, VIDEO }
+
+@Composable
+private fun GallerySectionEmpty(bodyRes: Int) {
+    Text(
+        text = stringResource(bodyRes),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+    )
+}
+
+@Composable
+private fun AudioAttachmentRow(path: String, playing: Boolean, onToggle: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onToggle) {
+                Icon(
+                    imageVector = if (playing) ToIcons.Pause else ToIcons.Play,
+                    contentDescription = stringResource(if (playing) R.string.pause_word else R.string.play_word),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = File(path).name,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun VideoAttachmentRow(path: String, onOpen: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clickable { onOpen() },
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = ToIcons.Play,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = File(path).name,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

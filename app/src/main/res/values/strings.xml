@@ -181,8 +181,13 @@
     <string name="more_gallery">Gallery</string>
     <string name="more_today_review">Today review</string>
     <string name="gallery_title">Gallery</string>
-    <string name="gallery_empty_title">No photos yet</string>
-    <string name="gallery_empty_body">Photos attached to tasks appear here.</string>
+    <string name="gallery_empty_title">No media yet</string>
+    <string name="gallery_empty_body">Photos, audio and video attached to tasks appear here.</string>
+    <string name="gallery_tab_photos">Photos</string>
+    <string name="gallery_tab_audio">Audio</string>
+    <string name="gallery_tab_video">Video</string>
+    <string name="gallery_audio_empty">No audio attachments yet.</string>
+    <string name="gallery_video_empty">No video attachments yet.</string>
     <string name="review_title">Today review</string>
     <string name="review_completed">Done</string>
     <string name="review_pending">To do</string>
@@ -272,6 +277,7 @@
     <string name="note_edit_title">Edit note</string>
     <string name="note_title_hint">Title</string>
     <string name="note_body_hint">Write something down</string>
+    <string name="note_checklist_title">Checklist</string>
     <string name="notes_empty_title">No notes yet</string>
     <string name="notes_empty_body">Quick thoughts live here, separate from tasks.</string>
     <string name="pinned_word">Pinned</string>
