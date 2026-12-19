@@ -51,6 +51,7 @@
     <string name="nav_habits">Habits</string>
     <string name="nav_focus">Focus</string>
     <string name="nav_more">More</string>
+    <string name="back_word">Back</string>
     <string name="done_word">Done</string>
     <string name="cancel_word">Cancel</string>
     <string name="save_word">Save</string>
@@ -88,6 +89,8 @@
     <string name="delete_selected_confirm_body">The selected tasks will be removed. This cannot be undone.</string>
     <string name="calendar_empty_day">No tasks on this day</string>
     <string name="calendar_add_for_day">Add task for this day</string>
+    <string name="calendar_day_with_tasks">%1$s, %2$d tasks</string>
+    <string name="calendar_day_without_tasks">%1$s, no tasks</string>
 
     <string name="smart_title">Smart create</string>
     <string name="smart_hint">Type naturally, for example: Submit report tomorrow 9 am @Work</string>
@@ -242,6 +245,8 @@
     <string name="habit_streak">%1$d day streak</string>
     <string name="habit_this_week">This week</string>
     <string name="habit_done_today">Done today</string>
+    <string name="habit_day_done">%1$s, done</string>
+    <string name="habit_day_not_done">%1$s, not done</string>
     <string name="habit_year_title">Last 20 weeks</string>
     <string name="habit_year_body">Each square is a day. Darker means more habits done that day.</string>
     <string name="habit_detail_total">Total done</string>
@@ -306,6 +311,8 @@
     <string name="edit_word">Edit</string>
 
     <string name="settings_title">Settings</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_empty">No settings match "%1$s"</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_language">Language</string>
     <string name="lang_system">System</string>
@@ -331,6 +338,7 @@
     <string name="content_unstar_task">Remove star</string>
     <string name="content_prev_month">Previous month</string>
     <string name="content_next_month">Next month</string>
+    <string name="content_open_photo">Open photo</string>
     <string name="copy_suffix"> (copy)</string>
     <string name="star_word">Star</string>
     <string name="unstar_word">Unstar</string>

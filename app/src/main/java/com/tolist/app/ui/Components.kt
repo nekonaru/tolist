@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -180,8 +181,11 @@ fun DayProgressRing(done: Int, total: Int, modifier: Modifier = Modifier) {
     )
     val track = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.25f)
     val fill = MaterialTheme.colorScheme.onPrimary
-    Box(modifier = modifier.size(58.dp), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier.defaultMinSize(minWidth = 58.dp, minHeight = 58.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(modifier = Modifier.matchParentSize()) {
             val stroke = 5.dp.toPx()
             val inset = stroke / 2f
             val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
@@ -209,6 +213,8 @@ fun DayProgressRing(done: Int, total: Int, modifier: Modifier = Modifier) {
             color = fill,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
         )
     }
 }
@@ -301,16 +307,21 @@ fun EmptyState(title: String, body: String, actionLabel: String? = null, onActio
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val infinite = androidx.compose.animation.core.rememberInfiniteTransition(label = "empty")
-        val pulse by infinite.animateFloat(
-            initialValue = 0.92f,
-            targetValue = 1.04f,
-            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                animation = androidx.compose.animation.core.tween(1600, easing = Motion.StandardEasing),
-                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
-            ),
-            label = "emptyPulse",
-        )
+        val pulse = if (rememberMotionEnabled()) {
+            val infinite = androidx.compose.animation.core.rememberInfiniteTransition(label = "empty")
+            val animated by infinite.animateFloat(
+                initialValue = 0.92f,
+                targetValue = 1.04f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                    animation = androidx.compose.animation.core.tween(1600, easing = Motion.StandardEasing),
+                    repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+                ),
+                label = "emptyPulse",
+            )
+            animated
+        } else {
+            1f
+        }
         Box(
             modifier = Modifier
                 .size(72.dp)
@@ -500,7 +511,7 @@ fun CircleCheck(
     )
     Box(
         modifier = modifier
-            .size(44.dp)
+            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
             .clip(CircleShape)
             .semantics {
                 if (label != null) contentDescription = label
@@ -518,10 +529,11 @@ fun CircleCheck(
     ) {
         Box(
             modifier = Modifier
-                .size(26.dp)
+                .defaultMinSize(minWidth = 26.dp, minHeight = 26.dp)
                 .clip(CircleShape)
                 .background(fill)
-                .border(2.dp, borderColor, CircleShape),
+                .border(2.dp, borderColor, CircleShape)
+                .padding(horizontal = 3.dp, vertical = 1.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(

@@ -27,10 +27,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -67,6 +67,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -101,7 +104,10 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, trailing: @Composa
     ) {
         if (onBack != null) {
             androidx.compose.material3.IconButton(onClick = onBack) {
-                androidx.compose.material3.Icon(imageVector = ToIcons.Back, contentDescription = null)
+                androidx.compose.material3.Icon(
+                    imageVector = ToIcons.Back,
+                    contentDescription = stringResource(R.string.back_word),
+                )
             }
         }
         Text(
@@ -173,13 +179,16 @@ fun TaskCard(
             )
             Spacer(modifier = Modifier.width(10.dp))
             if (selectionMode) {
+                val selectLabel = stringResource(R.string.select_word)
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
+                        .defaultMinSize(minWidth = 26.dp, minHeight = 26.dp)
                         .clip(CircleShape)
                         .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
                         .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                        .clickable { onClick() },
+                        .semantics { contentDescription = selectLabel }
+                        .clickable { onClick() }
+                        .padding(2.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (selected) Text("✓", color = MaterialTheme.colorScheme.onPrimary)
@@ -260,7 +269,9 @@ fun TaskCard(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 androidx.compose.material3.Icon(
                     imageVector = if (task.starred) ToIcons.StarFilled else ToIcons.Star,
-                    contentDescription = null,
+                    contentDescription = stringResource(
+                        if (task.starred) R.string.content_unstar_task else R.string.content_star_task,
+                    ),
                     tint = if (task.starred) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .size(22.dp)
@@ -991,7 +1002,6 @@ fun CalendarScreen(
                     text = formatMonthYear(shownMonth),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -1043,7 +1053,7 @@ fun CalendarScreen(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .aspectRatio(1f),
+                                    .padding(horizontal = 1.dp, vertical = 1.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (day != null) {
@@ -1055,10 +1065,15 @@ fun CalendarScreen(
                                         animationSpec = tween(Motion.Fast),
                                         label = "dayCircle",
                                     )
+                                    val dayLabel = if (dayTasks.isEmpty()) {
+                                        stringResource(R.string.calendar_day_without_tasks, formatDate(day))
+                                    } else {
+                                        stringResource(R.string.calendar_day_with_tasks, formatDate(day), dayTasks.size)
+                                    }
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         modifier = Modifier
-                                            .size(42.dp)
+                                            .defaultMinSize(minWidth = 42.dp, minHeight = 42.dp)
                                             .clip(CircleShape)
                                             .background(circleColor)
                                             .then(
@@ -1068,16 +1083,20 @@ fun CalendarScreen(
                                                     Modifier
                                                 }
                                             )
-                                            .clickable { selected = day },
+                                            .semantics {
+                                                contentDescription = dayLabel
+                                                this.selected = isSelected
+                                            }
+                                            .clickable { selected = day }
+                                            .padding(horizontal = 6.dp, vertical = 4.dp),
                                     ) {
-                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(top = 4.dp)) {
-                                            Text(
-                                                text = day.dayOfMonth.toString(),
-                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                            )
-                                        }
+                                        Text(
+                                            text = day.dayOfMonth.toString(),
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 1,
+                                        )
                                         if (dayTasks.isNotEmpty()) {
                                             Row(modifier = Modifier.padding(top = 2.dp)) {
                                                 dayTasks.take(3).forEach { task ->

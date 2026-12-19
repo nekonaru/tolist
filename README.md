@@ -165,6 +165,9 @@
 | **Onboarding** | Three short intro pages on first launch, shown once |
 | **Contrast tested** | Every skin is measured against WCAG AA in unit tests |
 | **Accessibility labels** | Icon-only actions are labelled for TalkBack |
+| **Settings search** | Type a word to filter settings sections, rows and the FAQ |
+| **Large text** | Layouts stay readable at 200% font scale |
+| **Reduced motion** | Decorative animations stop when the system removes animations |
 
 ---
 
