@@ -2,6 +2,20 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.10.0
+
+Focus that fills the screen, checklists that tick themselves, and a gallery for every attachment.
+
+### New features
+
+- **Immersive focus.** While a focus session runs, the system bars hide and a soft breathing gradient sits behind the timer. Pausing, finishing or leaving brings everything back.
+- **Note checklist preview.** Lines written as `- [ ] item` or `- [x] item` in a note show as a tappable checklist under the editor. Tapping one toggles it in the raw text, which stays editable.
+- **Media gallery.** The Gallery now has Photos, Audio and Video tabs. Photos open the viewer, audio plays inline, and video opens the player.
+
+### Improvements
+
+- **Gallery from every attachment.** The Gallery lists all attachments that belong to a task, not only photos.
+
 ## v2.9.0
 
 Habits you can inspect, and a calendar that moves with you.

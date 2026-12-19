@@ -69,7 +69,7 @@
 |---------|-------------|
 | **Lembar tambah cepat** | Ketik secara alami dari layar Hari ini, lihat chip hasil baca, tambahkan dengan satu ketukan atau lanjut ke editor lengkap |
 | **Editor tugas lengkap** | Judul, catatan, kategori, prioritas, bintang, tanggal, jam, tenggat, pengulangan, pengingat, dan beberapa lampiran foto, audio atau video |
-| **Potong foto dan galeri** | Potong foto dengan preset bebas, 1:1, 4:3 atau 16:9, dan jelajahi semua foto di Galeri |
+| **Potong foto dan galeri** | Potong foto dengan preset bebas, 1:1, 4:3 atau 16:9, dan jelajahi semua lampiran foto, audio atau video di Galeri |
 | **Subtugas** | Tambah, centang dan hapus subtugas di dalam tugas |
 | **Pengulangan khusus** | Harian, mingguan, bulanan, tahunan, atau kombinasi hari apa pun, dengan interval seperti setiap 2 minggu |
 | **Tenggat** | Tenggat yang terlewat ditandai merah |
@@ -119,12 +119,13 @@
 | **Riwayat nyata** | Setiap sesi yang selesai tersimpan dengan label, rencana dan waktu berjalan, termasuk saat aplikasi ditutup |
 | **Daftar riwayat** | Tinjau dan hapus sesi yang lalu |
 | **Layar tetap menyala** | Layar tidak tidur selama sesi berjalan |
+| **Sesi imersif** | Bilah sistem disembunyikan dan gradien bernapas yang lembut muncul di belakang timer selama sesi berjalan, keduanya kembali saat dijeda, selesai atau keluar |
 
 ### Catatan, Templat dan Hari Sempurna
 
 | Fitur | Deskripsi |
 |---------|-------------|
-| **Catatan** | Catatan berwarna dengan sematan, terpisah dari tugas |
+| **Catatan** | Catatan berwarna dengan sematan, terpisah dari tugas, dengan pratinjau daftar centang yang bisa diketuk untuk baris `- [ ] item` |
 | **Templat** | Simpan bentuk tugas sekali, buat tugas nyata darinya dalam satu ketukan |
 | **Hari sempurna** | Checklist rutinitas pagi dan malam per hari, bisa diubah, bagikan sebagai teks |
 

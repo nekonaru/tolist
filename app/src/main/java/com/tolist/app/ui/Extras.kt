@@ -5,6 +5,7 @@ import android.media.MediaPlayer
 import android.media.RingtoneManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -55,8 +57,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -69,6 +73,7 @@ import com.tolist.app.data.NoteEntity
 import com.tolist.app.data.TemplateEntity
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.domain.HabitLogic
+import com.tolist.app.domain.NoteChecklist
 import com.tolist.app.reminder.NotifHelper
 import com.tolist.app.reminder.ReminderScheduler
 import kotlinx.coroutines.delay
@@ -878,6 +883,24 @@ fun FocusScreen(
         onDispose { view.keepScreenOn = false }
     }
 
+    val immersive = started && !paused
+    DisposableEffect(immersive) {
+        val window = findActivity(view.context)?.window
+        val controller = window?.let { w ->
+            androidx.core.view.WindowCompat.getInsetsController(w, view)
+        }
+        if (immersive) {
+            controller?.systemBarsBehavior =
+                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
     val totalMs = (plannedMinutes.toLong() * 60_000L).coerceAtLeast(1L)
     val progress = if (started) {
         (1f - remainingMs.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f)
@@ -937,12 +960,19 @@ fun FocusScreen(
                     AppChip(stringResource(R.string.focus_tone), ambient == "TONE", { ambient = "TONE" })
                 }
                 Spacer(modifier = Modifier.height(22.dp))
-                FocusRing(
-                    progress = progress,
-                    remainingText = remainingText,
-                    active = started,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (immersive) {
+                        FocusBreathingGlow(modifier = Modifier.size(300.dp))
+                    }
+                    FocusRing(
+                        progress = progress,
+                        remainingText = remainingText,
+                        active = started,
+                    )
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 if (message.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(10.dp))
@@ -1101,6 +1131,50 @@ private fun FocusRing(progress: Float, remainingText: String, active: Boolean, m
             }
         }
     }
+}
+
+@Composable
+private fun FocusBreathingGlow(modifier: Modifier = Modifier) {
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "focusBreath")
+    val breath by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(
+                durationMillis = 2600,
+                easing = Motion.StandardEasing,
+            ),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "focusBreathValue",
+    )
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val radius = size.minDimension * (0.52f + 0.10f * breath)
+        drawCircle(
+            brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                colors = listOf(
+                    primary.copy(alpha = 0.14f + 0.10f * breath),
+                    secondary.copy(alpha = 0.07f + 0.05f * breath),
+                    Color.Transparent,
+                ),
+                center = center,
+                radius = radius,
+            ),
+            radius = radius,
+            center = center,
+        )
+    }
+}
+
+private fun findActivity(context: android.content.Context): android.app.Activity? {
+    var current: android.content.Context? = context
+    while (current is android.content.ContextWrapper) {
+        if (current is android.app.Activity) return current
+        current = current.baseContext
+    }
+    return null
 }
 
 private fun formatCountdown(ms: Long): String {
@@ -1369,6 +1443,66 @@ fun NoteEditorScreen(repo: ToListRepository, noteId: Long, onBack: () -> Unit) {
                     minLines = 8,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                val checklist = remember(body) { NoteChecklist.parse(body) }
+                if (checklist.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.note_checklist_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    checklist.forEach { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .toggleable(
+                                    value = item.done,
+                                    role = Role.Checkbox,
+                                    onValueChange = { body = NoteChecklist.toggle(body, item.lineIndex) },
+                                )
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(
+                                        if (item.done) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                    )
+                                    .border(
+                                        1.5.dp,
+                                        if (item.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                        RoundedCornerShape(6.dp),
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (item.done) {
+                                    Icon(
+                                        imageVector = ToIcons.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = item.text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
+                                color = if (item.done) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.category_color_label), style = MaterialTheme.typography.labelLarge)

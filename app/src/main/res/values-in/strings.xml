@@ -181,8 +181,13 @@
     <string name="more_gallery">Galeri</string>
     <string name="more_today_review">Review hari ini</string>
     <string name="gallery_title">Galeri</string>
-    <string name="gallery_empty_title">Belum ada foto</string>
-    <string name="gallery_empty_body">Foto yang dilampirkan ke tugas muncul di sini.</string>
+    <string name="gallery_empty_title">Belum ada media</string>
+    <string name="gallery_empty_body">Foto, audio, dan video yang dilampirkan ke tugas muncul di sini.</string>
+    <string name="gallery_tab_photos">Foto</string>
+    <string name="gallery_tab_audio">Audio</string>
+    <string name="gallery_tab_video">Video</string>
+    <string name="gallery_audio_empty">Belum ada lampiran audio.</string>
+    <string name="gallery_video_empty">Belum ada lampiran video.</string>
     <string name="review_title">Review hari ini</string>
     <string name="review_completed">Selesai</string>
     <string name="review_pending">Dikerjakan</string>
@@ -272,6 +277,7 @@
     <string name="note_edit_title">Ubah catatan</string>
     <string name="note_title_hint">Judul</string>
     <string name="note_body_hint">Tulis sesuatu di sini</string>
+    <string name="note_checklist_title">Daftar centang</string>
     <string name="notes_empty_title">Belum ada catatan</string>
     <string name="notes_empty_body">Pikiran cepat tinggal di sini, terpisah dari tugas.</string>
     <string name="pinned_word">Disematkan</string>

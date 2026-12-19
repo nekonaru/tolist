@@ -109,8 +109,8 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE taskId = :taskId ORDER BY sortOrder ASC, id ASC")
     suspend fun getByTask(taskId: Long): List<TaskAttachmentEntity>
 
-    @Query("SELECT attachments.* FROM attachments INNER JOIN tasks ON tasks.id = attachments.taskId WHERE attachments.kind = 'image' ORDER BY attachments.id DESC")
-    fun observeAllImages(): Flow<List<TaskAttachmentEntity>>
+    @Query("SELECT attachments.* FROM attachments INNER JOIN tasks ON tasks.id = attachments.taskId ORDER BY attachments.id DESC")
+    fun observeAllWithTask(): Flow<List<TaskAttachmentEntity>>
 
     @Query("SELECT * FROM attachments")
     fun observeAll(): Flow<List<TaskAttachmentEntity>>

@@ -69,7 +69,7 @@
 |---------|-------------|
 | **Quick add sheet** | Type naturally from the Today screen, see the parsed chips, add in one tap or continue in the full editor |
 | **Full task editor** | Title, notes, category, priority, star, date, time, deadline, repeat rule, reminder, and multiple photo, audio or video attachments |
-| **Photo crop and gallery** | Crop a picked photo with free, 1:1, 4:3 or 16:9 presets, and browse every photo in the Gallery |
+| **Photo crop and gallery** | Crop a picked photo with free, 1:1, 4:3 or 16:9 presets, and browse every photo, audio or video attachment in the Gallery |
 | **Subtasks** | Add, check off and remove subtasks inside a task |
 | **Custom repeat** | Daily, weekly, monthly, yearly, or any set of weekdays, with an interval such as every 2 weeks |
 | **Deadlines** | Overdue deadlines are highlighted in red |
@@ -119,12 +119,13 @@
 | **Real records** | Every finished session is saved with its label, plan and elapsed time, including when the app is closed |
 | **Records list** | Review and delete past sessions |
 | **Keep screen on** | The display stays awake while a session runs |
+| **Immersive session** | The system bars hide and a soft breathing gradient sits behind the timer while a session runs, and both return when it is paused, finished or left |
 
 ### Notes, Templates and Perfect Day
 
 | Feature | Description |
 |---------|-------------|
-| **Notes** | Colored notes with pin, separate from tasks |
+| **Notes** | Colored notes with pin, separate from tasks, with a tappable checklist preview for lines written as `- [ ] item` |
 | **Templates** | Save a task shape once, create a real task from it in one tap |
 | **Perfect Day** | Morning and evening routine checklists per day, editable, shareable as text |
 

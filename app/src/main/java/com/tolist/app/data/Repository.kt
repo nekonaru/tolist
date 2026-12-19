@@ -34,7 +34,7 @@ class ToListRepository(context: Context) {
     val notes: Flow<List<NoteEntity>> = db.noteDao().observeAll()
     val focusSessions: Flow<List<FocusSessionEntity>> = db.focusSessionDao().observeRecent()
     val templates: Flow<List<TemplateEntity>> = db.templateDao().observeAll()
-    val galleryImages: Flow<List<TaskAttachmentEntity>> = db.attachmentDao().observeAllImages()
+    val galleryAttachments: Flow<List<TaskAttachmentEntity>> = db.attachmentDao().observeAllWithTask()
 
     fun attachmentsOf(taskId: Long): Flow<List<TaskAttachmentEntity>> = db.attachmentDao().observeByTask(taskId)
 
