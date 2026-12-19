@@ -2,6 +2,14 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.8.0
+
+Subtugas tanpa meninggalkan daftar.
+
+### Fitur baru
+
+- **Subtugas inline.** Ketuk penghitung subtugas di kartu tugas untuk membukanya, centang item, lalu tutup lagi.
+
 ## v2.7.0
 
 Navigasi yang bergerak ke arah yang benar.

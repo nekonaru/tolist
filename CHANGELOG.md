@@ -2,6 +2,14 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.8.0
+
+Subtasks without leaving the list.
+
+### New features
+
+- **Inline subtasks.** Tap the subtask counter on a task card to expand it, check items off, and collapse it again.
+
 ## v2.7.0
 
 Navigation that moves in the right direction.
