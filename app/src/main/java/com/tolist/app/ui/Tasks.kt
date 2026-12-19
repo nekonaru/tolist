@@ -121,6 +121,8 @@ fun TaskCard(
 ) {
     val subtasks by repo.subtasksOf(task.id).collectAsState(initial = emptyList())
     val doneSubs = subtasks.count { it.done }
+    var expanded by remember { mutableStateOf(false) }
+    val cardScope = rememberCoroutineScope()
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val cardColor by androidx.compose.animation.animateColorAsState(
         targetValue = if (selected) {
@@ -191,11 +193,50 @@ fun TaskCard(
                 Spacer(modifier = Modifier.height(3.dp))
                 TaskMetaLine(task = task, categoryName = category?.name)
                 if (subtasks.isNotEmpty()) {
-                    Text(
-                        text = "$doneSubs/${subtasks.size}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { expanded = !expanded }
+                            .padding(vertical = 2.dp, horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "$doneSubs/${subtasks.size}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        androidx.compose.material3.Icon(
+                            imageVector = if (expanded) ToIcons.ChevronUp else ToIcons.ChevronDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    androidx.compose.animation.AnimatedVisibility(visible = expanded) {
+                        Column {
+                            subtasks.forEach { sub ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CircleCheck(
+                                        completed = sub.done,
+                                        color = accent,
+                                        onClick = { cardScope.launch { repo.toggleSubtask(sub) } },
+                                        label = sub.title,
+                                    )
+                                    Text(
+                                        text = sub.title,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textDecoration = if (sub.done) {
+                                            androidx.compose.ui.text.style.TextDecoration.LineThrough
+                                        } else {
+                                            null
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
                 if (task.deadlineEpochDay >= 0 && LocalDate.ofEpochDay(task.deadlineEpochDay).isBefore(LocalDate.now())) {
                     Text(

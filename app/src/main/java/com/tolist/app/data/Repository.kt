@@ -394,6 +394,10 @@ class ToListRepository(context: Context) {
 
     suspend fun habitLogsFor(habitId: Long): List<HabitLogEntity> = db.habitLogDao().getByHabit(habitId)
 
+    suspend fun toggleSubtask(sub: SubTaskEntity) {
+        db.subTaskDao().update(sub.copy(done = !sub.done))
+    }
+
     suspend fun saveNote(note: NoteEntity): Long {
         val now = System.currentTimeMillis()
         val stamped = note.copy(
