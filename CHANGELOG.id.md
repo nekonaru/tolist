@@ -2,6 +2,20 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.12.0
+
+Atur urutan harimu sendiri, dan batalkan hapus.
+
+### Fitur baru
+
+- **Tarik untuk mengubah urutan.** Setiap tugas Hari ini punya pegangan: tahan lalu tarik tugas ke atas atau ke bawah, dan urutan barunya tersimpan. Urutan manual berlaku saat diurutkan per waktu dan hanya menentukan urutan di dalam slot waktu yang sama.
+- **Urungkan hapus.** Menghapus tugas dari geser, lembar aksi, atau multi-pilih kini memunculkan Urungkan di snackbar. Tugas kembali dengan id, subtugas, dan lampiran yang sama, atau seluruh pilihan sekaligus.
+
+### Peningkatan
+
+- **Naikkan dan turunkan.** Lembar aksi bisa memindah tugas Hari ini satu posisi ke atas atau ke bawah, untuk saat menyeret tidak nyaman, termasuk dengan pembaca layar.
+- **Dialog hapus lebih jelas.** Sekarang menyebut bahwa penghapusan bisa diurungkan.
+
 ## v2.11.0
 
 Pengaturan yang bisa dicari, dan tampilan yang mengikuti pengaturan aksesibilitasmu.

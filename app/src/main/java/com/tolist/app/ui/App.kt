@@ -31,6 +31,8 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -118,6 +120,7 @@ private fun ToListAppContent(
     var moreDest by remember { mutableStateOf(MoreDest.ROOT) }
     var moreTemplateId by remember { mutableLongStateOf(0L) }
     var moreNoteId by remember { mutableLongStateOf(0L) }
+    val snackbarHostState = remember { SnackbarHostState() }
     val appScope = rememberCoroutineScope()
     val contentAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
     val contentShift = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -305,6 +308,7 @@ private fun ToListAppContent(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             ToListBottomBar(current = tab) { target -> tab = target }
         },
@@ -322,6 +326,7 @@ private fun ToListAppContent(
                 MainTab.TODAY -> TodayScreen(
                     repo = repo,
                     settings = settings,
+                    snackbarHostState = snackbarHostState,
                     onOpenTask = ::openTask,
                     onAddTask = { date -> openNewTask(date ?: LocalDate.now(), null) },
                     onMoreOptions = { parsed -> openNewTask(LocalDate.ofEpochDay(parsed.dateEpochDay), parsed) },

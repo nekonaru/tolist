@@ -86,7 +86,7 @@
     <string name="empty_segment_body">Tasks you add will show up in this list.</string>
     <string name="selected_count">%1$d selected</string>
     <string name="delete_selected_confirm_title">Delete selected tasks?</string>
-    <string name="delete_selected_confirm_body">The selected tasks will be removed. This cannot be undone.</string>
+    <string name="delete_selected_confirm_body">The selected tasks will be removed. You can undo right after.</string>
     <string name="calendar_empty_day">No tasks on this day</string>
     <string name="calendar_add_for_day">Add task for this day</string>
     <string name="calendar_day_with_tasks">%1$s, %2$d tasks</string>
@@ -172,7 +172,7 @@
     <string name="complete_task_word">Mark complete</string>
     <string name="reopen_task_word">Reopen</string>
     <string name="delete_task_confirm_title">Delete this task?</string>
-    <string name="delete_task_confirm_body">The task and its subtasks will be removed. This cannot be undone.</string>
+    <string name="delete_task_confirm_body">The task and its subtasks will be removed. You can undo right after.</string>
     <string name="title_required">A title is needed.</string>
 
     <string name="lock_title">App locked</string>
@@ -346,6 +346,12 @@
     <string name="select_word">Select</string>
     <string name="open_word">Open</string>
     <string name="move_tomorrow_word">Move to tomorrow</string>
+    <string name="move_up_word">Move up</string>
+    <string name="move_down_word">Move down</string>
+    <string name="reorder_handle">Drag to reorder</string>
+    <string name="undo_word">Undo</string>
+    <string name="task_deleted_message">Task deleted</string>
+    <string name="tasks_deleted_message">%1$d tasks deleted</string>
     <string name="recording_word">Recording...</string>
     <string name="record_permission_denied">Microphone permission is needed to record a sound.</string>
     <string name="record_failed">Could not record. Try again.</string>

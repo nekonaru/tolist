@@ -2,6 +2,20 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.12.0
+
+Reorder your day by hand, and take back a delete.
+
+### New features
+
+- **Drag to reorder.** Every Today task has a handle: hold it and drag the task up or down, and the new order is saved. Manual order applies while sorting by time and only decides the order inside the same time slot.
+- **Undo delete.** Deleting a task from a swipe, the context sheet or a multi-select now shows Undo in a snackbar. It restores the task with the same id, subtasks and attachments, or the whole selected batch.
+
+### Improvements
+
+- **Move up and down.** The context sheet can move a Today task one place up or down, for when dragging is not convenient, including with a screen reader.
+- **Clearer delete dialogs.** They now say the delete can be undone instead of the opposite.
+
 ## v2.11.0
 
 Settings you can search, and an interface that keeps up with your accessibility settings.

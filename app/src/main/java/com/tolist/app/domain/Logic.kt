@@ -58,6 +58,53 @@ object RepeatLogic {
     }
 }
 
+/**
+ * Today list ordering. The list sorts by completion, then time, then the
+ * manual order a drag writes to sortOrder, then id. A sortOrder of 0 means
+ * "never reordered", so it sorts after every manual rank instead of jumping
+ * to the top.
+ */
+object TaskOrder {
+    fun timeRank(timeMinutes: Int): Int = if (timeMinutes < 0) Int.MAX_VALUE else timeMinutes
+
+    fun manualRank(sortOrder: Int): Int = if (sortOrder <= 0) Int.MAX_VALUE else sortOrder
+
+    fun <T> move(list: List<T>, from: Int, to: Int): List<T> {
+        if (from == to || from !in list.indices || to !in list.indices) return list
+        val result = list.toMutableList()
+        result.add(to, result.removeAt(from))
+        return result
+    }
+
+    /**
+     * Walks a vertical drag [offsetPx] across the rows of [order] starting at
+     * [fromIndex] and returns the index the dragged row now covers plus the
+     * offset left over inside that row.
+     */
+    fun dragTarget(order: List<Long>, fromIndex: Int, offsetPx: Float, heightPx: Map<Long, Int>): Pair<Int, Float> {
+        if (fromIndex !in order.indices) return fromIndex to offsetPx
+        var index = fromIndex
+        var offset = offsetPx
+        var guard = 0
+        while (guard++ <= order.size) {
+            val step = when {
+                offset > 0f && index < order.lastIndex -> heightPx[order[index + 1]] ?: 0
+                offset < 0f && index > 0 -> heightPx[order[index - 1]] ?: 0
+                else -> 0
+            }
+            if (step <= 0 || kotlin.math.abs(offset) <= step / 2f) break
+            if (offset > 0f) {
+                index++
+                offset -= step
+            } else {
+                index--
+                offset += step
+            }
+        }
+        return index to offset
+    }
+}
+
 object HabitLogic {
     fun streak(doneDays: Set<LocalDate>, today: LocalDate): Int {
         var cursor = when {

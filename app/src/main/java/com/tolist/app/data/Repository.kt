@@ -335,15 +335,71 @@ class ToListRepository(context: Context) {
         tasks.forEach { syncCalendarFor(it.id) }
     }
 
-    suspend fun bulkDelete(tasks: List<TaskEntity>) {
+    /**
+     * A task removed from the list but kept in memory so a snackbar can bring
+     * it back with the same id, subtasks and attachment rows. Attachment files
+     * stay on disk until [discardDeletedTasks] runs.
+     */
+    data class DeletedTask(
+        val task: TaskEntity,
+        val subtasks: List<SubTaskEntity>,
+        val attachments: List<TaskAttachmentEntity>,
+    )
+
+    suspend fun deleteTasksForUndo(tasks: List<TaskEntity>): List<DeletedTask> {
+        val deleted = tasks.map { task ->
+            DeletedTask(task, db.subTaskDao().getByTask(task.id), db.attachmentDao().getByTask(task.id))
+        }
         tasks.forEach { task ->
             ReminderScheduler.cancelTask(appContext, task.id)
             NotifHelper.cancelTaskNotification(appContext, task.id)
             if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
-            deleteAttachmentFile(task.attachmentPath)
         }
         tasks.map { it.id }.chunked(500).forEach { db.taskDao().deleteByIds(it) }
         refreshWidgets()
+        return deleted
+    }
+
+    suspend fun restoreDeletedTasks(deleted: List<DeletedTask>) {
+        if (deleted.isEmpty()) return
+        val restoredIds = mutableListOf<Long>()
+        db.withTransaction {
+            deleted.forEach { item ->
+                // Keep the original id when it is still free. If a new task
+                // took it in the meantime, restore as a fresh row instead of
+                // overwriting that task.
+                val targetId = if (db.taskDao().getById(item.task.id) == null) {
+                    db.taskDao().insert(item.task)
+                } else {
+                    db.taskDao().insert(item.task.copy(id = 0))
+                }
+                item.subtasks.forEach { db.subTaskDao().insert(it.copy(id = 0, taskId = targetId)) }
+                item.attachments.forEach { db.attachmentDao().insert(it.copy(id = 0, taskId = targetId)) }
+                restoredIds.add(targetId)
+            }
+        }
+        restoredIds.forEach { id ->
+            rescheduleTask(id)
+            syncCalendarFor(id)
+        }
+        refreshWidgets()
+    }
+
+    suspend fun discardDeletedTasks(deleted: List<DeletedTask>) {
+        deleted.forEach { item ->
+            item.attachments.forEach { deleteAttachmentFile(it.path) }
+            deleteAttachmentFile(item.task.attachmentPath)
+        }
+    }
+
+    /** Writes a manual order to sortOrder, used after a drag or a move action. */
+    suspend fun renumberSortOrder(orderedIds: List<Long>) {
+        if (orderedIds.isEmpty()) return
+        db.withTransaction {
+            orderedIds.forEachIndexed { index, id ->
+                db.taskDao().setSortOrder(id, index + 1)
+            }
+        }
     }
 
     suspend fun deleteCompletedTasks() {

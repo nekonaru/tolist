@@ -76,7 +76,9 @@
 | **Multi-pilih** | Tekan lama untuk memilih banyak tugas, lalu selesaikan atau hapus sekaligus |
 | **Pencarian** | Pencarian langsung pada judul, catatan dan judul subtugas |
 | **Aksi geser** | Geser kanan untuk menyelesaikan tugas, kiri untuk menghapus dengan konfirmasi |
-| **Lembar aksi** | Tekan lama untuk bintang, duplikat, bagikan, pindah ke besok, pilih, buka atau hapus |
+| **Tarik untuk mengubah urutan** | Tahan pegangan di tugas Hari ini lalu tarik ke atas atau ke bawah. Urutannya tersimpan dan berlaku di dalam setiap slot waktu |
+| **Urungkan hapus** | Menghapus tugas atau pilihan memunculkan Urungkan di snackbar, yang mengembalikannya beserta subtugas dan lampirannya |
+| **Lembar aksi** | Tekan lama untuk bintang, duplikat, bagikan, pindah ke besok, naik atau turun satu posisi, pilih, buka atau hapus |
 | **Bagikan dan duplikat** | Kirim tugas sebagai teks, atau salin beserta subtugas dan lampirannya |
 
 ### Tampilan
@@ -269,6 +271,8 @@ Hasilnya ada di `app/build/outputs/apk/debug/app-debug.apk`.
 
 - Ketuk lingkaran di tugas untuk menyelesaikannya. Tugas berulang pindah ke kemunculan berikutnya
 - Tekan lama tugas untuk multi-pilih, lalu selesaikan atau hapus banyak sekaligus
+- Tahan pegangan di tugas Hari ini untuk menyeretnya ke urutan baru, atau pakai Naikkan dan Turunkan di lembar aksi
+- Setelah menghapus, ketuk Urungkan di snackbar untuk mengembalikan tugas beserta subtugas dan lampirannya
 - Ketuk tugas untuk mengubahnya, menambah subtugas, atau memulai sesi fokus untuknya
 - Ganti segmen untuk melihat Mendatang, Selesai, Berbintang atau satu kategori
 - Buka **Kalender** untuk melihat sebulan sekaligus

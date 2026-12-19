@@ -55,6 +55,9 @@ interface TaskDao {
     @Query("UPDATE tasks SET starred = 1 - starred WHERE id = :id")
     suspend fun toggleStarred(id: Long)
 
+    @Query("UPDATE tasks SET sortOrder = :order WHERE id = :id")
+    suspend fun setSortOrder(id: Long, order: Int)
+
     @Query("UPDATE tasks SET categoryId = 0 WHERE categoryId = :categoryId")
     suspend fun clearCategory(categoryId: Long)
 
