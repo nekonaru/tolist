@@ -126,6 +126,9 @@ fun formatMonthYear(month: YearMonth): String =
 fun weekdayShort(day: DayOfWeek): String =
     day.getDisplayName(TextStyle.SHORT, Locale.getDefault())
 
+fun weekdayNarrow(day: DayOfWeek): String =
+    day.getDisplayName(TextStyle.NARROW, Locale.getDefault())
+
 fun formatTimeMinutes(minutes: Int): String {
     if (minutes !in 0..1439) return ""
     val time = LocalTime.of(minutes / 60, minutes % 60)

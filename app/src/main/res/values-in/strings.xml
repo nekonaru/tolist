@@ -338,6 +338,8 @@
     <string name="content_unstar_task">Hapus bintang</string>
     <string name="content_prev_month">Bulan sebelumnya</string>
     <string name="content_next_month">Bulan berikutnya</string>
+    <string name="content_prev_week">Minggu sebelumnya</string>
+    <string name="content_next_week">Minggu berikutnya</string>
     <string name="content_open_photo">Buka foto</string>
     <string name="copy_suffix"> (salinan)</string>
     <string name="star_word">Bintangi</string>
