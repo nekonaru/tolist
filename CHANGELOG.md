@@ -2,6 +2,19 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.14.0
+
+The calendar now keeps your week in view while you plan the month.
+
+### New features
+
+- **Week strip.** The Calendar shows the seven days of the selected week above the day list, each with its day letter, day number and a task dot. Tap a day to open it, and the month follows when the day belongs to another month.
+- **Week navigation.** Swipe the strip or use its arrows to move one week at a time.
+
+### Improvements
+
+- **One selection everywhere.** Tapping a day in the month grid moves the strip to that week, and the selected day springs into place with an animated color change.
+
 ## v2.13.0
 
 A back gesture that shows where it is going, and keeps your work if you change your mind.

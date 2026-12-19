@@ -338,6 +338,8 @@
     <string name="content_unstar_task">Remove star</string>
     <string name="content_prev_month">Previous month</string>
     <string name="content_next_month">Next month</string>
+    <string name="content_prev_week">Previous week</string>
+    <string name="content_next_week">Next week</string>
     <string name="content_open_photo">Open photo</string>
     <string name="copy_suffix"> (copy)</string>
     <string name="star_word">Star</string>

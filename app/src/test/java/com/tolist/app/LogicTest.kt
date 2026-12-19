@@ -6,6 +6,7 @@ import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.domain.SmartParser
 import com.tolist.app.domain.TaskOrder
 import com.tolist.app.ui.backTransform
+import com.tolist.app.ui.weekOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -247,5 +248,15 @@ class LogicTest {
     fun backTransformClampsOutOfRangeProgress() {
         assertEquals(backTransform(0f), backTransform(-0.4f))
         assertEquals(backTransform(1f), backTransform(2f))
+    }
+
+    @Test
+    fun weekStripRunsMondayToSunday() {
+        val week = weekOf(LocalDate.of(2026, 1, 7))
+        assertEquals(7, week.size)
+        assertEquals(LocalDate.of(2026, 1, 5), week.first())
+        assertEquals(LocalDate.of(2026, 1, 11), week.last())
+        assertEquals(LocalDate.of(2025, 12, 29), weekOf(LocalDate.of(2026, 1, 1)).first())
+        assertEquals(LocalDate.of(2026, 1, 5), weekOf(LocalDate.of(2026, 1, 11)).first())
     }
 }

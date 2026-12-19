@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,6 +19,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -1159,6 +1161,161 @@ private fun QuickAddSheet(
 }
 
 @Composable
+private fun WeekStrip(
+    week: List<LocalDate>,
+    selected: LocalDate,
+    tasksByDay: Map<Long, List<TaskEntity>>,
+    categoryById: Map<Long, CategoryEntity>,
+    onSelect: (LocalDate) -> Unit,
+    onShiftWeek: (Int) -> Unit,
+) {
+    // The gesture handler outlives a recomposition, so read the latest
+    // callback instead of the one captured when it started.
+    val currentShift by rememberUpdatedState(onShiftWeek)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                val threshold = 48.dp.toPx()
+                var drag = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { drag = 0f },
+                    onDragEnd = {
+                        when {
+                            drag <= -threshold -> currentShift(1)
+                            drag >= threshold -> currentShift(-1)
+                        }
+                        drag = 0f
+                    },
+                    onDragCancel = { drag = 0f },
+                    onHorizontalDrag = { change, amount ->
+                        change.consume()
+                        drag += amount
+                    },
+                )
+            }
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.IconButton(onClick = { onShiftWeek(-1) }) {
+            androidx.compose.material3.Icon(
+                imageVector = ToIcons.ChevronLeft,
+                contentDescription = stringResource(R.string.content_prev_week),
+            )
+        }
+        week.forEach { day ->
+            WeekStripDay(
+                day = day,
+                isSelected = day == selected,
+                tasks = tasksByDay[day.toEpochDay()].orEmpty(),
+                categoryById = categoryById,
+                onClick = { onSelect(day) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        androidx.compose.material3.IconButton(onClick = { onShiftWeek(1) }) {
+            androidx.compose.material3.Icon(
+                imageVector = ToIcons.ChevronRight,
+                contentDescription = stringResource(R.string.content_next_week),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WeekStripDay(
+    day: LocalDate,
+    isSelected: Boolean,
+    tasks: List<TaskEntity>,
+    categoryById: Map<Long, CategoryEntity>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isToday = day == LocalDate.now()
+    val scale by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0.8f,
+        animationSpec = Motion.BouncySpring,
+        label = "weekDayScale",
+    )
+    val circleColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = tween(Motion.Fast),
+        label = "weekDayCircle",
+    )
+    val numberColor by animateColorAsState(
+        targetValue = when {
+            isSelected -> MaterialTheme.colorScheme.onPrimary
+            isToday -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = tween(Motion.Fast),
+        label = "weekDayNumber",
+    )
+    val dotColor = categoryById[tasks.firstOrNull()?.categoryId]?.colorHex?.toComposeColor()
+        ?: MaterialTheme.colorScheme.primary
+    val dayLabel = if (tasks.isEmpty()) {
+        stringResource(R.string.calendar_day_without_tasks, formatDate(day))
+    } else {
+        stringResource(R.string.calendar_day_with_tasks, formatDate(day), tasks.size)
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .semantics {
+                contentDescription = dayLabel
+                this.selected = isSelected
+            }
+            .clickable { onClick() }
+            .padding(vertical = 4.dp),
+    ) {
+        Text(
+            text = weekdayNarrow(day.dayOfWeek),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (isSelected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = 1,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 30.dp, minHeight = 30.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(CircleShape)
+                .background(circleColor),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = day.dayOfMonth.toString(),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
+                color = numberColor,
+                maxLines = 1,
+            )
+        }
+        Spacer(modifier = Modifier.height(3.dp))
+        Box(
+            modifier = Modifier
+                .size(4.dp)
+                .clip(CircleShape)
+                .background(
+                    when {
+                        tasks.isEmpty() -> Color.Transparent
+                        isSelected -> MaterialTheme.colorScheme.primary
+                        else -> dotColor
+                    },
+                ),
+        )
+    }
+}
+
+@Composable
 fun CalendarScreen(
     repo: ToListRepository,
     onOpenTask: (Long) -> Unit,
@@ -1170,6 +1327,14 @@ fun CalendarScreen(
     val categoryById = remember(categories) { categories.associateBy { it.id } }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selected by remember { mutableStateOf(LocalDate.now()) }
+    val week = remember(selected) { weekOf(selected) }
+    val weekTasks = remember(allTasks, week) { occurrencesInRange(allTasks, week.first(), week.last()) }
+
+    fun shiftWeek(weeks: Int) {
+        val next = selected.plusWeeks(weeks.toLong())
+        selected = next
+        month = YearMonth.from(next)
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(
@@ -1313,6 +1478,18 @@ fun CalendarScreen(
                 }
             }
         }
+
+        WeekStrip(
+            week = week,
+            selected = selected,
+            tasksByDay = weekTasks,
+            categoryById = categoryById,
+            onSelect = { day ->
+                selected = day
+                if (YearMonth.from(day) != month) month = YearMonth.from(day)
+            },
+            onShiftWeek = { shiftWeek(it) },
+        )
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
         AnimatedContent(
@@ -1627,10 +1804,21 @@ private fun PreviewRow(label: String, value: String) {
 private val CLAMP_MIN_DAY = LocalDate.of(1900, 1, 1).toEpochDay()
 private val CLAMP_MAX_DAY = LocalDate.of(2200, 12, 31).toEpochDay()
 
-private fun occurrencesInMonth(tasks: List<TaskEntity>, month: YearMonth): Map<Long, List<TaskEntity>> {
+/** The seven days of the Monday-start week that contains [date]. */
+fun weekOf(date: LocalDate): List<LocalDate> {
+    val monday = date.with(DayOfWeek.MONDAY)
+    return (0L until 7L).map { monday.plusDays(it) }
+}
+
+private fun occurrencesInMonth(tasks: List<TaskEntity>, month: YearMonth): Map<Long, List<TaskEntity>> =
+    occurrencesInRange(tasks, month.atDay(1), month.atEndOfMonth())
+
+private fun occurrencesInRange(
+    tasks: List<TaskEntity>,
+    fromInclusive: LocalDate,
+    toInclusive: LocalDate,
+): Map<Long, List<TaskEntity>> {
     val map = mutableMapOf<Long, MutableList<TaskEntity>>()
-    val monthStart = month.atDay(1)
-    val monthEnd = month.atEndOfMonth()
     tasks.forEach { task ->
         if (task.dateEpochDay !in CLAMP_MIN_DAY..CLAMP_MAX_DAY) return@forEach
         RepeatLogic.expand(
@@ -1638,8 +1826,8 @@ private fun occurrencesInMonth(tasks: List<TaskEntity>, month: YearMonth): Map<L
             repeatType = task.repeatType,
             interval = task.repeatInterval,
             weekdaysBitmask = task.repeatWeekdays,
-            fromInclusive = monthStart,
-            toInclusive = monthEnd,
+            fromInclusive = fromInclusive,
+            toInclusive = toInclusive,
         ).forEach { day ->
             map.getOrPut(day.toEpochDay()) { mutableListOf() }.add(task)
         }

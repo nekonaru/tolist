@@ -87,7 +87,7 @@
 |---------|-------------|
 | **Today** | Open and finished counts, overdue section, and completed tasks shown inline |
 | **Segments** | Today, Upcoming, Completed, Starred, and one tab per category |
-| **Month calendar** | Per-day dots for every task and occurrence, tap a day to see its list |
+| **Month calendar** | Per-day dots for every task and occurrence, tap a day to see its list, with a week strip for the selected week |
 | **Today review** | Done, to do and overdue counts, with one tap to move unfinished tasks to tomorrow |
 
 ### Smart Create
@@ -276,7 +276,7 @@ The result is at `app/build/outputs/apk/debug/app-debug.apk`.
 - After a delete, tap Undo in the snackbar to bring the task back with its subtasks and attachments
 - Tap a task to edit it, add subtasks, or start a focus session for it
 - Switch segments to see Upcoming, Completed, Starred or a single category
-- Open **Calendar** to see a month at a glance
+- Open **Calendar** to see a month at a glance, or swipe the week strip to move a week at a time
 - Open **More** for notes, templates, Perfect Day, categories, themes and settings
 - Add the **Today** widget from your launcher's widget picker
 

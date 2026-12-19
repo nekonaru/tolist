@@ -2,6 +2,19 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.14.0
+
+Kalender kini menjaga minggumu tetap terlihat saat merencanakan bulan.
+
+### Fitur baru
+
+- **Strip minggu.** Kalender menampilkan tujuh hari dari minggu yang dipilih di atas daftar harian, masing-masing dengan huruf hari, angka tanggal dan titik tugas. Ketuk hari untuk membukanya, dan bulan ikut berpindah jika hari itu ada di bulan lain.
+- **Navigasi minggu.** Geser strip atau pakai panahnya untuk berpindah satu minggu.
+
+### Peningkatan
+
+- **Satu pilihan di mana-mana.** Mengetuk hari di grid bulan memindahkan strip ke minggu itu, dan hari yang dipilih masuk dengan pegas dan perubahan warna yang halus.
+
 ## v2.13.0
 
 Gestur kembali yang menunjukkan tujuannya, dan menyimpan pekerjaanmu jika berubah pikiran.
