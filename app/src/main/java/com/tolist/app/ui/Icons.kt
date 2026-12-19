@@ -334,4 +334,16 @@ object ToIcons {
         lineTo(8f, 12f)
         lineTo(15f, 19f)
     }
+
+    val ChevronDown: ImageVector = stroke("chevron_down") {
+        moveTo(6f, 9f)
+        lineTo(12f, 15f)
+        lineTo(18f, 9f)
+    }
+
+    val ChevronUp: ImageVector = stroke("chevron_up") {
+        moveTo(6f, 15f)
+        lineTo(12f, 9f)
+        lineTo(18f, 15f)
+    }
 }
