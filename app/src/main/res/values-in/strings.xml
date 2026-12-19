@@ -9,6 +9,9 @@
     <string name="widget_week_title">Minggu ini</string>
     <string name="widget_month_title">Bulan</string>
     <string name="widget_inspiration_title">Inspirasi harian</string>
+    <string name="widget_config_title">Tampilan widget</string>
+    <string name="widget_config_subtitle">Pilih warna aksen dan latar untuk widget ini.</string>
+    <string name="widget_background_label">Latar</string>
     <string name="settings_smart_input">Input pintar</string>
     <string name="smart_opt_dates">Baca tanggal</string>
     <string name="smart_opt_times">Baca jam</string>

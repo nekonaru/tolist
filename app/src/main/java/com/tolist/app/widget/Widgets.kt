@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
+import androidx.core.graphics.ColorUtils
 import com.tolist.app.MainActivity
 import com.tolist.app.R
 import com.tolist.app.data.TaskEntity
@@ -20,6 +21,56 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+
+private const val DEFAULT_WIDGET_ACCENT = 0xFF2563EB.toInt()
+
+/**
+ * Colors for one configured widget. Null means the widget was never
+ * configured and its layout keeps the original look.
+ */
+private data class WidgetLook(
+    val accent: Int,
+    val text: Int,
+    val body: Int,
+    val muted: Int,
+    val warning: Int,
+    val background: Int,
+)
+
+private fun lookFor(context: Context, widgetId: Int): WidgetLook? {
+    val prefs = context.getSharedPreferences(WidgetAppearance.PREFS, Context.MODE_PRIVATE)
+    val hasAccent = prefs.contains(WidgetAppearance.accentKey(widgetId))
+    val hasBackground = prefs.contains(WidgetAppearance.darkKey(widgetId))
+    if (!hasAccent && !hasBackground) return null
+    val dark = prefs.getBoolean(WidgetAppearance.darkKey(widgetId), false)
+    val saved = prefs.getInt(WidgetAppearance.accentKey(widgetId), 0)
+    val baseAccent = if (saved != 0) saved else DEFAULT_WIDGET_ACCENT
+    return WidgetLook(
+        // Blend toward white on dark backgrounds so accent text stays readable.
+        accent = if (dark) ColorUtils.blendARGB(baseAccent, android.graphics.Color.WHITE, 0.35f) else baseAccent,
+        text = if (dark) 0xFFF1F5F9.toInt() else 0xFF111827.toInt(),
+        body = if (dark) 0xFFE2E8F0.toInt() else 0xFF374151.toInt(),
+        muted = if (dark) 0xFF94A3B8.toInt() else 0xFF6B7280.toInt(),
+        warning = if (dark) 0xFFF87171.toInt() else 0xFFDC2626.toInt(),
+        background = if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg,
+    )
+}
+
+private fun RemoteViews.applyLook(
+    look: WidgetLook?,
+    rootId: Int,
+    accentIds: IntArray = IntArray(0),
+    textIds: IntArray = IntArray(0),
+    bodyIds: IntArray = IntArray(0),
+    mutedIds: IntArray = IntArray(0),
+) {
+    if (look == null) return
+    setInt(rootId, "setBackgroundResource", look.background)
+    accentIds.forEach { setTextColor(it, look.accent) }
+    textIds.forEach { setTextColor(it, look.text) }
+    bodyIds.forEach { setTextColor(it, look.body) }
+    mutedIds.forEach { setTextColor(it, look.muted) }
+}
 
 object WidgetUpdater {
     private const val PREFS = "widget_cache"
@@ -168,6 +219,12 @@ object WidgetUpdater {
         views.setOnClickPendingIntent(R.id.widget_next_root, openPending)
         views.setOnClickPendingIntent(R.id.widget_next_title, openPending)
         views.setOnClickPendingIntent(R.id.widget_next_body, openPending)
+        views.applyLook(
+            lookFor(context, widgetId),
+            rootId = R.id.widget_next_root,
+            accentIds = intArrayOf(R.id.widget_next_title),
+            bodyIds = intArrayOf(R.id.widget_next_body),
+        )
         manager.updateAppWidget(widgetId, views)
     }
 
@@ -189,6 +246,13 @@ object WidgetUpdater {
         )
         views.setOnClickPendingIntent(R.id.widget_inspiration_root, openPending)
         views.setOnClickPendingIntent(R.id.widget_inspiration_text, openPending)
+        views.applyLook(
+            lookFor(context, widgetId),
+            rootId = R.id.widget_inspiration_root,
+            accentIds = intArrayOf(R.id.widget_inspiration_title),
+            textIds = intArrayOf(R.id.widget_inspiration_text),
+            mutedIds = intArrayOf(R.id.widget_inspiration_date),
+        )
         manager.updateAppWidget(widgetId, views)
     }
 
@@ -208,8 +272,9 @@ object WidgetUpdater {
         val firstDayOffset = month.atDay(1).dayOfWeek.value - 1
         val length = month.lengthOfMonth()
         val today = LocalDate.now()
-        val highlight = context.getColor(com.tolist.app.R.color.widget_highlight)
-        val normal = context.getColor(com.tolist.app.R.color.widget_day)
+        val look = lookFor(context, widgetId)
+        val highlight = look?.accent ?: context.getColor(com.tolist.app.R.color.widget_highlight)
+        val normal = look?.body ?: context.getColor(com.tolist.app.R.color.widget_day)
         for (index in 0..41) {
             val id = context.resources.getIdentifier("month_day_$index", "id", context.packageName)
             val day = index - firstDayOffset + 1
@@ -230,6 +295,13 @@ object WidgetUpdater {
         )
         views.setOnClickPendingIntent(R.id.month_root, openPending)
         views.setOnClickPendingIntent(R.id.month_title, openPending)
+        val weekdayIds = IntArray(7) { context.resources.getIdentifier("month_weekday_$it", "id", context.packageName) }
+        views.applyLook(
+            look,
+            rootId = R.id.month_root,
+            textIds = intArrayOf(R.id.month_title),
+            mutedIds = weekdayIds,
+        )
         manager.updateAppWidget(widgetId, views)
     }
 
@@ -253,6 +325,14 @@ object WidgetUpdater {
         )
         views.setOnClickPendingIntent(R.id.widget_count_root, openPending)
         views.setOnClickPendingIntent(R.id.widget_count_number, openPending)
+        val look = lookFor(context, widgetId)
+        views.applyLook(
+            look,
+            rootId = R.id.widget_count_root,
+            accentIds = intArrayOf(R.id.widget_count_number),
+            textIds = intArrayOf(R.id.widget_count_label),
+        )
+        if (look != null) views.setTextColor(R.id.widget_count_overdue, look.warning)
         manager.updateAppWidget(widgetId, views)
     }
 
@@ -287,6 +367,13 @@ object WidgetUpdater {
         )
         views.setOnClickPendingIntent(R.id.widget_week_root, openPending)
         views.setOnClickPendingIntent(R.id.widget_week_title, openPending)
+        views.applyLook(
+            lookFor(context, widgetId),
+            rootId = R.id.widget_week_root,
+            accentIds = countIds,
+            textIds = intArrayOf(R.id.widget_week_title),
+            mutedIds = dayIds,
+        )
         manager.updateAppWidget(widgetId, views)
     }
 
@@ -312,6 +399,12 @@ object WidgetUpdater {
         views.setOnClickPendingIntent(R.id.widget_root, openPending)
         views.setOnClickPendingIntent(R.id.widget_title, openPending)
         views.setOnClickPendingIntent(R.id.widget_body, openPending)
+        views.applyLook(
+            lookFor(context, widgetId),
+            rootId = R.id.widget_root,
+            accentIds = intArrayOf(R.id.widget_title),
+            bodyIds = intArrayOf(R.id.widget_body),
+        )
         val addPending = PendingIntent.getActivity(
             context,
             1002,
@@ -332,11 +425,27 @@ object WidgetUpdater {
         )
         views.setOnClickPendingIntent(R.id.widget_quick_root, addPending)
         views.setOnClickPendingIntent(R.id.widget_quick_title, addPending)
+        views.applyLook(
+            lookFor(context, widgetId),
+            rootId = R.id.widget_quick_root,
+            accentIds = intArrayOf(R.id.widget_quick_title),
+            bodyIds = intArrayOf(R.id.widget_quick_subtitle),
+        )
         manager.updateAppWidget(widgetId, views)
     }
 }
 
-class TodayWidgetProvider : AppWidgetProvider() {
+/**
+ * Shared provider base: removes the saved look when a widget is deleted,
+ * so a later widget with a reused id starts from the default look.
+ */
+abstract class AppearanceAwareWidgetProvider : AppWidgetProvider() {
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        appWidgetIds.forEach { WidgetAppearance.delete(context, it) }
+    }
+}
+
+class TodayWidgetProvider : AppearanceAwareWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE && !WidgetUpdater.isCacheCurrent(context)) {
             val pendingResult = goAsync()
@@ -363,37 +472,37 @@ class TodayWidgetProvider : AppWidgetProvider() {
     }
 }
 
-class QuickCaptureWidgetProvider : AppWidgetProvider() {
+class QuickCaptureWidgetProvider : AppearanceAwareWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { WidgetUpdater.updateQuickWidget(context, appWidgetManager, it) }
     }
 }
 
-class CountWidgetProvider : AppWidgetProvider() {
+class CountWidgetProvider : AppearanceAwareWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { WidgetUpdater.updateCountWidget(context, appWidgetManager, it) }
     }
 }
 
-class WeekWidgetProvider : AppWidgetProvider() {
+class WeekWidgetProvider : AppearanceAwareWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { WidgetUpdater.updateWeekWidget(context, appWidgetManager, it) }
     }
 }
 
-class MonthWidgetProvider : AppWidgetProvider() {
+class MonthWidgetProvider : AppearanceAwareWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { WidgetUpdater.updateMonthWidget(context, appWidgetManager, it) }
     }
 }
 
-class InspirationWidgetProvider : AppWidgetProvider() {
+class InspirationWidgetProvider : AppearanceAwareWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { WidgetUpdater.updateInspirationWidget(context, appWidgetManager, it) }
     }
 }
 
-class NextWidgetProvider : AppWidgetProvider() {
+class NextWidgetProvider : AppearanceAwareWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { WidgetUpdater.updateNextWidget(context, appWidgetManager, it) }
     }

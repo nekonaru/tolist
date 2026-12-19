@@ -34,6 +34,12 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/widget_config_title" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="com.tolist.app.fileprovider"

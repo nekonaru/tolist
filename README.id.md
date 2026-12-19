@@ -142,6 +142,7 @@
 | **Widget bulan** | Kisi sebulan penuh dengan titik di setiap hari yang punya tugas |
 | **Widget inspirasi harian** | Kalimat pendek yang berganti setiap hari, dengan tanggal hari ini |
 | **Widget berikutnya** | Lima tugas mendatang dengan tanggal dan jamnya |
+| **Tampilan widget** | Pilih warna aksen dan latar terang atau gelap untuk setiap widget saat menambahkannya, dan ubah lagi dari opsi edit widget |
 | **Pintasan launcher** | Tugas baru dan buka Hari ini, dari tekan lama ikon, serta semat sekali ketuk ke layar utama |
 
 ### Pengingat
