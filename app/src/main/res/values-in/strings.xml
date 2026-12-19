@@ -86,7 +86,7 @@
     <string name="empty_segment_body">Tugas yang kamu tambahkan akan muncul di daftar ini.</string>
     <string name="selected_count">%1$d dipilih</string>
     <string name="delete_selected_confirm_title">Hapus tugas yang dipilih?</string>
-    <string name="delete_selected_confirm_body">Tugas yang dipilih akan dihapus. Tindakan ini tidak bisa dibatalkan.</string>
+    <string name="delete_selected_confirm_body">Tugas yang dipilih akan dihapus. Kamu bisa membatalkannya sesaat setelahnya.</string>
     <string name="calendar_empty_day">Tidak ada tugas di hari ini</string>
     <string name="calendar_add_for_day">Tambah tugas untuk hari ini</string>
     <string name="calendar_day_with_tasks">%1$s, %2$d tugas</string>
@@ -172,7 +172,7 @@
     <string name="complete_task_word">Tandai selesai</string>
     <string name="reopen_task_word">Buka kembali</string>
     <string name="delete_task_confirm_title">Hapus tugas ini?</string>
-    <string name="delete_task_confirm_body">Tugas dan subtugasnya akan dihapus. Tindakan ini tidak bisa dibatalkan.</string>
+    <string name="delete_task_confirm_body">Tugas dan subtugasnya akan dihapus. Kamu bisa membatalkannya sesaat setelahnya.</string>
     <string name="title_required">Judul wajib diisi.</string>
 
     <string name="lock_title">Aplikasi terkunci</string>
@@ -346,6 +346,12 @@
     <string name="select_word">Pilih</string>
     <string name="open_word">Buka</string>
     <string name="move_tomorrow_word">Pindah ke besok</string>
+    <string name="move_up_word">Naikkan</string>
+    <string name="move_down_word">Turunkan</string>
+    <string name="reorder_handle">Tarik untuk mengubah urutan</string>
+    <string name="undo_word">Urungkan</string>
+    <string name="task_deleted_message">Tugas dihapus</string>
+    <string name="tasks_deleted_message">%1$d tugas dihapus</string>
     <string name="recording_word">Merekam...</string>
     <string name="record_permission_denied">Izin mikrofon dibutuhkan untuk merekam suara.</string>
     <string name="record_failed">Gagal merekam. Coba lagi.</string>

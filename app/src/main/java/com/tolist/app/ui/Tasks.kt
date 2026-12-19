@@ -17,6 +17,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,20 +53,30 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -73,6 +84,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.tolist.app.R
 import com.tolist.app.data.AppSettings
 import com.tolist.app.data.CategoryEntity
@@ -82,10 +94,12 @@ import com.tolist.app.domain.ParsedTask
 import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.domain.SmartOptions
 import com.tolist.app.domain.SmartParser
+import com.tolist.app.domain.TaskOrder
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -135,6 +149,7 @@ fun TaskCard(
     onToggleComplete: () -> Unit,
     onToggleStar: () -> Unit,
     modifier: Modifier = Modifier,
+    dragHandle: Modifier? = null,
 ) {
     val subtasks by repo.subtasksOf(task.id).collectAsState(initial = emptyList())
     val doneSubs = subtasks.count { it.done }
@@ -286,6 +301,15 @@ fun TaskCard(
                         fontWeight = FontWeight.Bold,
                     )
                 }
+                if (dragHandle != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    androidx.compose.material3.Icon(
+                        imageVector = ToIcons.Menu,
+                        contentDescription = stringResource(R.string.reorder_handle),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = dragHandle.padding(5.dp),
+                    )
+                }
             }
         }
     }
@@ -301,6 +325,8 @@ private fun TaskContextSheet(
     onOpen: () -> Unit,
     onSelect: () -> Unit,
     onDelete: () -> Unit,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -398,6 +424,18 @@ private fun TaskContextSheet(
                 scope.launch { repo.moveTaskToDate(task, LocalDate.now().plusDays(1)) }
                 onDismiss()
             }
+            if (onMoveUp != null) {
+                ContextAction(label = stringResource(R.string.move_up_word), icon = ToIcons.ChevronUp) {
+                    onMoveUp()
+                    onDismiss()
+                }
+            }
+            if (onMoveDown != null) {
+                ContextAction(label = stringResource(R.string.move_down_word), icon = ToIcons.ChevronDown) {
+                    onMoveDown()
+                    onDismiss()
+                }
+            }
             ContextAction(label = stringResource(R.string.select_word), icon = ToIcons.Menu) {
                 onSelect()
                 onDismiss()
@@ -454,6 +492,7 @@ fun SwipeableTaskCard(
     onToggleStar: () -> Unit,
     onDeleteRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    dragHandle: Modifier? = null,
 ) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val state = androidx.compose.material3.rememberSwipeToDismissBoxState(
@@ -515,7 +554,59 @@ fun SwipeableTaskCard(
             onToggleComplete = onToggleComplete,
             onToggleStar = onToggleStar,
             modifier = modifier,
+            dragHandle = dragHandle,
         )
+    }
+}
+
+/**
+ * Live state for dragging one Today row up or down. The displayed order is
+ * kept here while a drag runs, row heights come from the laid out list, and
+ * the final order is written to sortOrder when the finger lifts.
+ */
+private class ReorderState {
+    private val heights = mutableMapOf<Long, Int>()
+
+    var draggingId by mutableStateOf<Long?>(null)
+        private set
+    var dragOffset by mutableFloatStateOf(0f)
+        private set
+    var order by mutableStateOf<List<Long>>(emptyList())
+        private set
+
+    fun onRowHeight(id: Long, height: Int) {
+        heights[id] = height
+    }
+
+    fun start(id: Long, currentOrder: List<Long>) {
+        if (id !in currentOrder) return
+        draggingId = id
+        order = currentOrder
+        dragOffset = 0f
+    }
+
+    fun drag(delta: Float) {
+        val id = draggingId ?: return
+        val index = order.indexOf(id)
+        if (index < 0) return
+        dragOffset += delta
+        val (target, leftover) = TaskOrder.dragTarget(order, index, dragOffset, heights)
+        if (target != index) {
+            order = order.toMutableList().also { it.add(target, it.removeAt(index)) }
+        }
+        dragOffset = leftover
+    }
+
+    fun finish(): List<Long> {
+        val result = order
+        cancel()
+        return result
+    }
+
+    fun cancel() {
+        draggingId = null
+        dragOffset = 0f
+        order = emptyList()
     }
 }
 
@@ -523,6 +614,7 @@ fun SwipeableTaskCard(
 fun TodayScreen(
     repo: ToListRepository,
     settings: AppSettings,
+    snackbarHostState: SnackbarHostState,
     onOpenTask: (Long) -> Unit,
     onAddTask: (LocalDate?) -> Unit,
     onMoreOptions: (ParsedTask) -> Unit,
@@ -542,6 +634,10 @@ fun TodayScreen(
     var pendingDelete by remember { mutableStateOf<TaskEntity?>(null) }
     var contextTask by remember { mutableStateOf<TaskEntity?>(null) }
     val today = LocalDate.now()
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val undoLabel = stringResource(R.string.undo_word)
+    val reorder = remember { ReorderState() }
 
     val searching = query.isNotBlank()
     val todayOpen = allTasks.count { !it.completed && it.dateEpochDay <= today.toEpochDay() }
@@ -562,12 +658,28 @@ fun TodayScreen(
         if (byPriority) {
             compareBy<TaskEntity> { it.completed }
                 .thenByDescending { it.priority }
-                .thenBy { if (it.timeMinutes < 0) Int.MAX_VALUE else it.timeMinutes }
+                .thenBy { TaskOrder.timeRank(it.timeMinutes) }
                 .thenBy { it.id }
         } else {
-            compareBy({ it.completed }, { if (it.timeMinutes < 0) Int.MAX_VALUE else it.timeMinutes }, { it.id })
+            // Time first, then the manual order a drag wrote, so reordering
+            // only changes the order inside one time slot.
+            compareBy<TaskEntity> { it.completed }
+                .thenBy { TaskOrder.timeRank(it.timeMinutes) }
+                .thenBy { TaskOrder.manualRank(it.sortOrder) }
+                .thenBy { it.id }
         },
     )
+
+    val currentTodayIds by rememberUpdatedState(todayList.map { it.id })
+    val shownToday = if (reorder.draggingId == null) {
+        todayList
+    } else {
+        val byId = todayList.associateBy { it.id }
+        reorder.order.mapNotNull { byId[it] }
+    }
+    // Dragging only makes sense on the plain Today list, where time order
+    // (with the manual order inside a time slot) is the sort.
+    val canReorder = filter == TaskFilter.TODAY && !searching && !byPriority && selectedIds.isEmpty()
 
     val filtered: List<TaskEntity> = when {
         searching -> allTasks.filter {
@@ -583,6 +695,42 @@ fun TodayScreen(
 
     fun toggleSelect(task: TaskEntity) {
         selectedIds = if (selectedIds.contains(task.id)) selectedIds - task.id else selectedIds + task.id
+    }
+
+    fun moveTask(task: TaskEntity, delta: Int) {
+        val index = todayList.indexOfFirst { it.id == task.id }
+        val target = index + delta
+        if (index < 0 || target !in todayList.indices) return
+        scope.launch {
+            repo.renumberSortOrder(TaskOrder.move(todayList, index, target).map { it.id })
+        }
+    }
+
+    fun deleteWithUndo(tasks: List<TaskEntity>) {
+        if (tasks.isEmpty()) return
+        val message = if (tasks.size == 1) {
+            context.getString(R.string.task_deleted_message)
+        } else {
+            context.getString(R.string.tasks_deleted_message, tasks.size)
+        }
+        scope.launch {
+            val deleted = repo.deleteTasksForUndo(tasks)
+            var restored = false
+            try {
+                val result = snackbarHostState.showSnackbar(
+                    message = message,
+                    actionLabel = undoLabel,
+                    duration = SnackbarDuration.Long,
+                )
+                restored = result == SnackbarResult.ActionPerformed
+            } finally {
+                // Runs even when the screen leaves the composition, so kept
+                // attachment files are never orphaned.
+                withContext(NonCancellable) {
+                    if (restored) repo.restoreDeletedTasks(deleted) else repo.discardDeletedTasks(deleted)
+                }
+            }
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -723,9 +871,23 @@ fun TodayScreen(
                         )
                     }
                 } else {
-                    items(todayList, key = { "today-${it.id}-${it.dateEpochDay}" }) { task ->
+                    items(shownToday, key = { "today-${it.id}-${it.dateEpochDay}" }) { task ->
+                        val dragging = reorder.draggingId == task.id
                         SwipeableTaskCard(
-                            modifier = Modifier.animateItem(),
+                            modifier = if (dragging) {
+                                Modifier
+                                    .zIndex(1f)
+                                    .graphicsLayer {
+                                        translationY = reorder.dragOffset
+                                        scaleX = 1.02f
+                                        scaleY = 1.02f
+                                    }
+                                    .onGloballyPositioned { reorder.onRowHeight(task.id, it.size.height) }
+                            } else {
+                                Modifier
+                                    .animateItem()
+                                    .onGloballyPositioned { reorder.onRowHeight(task.id, it.size.height) }
+                            },
                             repo = repo,
                             task = task,
                             category = categoryById[task.categoryId],
@@ -736,6 +898,29 @@ fun TodayScreen(
                             onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
                             onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
                             onDeleteRequest = { pendingDelete = task },
+                            dragHandle = if (canReorder) {
+                                Modifier
+                                    .size(32.dp)
+                                    .pointerInput(task.id) {
+                                        detectDragGestures(
+                                            onDragStart = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                reorder.start(task.id, currentTodayIds)
+                                            },
+                                            onDrag = { change, amount ->
+                                                change.consume()
+                                                reorder.drag(amount.y)
+                                            },
+                                            onDragEnd = {
+                                                val ids = reorder.finish()
+                                                if (ids != currentTodayIds) scope.launch { repo.renumberSortOrder(ids) }
+                                            },
+                                            onDragCancel = { reorder.cancel() },
+                                        )
+                                    }
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
@@ -787,11 +972,9 @@ fun TodayScreen(
             confirmLabel = stringResource(R.string.delete_word),
             onConfirm = {
                 val picked = allTasks.filter { selectedIds.contains(it.id) }
-                scope.launch {
-                    repo.bulkDelete(picked)
-                    selectedIds = emptySet()
-                }
+                selectedIds = emptySet()
                 confirmDeleteSelected = false
+                deleteWithUndo(picked)
             },
             onDismiss = { confirmDeleteSelected = false },
         )
@@ -799,6 +982,7 @@ fun TodayScreen(
 
     val contextValue = contextTask
     if (contextValue != null) {
+        val contextIndex = todayList.indexOfFirst { it.id == contextValue.id }
         TaskContextSheet(
             repo = repo,
             task = contextValue,
@@ -807,6 +991,12 @@ fun TodayScreen(
             onOpen = { onOpenTask(contextValue.id) },
             onSelect = { selectedIds = selectedIds + contextValue.id },
             onDelete = { pendingDelete = contextValue },
+            onMoveUp = if (byPriority || contextIndex <= 0) null else { { moveTask(contextValue, -1) } },
+            onMoveDown = if (byPriority || contextIndex < 0 || contextIndex >= todayList.lastIndex) {
+                null
+            } else {
+                { { moveTask(contextValue, 1) } }
+            },
         )
     }
 
@@ -817,8 +1007,8 @@ fun TodayScreen(
             body = stringResource(R.string.delete_task_confirm_body),
             confirmLabel = stringResource(R.string.delete_word),
             onConfirm = {
-                scope.launch { repo.deleteTask(toDelete) }
                 pendingDelete = null
+                deleteWithUndo(listOf(toDelete))
             },
             onDismiss = { pendingDelete = null },
         )

@@ -4,6 +4,7 @@ import com.tolist.app.domain.HabitLogic
 import com.tolist.app.domain.NoteChecklist
 import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.domain.SmartParser
+import com.tolist.app.domain.TaskOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -191,5 +192,35 @@ class LogicTest {
         val body = "just text"
         assertEquals(body, NoteChecklist.toggle(body, 0))
         assertEquals(body, NoteChecklist.toggle(body, 7))
+    }
+
+    @Test
+    fun taskOrderRanksKeepUntimedAndUnorderedLast() {
+        assertEquals(Int.MAX_VALUE, TaskOrder.timeRank(-1))
+        assertEquals(540, TaskOrder.timeRank(540))
+        assertEquals(Int.MAX_VALUE, TaskOrder.manualRank(0))
+        assertEquals(Int.MAX_VALUE, TaskOrder.manualRank(-2))
+        assertEquals(3, TaskOrder.manualRank(3))
+    }
+
+    @Test
+    fun taskOrderMoveShiftsOneItem() {
+        assertEquals(listOf("b", "a", "c"), TaskOrder.move(listOf("a", "b", "c"), 0, 1))
+        assertEquals(listOf("a", "c", "b"), TaskOrder.move(listOf("a", "b", "c"), 2, 1))
+        assertEquals(listOf("a", "b", "c"), TaskOrder.move(listOf("a", "b", "c"), 1, 1))
+        assertEquals(listOf("a", "b", "c"), TaskOrder.move(listOf("a", "b", "c"), 0, 9))
+        assertEquals(listOf("a", "b", "c"), TaskOrder.move(listOf("a", "b", "c"), -1, 0))
+    }
+
+    @Test
+    fun taskOrderDragTargetWalksRowHeights() {
+        val order = listOf(1L, 2L, 3L)
+        val heights = mapOf(1L to 100, 2L to 100, 3L to 100)
+        assertEquals(0 to 10f, TaskOrder.dragTarget(order, 0, 10f, heights))
+        assertEquals(1 to -40f, TaskOrder.dragTarget(order, 0, 60f, heights))
+        assertEquals(2 to -40f, TaskOrder.dragTarget(order, 0, 160f, heights))
+        assertEquals(0 to 40f, TaskOrder.dragTarget(order, 1, -60f, heights))
+        assertEquals(1 to 30f, TaskOrder.dragTarget(order, 1, 30f, emptyMap()))
+        assertEquals(0 to -20f, TaskOrder.dragTarget(order, 0, -20f, heights))
     }
 }

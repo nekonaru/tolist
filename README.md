@@ -76,7 +76,9 @@
 | **Multi-select** | Long press to select many tasks, then complete or delete them in bulk |
 | **Search** | Real-time search over titles, notes and subtask titles |
 | **Swipe actions** | Swipe right to complete a task, left to delete it with confirmation |
-| **Context sheet** | Long press for star, duplicate, share, move to tomorrow, select, open or delete |
+| **Drag to reorder** | Hold the handle on a Today task and drag it up or down. The order is saved and applies inside each time slot |
+| **Undo delete** | Deleting a task or a selection shows Undo in a snackbar, which restores it with its subtasks and attachments |
+| **Context sheet** | Long press for star, duplicate, share, move to tomorrow, move one place up or down, select, open or delete |
 | **Share and duplicate** | Send a task as text, or copy it with its subtasks and attachments |
 
 ### Views
@@ -269,6 +271,8 @@ The result is at `app/build/outputs/apk/debug/app-debug.apk`.
 
 - Tap the circle on a task to complete it. Repeating tasks move to their next occurrence
 - Long press a task for multi-select, then complete or delete many at once
+- Hold the handle on a Today task to drag it into a new order, or use Move up and Move down in the context sheet
+- After a delete, tap Undo in the snackbar to bring the task back with its subtasks and attachments
 - Tap a task to edit it, add subtasks, or start a focus session for it
 - Switch segments to see Upcoming, Completed, Starred or a single category
 - Open **Calendar** to see a month at a glance
