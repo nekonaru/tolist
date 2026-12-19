@@ -338,7 +338,10 @@ fun TaskEditorScreen(
 
                 SectionTitle(stringResource(R.string.field_date))
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
                     AppChip(stringResource(R.string.today_word), date == LocalDate.now(), { date = LocalDate.now() })
                     Spacer(modifier = Modifier.width(8.dp))
                     AppChip(stringResource(R.string.tomorrow_word), date == LocalDate.now().plusDays(1), {
@@ -351,7 +354,10 @@ fun TaskEditorScreen(
 
                 SectionTitle(stringResource(R.string.field_time))
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
                     AppChip(stringResource(R.string.field_no_time), !hasTime, { hasTime = false })
                     Spacer(modifier = Modifier.width(8.dp))
                     TimePickButton(
@@ -367,7 +373,10 @@ fun TaskEditorScreen(
 
                 SectionTitle(stringResource(R.string.field_deadline))
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
                     AppChip(stringResource(R.string.field_no_deadline), !hasDeadline, { hasDeadline = false })
                     Spacer(modifier = Modifier.width(8.dp))
                     if (!hasDeadline) {
@@ -449,7 +458,10 @@ fun TaskEditorScreen(
                 }
                 if (repeatType != "NONE" && repeatType != "CUSTOM") {
                     Spacer(modifier = Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    ) {
                         Text(stringResource(R.string.field_every))
                         Spacer(modifier = Modifier.width(10.dp))
                         OutlinedButton(onClick = { repeatInterval = (repeatInterval - 1).coerceAtLeast(1) }) { Text("-") }
@@ -497,6 +509,7 @@ fun TaskEditorScreen(
                         completed = draft.done,
                         color = MaterialTheme.colorScheme.primary,
                         onClick = { subs[index] = draft.copy(done = !draft.done) },
+                        label = draft.title.ifBlank { stringResource(R.string.complete_task_word) },
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     OutlinedTextField(
@@ -505,7 +518,12 @@ fun TaskEditorScreen(
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { subs.removeAt(index) }) { Text("×") }
+                    TextButton(onClick = { subs.removeAt(index) }) {
+                        androidx.compose.material3.Icon(
+                            imageVector = ToIcons.Close,
+                            contentDescription = stringResource(R.string.delete_word),
+                        )
+                    }
                 }
             }
             item {
@@ -551,13 +569,13 @@ fun TaskEditorScreen(
                         }) {
                             androidx.compose.material3.Icon(
                                 imageVector = ToIcons.Close,
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.remove_attachment),
                                 tint = MaterialTheme.colorScheme.error,
                             )
                         }
                     }
                 }
-                Row {
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     OutlinedButton(onClick = { imageLauncher.launch(arrayOf("image/*")) }) {
                         Text(stringResource(R.string.attach_image))
                     }

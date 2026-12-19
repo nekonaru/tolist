@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,6 +59,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -187,7 +190,12 @@ fun HabitsScreen(repo: ToListRepository) {
                             TextButton(onClick = {
                                 editing = habit
                                 showDialog = true
-                            }) { Text("✎") }
+                            }) {
+                                Icon(
+                                    imageVector = ToIcons.Edit,
+                                    contentDescription = stringResource(R.string.edit_habit),
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -260,13 +268,15 @@ private fun HabitWeekRow(
         (0..6).forEach { offset ->
             val day = weekStart.plusDays(offset.toLong())
             val done = doneDays.contains(day)
+            val doneLabel = stringResource(R.string.habit_day_done, formatDate(day))
+            val notDoneLabel = stringResource(R.string.habit_day_not_done, formatDate(day))
             Column(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .defaultMinSize(minWidth = 34.dp, minHeight = 34.dp)
                         .clip(CircleShape)
                         .background(
                             if (done) color
@@ -277,11 +287,27 @@ private fun HabitWeekRow(
                             if (day == today) MaterialTheme.colorScheme.primary else Color.Transparent,
                             CircleShape,
                         )
-                        .clickable { onToggle(day) },
+                        .semantics {
+                            contentDescription = if (done) {
+                                doneLabel
+                            } else {
+                                notDoneLabel
+                            }
+                        }
+                        .toggleable(
+                            value = done,
+                            role = Role.Checkbox,
+                            onValueChange = { onToggle(day) },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (done) {
-                        Text("✓", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            text = "✓",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(3.dp))
@@ -522,16 +548,17 @@ private fun HabitMilestoneDialog(streak: Int, onDismiss: () -> Unit) {
             ) {
                 Box(
                     modifier = Modifier
-                        .size(96.dp)
+                        .defaultMinSize(minWidth = 96.dp, minHeight = 96.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(72.dp)
+                            .defaultMinSize(minWidth = 72.dp, minHeight = 72.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
+                            .background(MaterialTheme.colorScheme.primary)
+                            .padding(8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -1062,7 +1089,7 @@ fun FocusScreen(
                         TextButton(onClick = { scope.launch { repo.deleteFocusSession(session.id) } }) {
                             androidx.compose.material3.Icon(
                                 imageVector = ToIcons.Close,
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.delete_word),
                                 tint = MaterialTheme.colorScheme.error,
                             )
                         }
@@ -1083,8 +1110,11 @@ private fun FocusRing(progress: Float, remainingText: String, active: Boolean, m
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
     val track = MaterialTheme.colorScheme.surfaceVariant
-    Box(modifier = modifier.size(240.dp), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier.defaultMinSize(minWidth = 240.dp, minHeight = 240.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(modifier = Modifier.matchParentSize()) {
             val stroke = 14.dp.toPx()
             val inset = stroke / 2f
             val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
@@ -1115,12 +1145,16 @@ private fun FocusRing(progress: Float, remainingText: String, active: Boolean, m
                 )
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
             Text(
                 text = remainingText,
                 style = MaterialTheme.typography.displayMedium,
                 fontWeight = FontWeight.Bold,
                 color = primary,
+                maxLines = 1,
             )
             if (active) {
                 Text(
@@ -1135,19 +1169,24 @@ private fun FocusRing(progress: Float, remainingText: String, active: Boolean, m
 
 @Composable
 private fun FocusBreathingGlow(modifier: Modifier = Modifier) {
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "focusBreath")
-    val breath by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = androidx.compose.animation.core.tween(
-                durationMillis = 2600,
-                easing = Motion.StandardEasing,
+    val breath = if (rememberMotionEnabled()) {
+        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "focusBreath")
+        val animated by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = androidx.compose.animation.core.tween(
+                    durationMillis = 2600,
+                    easing = Motion.StandardEasing,
+                ),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
             ),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
-        ),
-        label = "focusBreathValue",
-    )
+            label = "focusBreathValue",
+        )
+        animated
+    } else {
+        0f
+    }
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
     androidx.compose.foundation.Canvas(modifier = modifier) {
@@ -1299,7 +1338,7 @@ private fun RoutineRow(title: String, done: Boolean, onToggle: () -> Unit, onDel
         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CircleCheck(completed = done, color = MaterialTheme.colorScheme.primary, onClick = onToggle)
+        CircleCheck(completed = done, color = MaterialTheme.colorScheme.primary, onClick = onToggle, label = title)
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = title,
@@ -1307,7 +1346,13 @@ private fun RoutineRow(title: String, done: Boolean, onToggle: () -> Unit, onDel
             style = MaterialTheme.typography.bodyLarge,
             color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         )
-        TextButton(onClick = onDelete) { Text("×", color = MaterialTheme.colorScheme.error) }
+        TextButton(onClick = onDelete) {
+            Icon(
+                imageVector = ToIcons.Close,
+                contentDescription = stringResource(R.string.delete_word),
+                tint = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }
 
@@ -1626,7 +1671,12 @@ fun TemplatesScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f),
                             )
-                            TextButton(onClick = { onOpenEditor(template.id) }) { Text("✎") }
+                            TextButton(onClick = { onOpenEditor(template.id) }) {
+                                Icon(
+                                    imageVector = ToIcons.Edit,
+                                    contentDescription = stringResource(R.string.edit_template),
+                                )
+                            }
                         }
                         if (template.notes.isNotBlank()) {
                             Text(
@@ -1744,7 +1794,7 @@ fun TemplateEditorScreen(repo: ToListRepository, templateId: Long, onBack: () ->
                 Spacer(modifier = Modifier.height(16.dp))
                 SectionTitle(stringResource(R.string.field_priority))
                 Spacer(modifier = Modifier.height(8.dp))
-                Row {
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     listOf(0, 1, 2, 3).forEachIndexed { index, value ->
                         if (index > 0) Spacer(modifier = Modifier.width(8.dp))
                         AppChip(priorityLabel(value), priority == value, { priority = value }, dotColor = priorityColor(value))

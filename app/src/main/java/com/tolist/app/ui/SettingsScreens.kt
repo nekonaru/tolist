@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -169,7 +172,7 @@ fun ThemesScreen(repo: ToListRepository, settings: AppSettings, onBack: () -> Un
             ScreenHeader(title = stringResource(R.string.themes_title), onBack = onBack)
             SectionTitle(stringResource(R.string.dark_mode_label))
             Spacer(modifier = Modifier.height(8.dp))
-            Row {
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 AppChip(stringResource(R.string.dark_system), settings.darkMode == "SYSTEM", {
                     scope.launch { repo.prefs.setDarkMode("SYSTEM") }
                 })
@@ -387,7 +390,7 @@ private fun CustomThemeDialog(repo: ToListRepository, settings: AppSettings, onD
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .heightIn(min = 52.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(primary)),
                     contentAlignment = Alignment.CenterStart,
@@ -416,11 +419,9 @@ private fun CustomThemeDialog(repo: ToListRepository, settings: AppSettings, onD
 
 @Composable
 private fun SettingsRow(title: String, subtitle: String? = null, trailing: @Composable (() -> Unit)? = null) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val titleBlock: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier = modifier) {
             Text(text = title, style = MaterialTheme.typography.bodyLarge)
             if (!subtitle.isNullOrBlank()) {
                 Text(
@@ -430,7 +431,20 @@ private fun SettingsRow(title: String, subtitle: String? = null, trailing: @Comp
                 )
             }
         }
-        if (trailing != null) trailing()
+    }
+    if (trailing != null && fontScale >= 1.3f) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            titleBlock(Modifier.fillMaxWidth())
+            Box(modifier = Modifier.padding(top = 6.dp)) { trailing() }
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            titleBlock(Modifier.weight(1f))
+            if (trailing != null) trailing()
+        }
     }
 }
 
@@ -440,6 +454,15 @@ private fun SettingsCard(content: @Composable () -> Unit) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
             content()
         }
+    }
+}
+
+private data class SettingsSearchEntry(val title: String, val keywords: List<String>) {
+    fun matches(query: String): Boolean {
+        val clean = query.trim()
+        if (clean.isEmpty()) return true
+        return title.contains(clean, ignoreCase = true) ||
+            keywords.any { it.contains(clean, ignoreCase = true) }
     }
 }
 
@@ -473,6 +496,7 @@ fun SettingsScreen(
     var showLicenses by remember { mutableStateOf(false) }
     var showRecord by remember { mutableStateOf(false) }
     var expandedFaq by remember { mutableIntStateOf(-1) }
+    var searchQuery by remember { mutableStateOf("") }
 
     val exactAllowed = remember(resumeTick) { ReminderScheduler.canScheduleExact(context) }
     val notifGranted = remember(resumeTick) {
@@ -552,9 +576,126 @@ fun SettingsScreen(
         R.string.faq_q3 to R.string.faq_a3,
         R.string.faq_q4 to R.string.faq_a4,
     )
+    val appearanceEntry = SettingsSearchEntry(
+        title = stringResource(R.string.settings_appearance),
+        keywords = listOf(
+            stringResource(R.string.more_themes),
+            stringResource(R.string.themes_title),
+            stringResource(R.string.dark_mode_label),
+            stringResource(R.string.settings_language),
+            stringResource(R.string.pin_shortcut_label),
+            stringResource(R.string.show_completed_label),
+            stringResource(R.string.amoled_label),
+            "theme", "tema", "dark", "gelap", "light", "terang", "language", "bahasa",
+            "pin", "shortcut", "pintasan", "amoled", "completed", "selesai",
+        ),
+    )
+    val smartEntry = SettingsSearchEntry(
+        title = stringResource(R.string.settings_smart_input),
+        keywords = listOf(
+            stringResource(R.string.smart_opt_dates),
+            stringResource(R.string.smart_opt_times),
+            stringResource(R.string.smart_opt_categories),
+            stringResource(R.string.smart_opt_priority),
+            stringResource(R.string.smart_opt_repeat),
+            "smart", "parser", "pintar", "date", "tanggal", "time", "jam",
+            "category", "kategori", "priority", "prioritas", "repeat", "ulang",
+        ),
+    )
+    val remindersEntry = SettingsSearchEntry(
+        title = stringResource(R.string.settings_reminders),
+        keywords = listOf(
+            stringResource(R.string.snooze_label),
+            stringResource(R.string.alarm_sound_label),
+            stringResource(R.string.record_sound_label),
+            stringResource(R.string.notification_sound_label),
+            stringResource(R.string.exact_alarm_title),
+            stringResource(R.string.notif_perm_title),
+            "alarm", "sound", "suara", "snooze", "tunda", "notification", "notifikasi",
+            "permission", "izin", "record", "rekam",
+        ),
+    )
+    val lockEntry = SettingsSearchEntry(
+        title = stringResource(R.string.settings_lock),
+        keywords = listOf(
+            stringResource(R.string.lock_set),
+            stringResource(R.string.lock_change),
+            stringResource(R.string.lock_remove),
+            "pin", "lock", "kunci", "sandi", "password",
+        ),
+    )
+    val calendarEntry = SettingsSearchEntry(
+        title = stringResource(R.string.settings_calendar),
+        keywords = listOf(
+            stringResource(R.string.calendar_sync_label),
+            stringResource(R.string.calendar_sync_body),
+            "calendar", "kalender", "sync", "sinkron", "agenda",
+        ),
+    )
+    val backupEntry = SettingsSearchEntry(
+        title = stringResource(R.string.settings_backup),
+        keywords = listOf(
+            stringResource(R.string.export_backup),
+            stringResource(R.string.import_backup),
+            "backup", "cadangan", "export", "ekspor", "import", "impor",
+            "restore", "pulihkan", "zip",
+        ),
+    )
+    val dataEntry = SettingsSearchEntry(
+        title = stringResource(R.string.settings_danger),
+        keywords = listOf(
+            stringResource(R.string.delete_completed_word),
+            stringResource(R.string.delete_all_data),
+            "delete", "hapus", "reset", "clear", "bersihkan", "data",
+        ),
+    )
+    val aboutEntry = SettingsSearchEntry(
+        title = stringResource(R.string.settings_about),
+        keywords = listOf(
+            stringResource(R.string.about_version),
+            stringResource(R.string.battery_title),
+            stringResource(R.string.licenses_word),
+            "version", "versi", "battery", "baterai", "license", "lisensi",
+            "about", "tentang",
+        ),
+    )
+    val faqEntry = SettingsSearchEntry(
+        title = stringResource(R.string.faq_title),
+        keywords = faqPairs.flatMap { (question, answer) ->
+            listOf(stringResource(question), stringResource(answer))
+        } + listOf("faq", "help", "bantuan", "question", "pertanyaan"),
+    )
+    val anySearchMatch = listOf(
+        appearanceEntry,
+        smartEntry,
+        remindersEntry,
+        lockEntry,
+        calendarEntry,
+        backupEntry,
+        dataEntry,
+        aboutEntry,
+        faqEntry,
+    ).any { it.matches(searchQuery) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(title = stringResource(R.string.settings_title), onBack = onBack)
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text(stringResource(R.string.settings_search_hint)) },
+            leadingIcon = { Icon(imageVector = ToIcons.Search, contentDescription = null) },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(imageVector = ToIcons.Close, contentDescription = stringResource(R.string.clear_word))
+                    }
+                }
+            },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+        )
         LazyColumn(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
             item {
                 if (message.isNotEmpty()) {
@@ -566,164 +707,312 @@ fun SettingsScreen(
                     )
                 }
 
-                SectionTitle(stringResource(R.string.settings_appearance))
-                Spacer(modifier = Modifier.height(8.dp))
-                SettingsCard {
-                    SettingsRow(
-                        title = stringResource(R.string.more_themes),
-                        subtitle = Skins.byId(settings.skinId).displayName,
-                    ) {
-                        TextButton(onClick = onOpenThemes) { Text(stringResource(R.string.choose_word)) }
-                    }
-                    SettingsRow(title = stringResource(R.string.dark_mode_label)) {
-                        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                            AppChip(stringResource(R.string.dark_system), settings.darkMode == "SYSTEM", {
-                                scope.launch { repo.prefs.setDarkMode("SYSTEM") }
-                            })
-                            Spacer(modifier = Modifier.width(6.dp))
-                            AppChip(stringResource(R.string.dark_light), settings.darkMode == "LIGHT", {
-                                scope.launch { repo.prefs.setDarkMode("LIGHT") }
-                            })
-                            Spacer(modifier = Modifier.width(6.dp))
-                            AppChip(stringResource(R.string.dark_dark), settings.darkMode == "DARK", {
-                                scope.launch { repo.prefs.setDarkMode("DARK") }
-                            })
+                if (appearanceEntry.matches(searchQuery)) {
+                    SectionTitle(stringResource(R.string.settings_appearance))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SettingsCard {
+                        SettingsRow(
+                            title = stringResource(R.string.more_themes),
+                            subtitle = Skins.byId(settings.skinId).displayName,
+                        ) {
+                            TextButton(onClick = onOpenThemes) { Text(stringResource(R.string.choose_word)) }
+                        }
+                        SettingsRow(title = stringResource(R.string.dark_mode_label)) {
+                            Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                AppChip(stringResource(R.string.dark_system), settings.darkMode == "SYSTEM", {
+                                    scope.launch { repo.prefs.setDarkMode("SYSTEM") }
+                                })
+                                Spacer(modifier = Modifier.width(6.dp))
+                                AppChip(stringResource(R.string.dark_light), settings.darkMode == "LIGHT", {
+                                    scope.launch { repo.prefs.setDarkMode("LIGHT") }
+                                })
+                                Spacer(modifier = Modifier.width(6.dp))
+                                AppChip(stringResource(R.string.dark_dark), settings.darkMode == "DARK", {
+                                    scope.launch { repo.prefs.setDarkMode("DARK") }
+                                })
+                            }
+                        }
+                        SettingsRow(title = stringResource(R.string.settings_language)) {
+                            val currentLanguage = remember(resumeTick) { LanguagePrefs.current(context) }
+                            Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                listOf("SYSTEM" to R.string.lang_system, "EN" to R.string.lang_english, "ID" to R.string.lang_indonesian)
+                                    .forEachIndexed { index, (value, labelRes) ->
+                                        if (index > 0) Spacer(modifier = Modifier.width(6.dp))
+                                        AppChip(stringResource(labelRes), currentLanguage == value, {
+                                            if (currentLanguage != value) {
+                                                LanguagePrefs.set(context, value)
+                                                (context as? Activity)?.recreate()
+                                            }
+                                        })
+                                    }
+                            }
+                        }
+                        SettingsRow(
+                            title = stringResource(R.string.pin_shortcut_label),
+                            subtitle = stringResource(R.string.pin_shortcut_body),
+                        ) {
+                            TextButton(onClick = {
+                                val shortcut = androidx.core.content.pm.ShortcutInfoCompat.Builder(context, "open_today_pin")
+                                    .setShortLabel(context.getString(R.string.shortcut_today_short))
+                                    .setLongLabel(context.getString(R.string.shortcut_today_long))
+                                    .setIcon(
+                                        androidx.core.graphics.drawable.IconCompat.createWithResource(
+                                            context,
+                                            R.mipmap.ic_launcher,
+                                        ),
+                                    )
+                                    .setIntent(
+                                        Intent(context, com.tolist.app.MainActivity::class.java)
+                                            .setAction(Intent.ACTION_VIEW),
+                                    )
+                                    .build()
+                                androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
+                            }) { Text(stringResource(R.string.pin_word)) }
+                        }
+                        SettingsRow(title = stringResource(R.string.show_completed_label)) {
+                            Switch(
+                                checked = settings.showCompletedOnToday,
+                                onCheckedChange = { value -> scope.launch { repo.prefs.setShowCompletedOnToday(value) } },
+                            )
                         }
                     }
-                    SettingsRow(title = stringResource(R.string.settings_language)) {
-                        val currentLanguage = remember(resumeTick) { LanguagePrefs.current(context) }
-                        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                            listOf("SYSTEM" to R.string.lang_system, "EN" to R.string.lang_english, "ID" to R.string.lang_indonesian)
-                                .forEachIndexed { index, (value, labelRes) ->
+
+                    SettingsCard {
+                        SettingsRow(title = stringResource(R.string.amoled_label), subtitle = stringResource(R.string.amoled_body)) {
+                            Switch(
+                                checked = settings.amoled,
+                                onCheckedChange = { value -> scope.launch { repo.prefs.setAmoled(value) } },
+                            )
+                        }
+                    }
+                }
+
+                if (smartEntry.matches(searchQuery)) {
+                    SectionTitle(stringResource(R.string.settings_smart_input))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SettingsCard {
+                        SettingsRow(title = stringResource(R.string.smart_opt_dates)) {
+                            Switch(
+                                checked = settings.smartDates,
+                                onCheckedChange = { value -> scope.launch { repo.prefs.setSmartDates(value) } },
+                            )
+                        }
+                        SettingsRow(title = stringResource(R.string.smart_opt_times)) {
+                            Switch(
+                                checked = settings.smartTimes,
+                                onCheckedChange = { value -> scope.launch { repo.prefs.setSmartTimes(value) } },
+                            )
+                        }
+                        SettingsRow(title = stringResource(R.string.smart_opt_categories)) {
+                            Switch(
+                                checked = settings.smartCategories,
+                                onCheckedChange = { value -> scope.launch { repo.prefs.setSmartCategories(value) } },
+                            )
+                        }
+                        SettingsRow(title = stringResource(R.string.smart_opt_priority)) {
+                            Switch(
+                                checked = settings.smartPriority,
+                                onCheckedChange = { value -> scope.launch { repo.prefs.setSmartPriority(value) } },
+                            )
+                        }
+                        SettingsRow(title = stringResource(R.string.smart_opt_repeat)) {
+                            Switch(
+                                checked = settings.smartRepeat,
+                                onCheckedChange = { value -> scope.launch { repo.prefs.setSmartRepeat(value) } },
+                            )
+                        }
+                    }
+                }
+
+                if (remindersEntry.matches(searchQuery)) {
+                    SectionTitle(stringResource(R.string.settings_reminders))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SettingsCard {
+                        SettingsRow(title = stringResource(R.string.snooze_label)) {
+                            Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                listOf(5, 10, 15, 30, 60).forEachIndexed { index, value ->
                                     if (index > 0) Spacer(modifier = Modifier.width(6.dp))
-                                    AppChip(stringResource(labelRes), currentLanguage == value, {
-                                        if (currentLanguage != value) {
-                                            LanguagePrefs.set(context, value)
-                                            (context as? Activity)?.recreate()
-                                        }
-                                    })
+                                    AppChip(
+                                        text = stringResource(R.string.rem_minutes, value).substringBefore(" "),
+                                        selected = settings.snoozeMinutes == value,
+                                        onClick = { scope.launch { repo.prefs.setSnoozeMinutes(value) } },
+                                    )
                                 }
+                            }
                         }
-                    }
-                    SettingsRow(
-                        title = stringResource(R.string.pin_shortcut_label),
-                        subtitle = stringResource(R.string.pin_shortcut_body),
-                    ) {
-                        TextButton(onClick = {
-                            val shortcut = androidx.core.content.pm.ShortcutInfoCompat.Builder(context, "open_today_pin")
-                                .setShortLabel(context.getString(R.string.shortcut_today_short))
-                                .setLongLabel(context.getString(R.string.shortcut_today_long))
-                                .setIcon(
-                                    androidx.core.graphics.drawable.IconCompat.createWithResource(
-                                        context,
-                                        R.mipmap.ic_launcher,
-                                    ),
-                                )
-                                .setIntent(
-                                    Intent(context, com.tolist.app.MainActivity::class.java)
-                                        .setAction(Intent.ACTION_VIEW),
-                                )
-                                .build()
-                            androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
-                        }) { Text(stringResource(R.string.pin_word)) }
-                    }
-                    SettingsRow(title = stringResource(R.string.show_completed_label)) {
-                        Switch(
-                            checked = settings.showCompletedOnToday,
-                            onCheckedChange = { value -> scope.launch { repo.prefs.setShowCompletedOnToday(value) } },
-                        )
-                    }
-                }
-
-                SettingsCard {
-                    SettingsRow(title = stringResource(R.string.amoled_label), subtitle = stringResource(R.string.amoled_body)) {
-                        Switch(
-                            checked = settings.amoled,
-                            onCheckedChange = { value -> scope.launch { repo.prefs.setAmoled(value) } },
-                        )
-                    }
-                }
-
-                SectionTitle(stringResource(R.string.settings_smart_input))
-                Spacer(modifier = Modifier.height(8.dp))
-                SettingsCard {
-                    SettingsRow(title = stringResource(R.string.smart_opt_dates)) {
-                        Switch(
-                            checked = settings.smartDates,
-                            onCheckedChange = { value -> scope.launch { repo.prefs.setSmartDates(value) } },
-                        )
-                    }
-                    SettingsRow(title = stringResource(R.string.smart_opt_times)) {
-                        Switch(
-                            checked = settings.smartTimes,
-                            onCheckedChange = { value -> scope.launch { repo.prefs.setSmartTimes(value) } },
-                        )
-                    }
-                    SettingsRow(title = stringResource(R.string.smart_opt_categories)) {
-                        Switch(
-                            checked = settings.smartCategories,
-                            onCheckedChange = { value -> scope.launch { repo.prefs.setSmartCategories(value) } },
-                        )
-                    }
-                    SettingsRow(title = stringResource(R.string.smart_opt_priority)) {
-                        Switch(
-                            checked = settings.smartPriority,
-                            onCheckedChange = { value -> scope.launch { repo.prefs.setSmartPriority(value) } },
-                        )
-                    }
-                    SettingsRow(title = stringResource(R.string.smart_opt_repeat)) {
-                        Switch(
-                            checked = settings.smartRepeat,
-                            onCheckedChange = { value -> scope.launch { repo.prefs.setSmartRepeat(value) } },
-                        )
-                    }
-                }
-
-                SectionTitle(stringResource(R.string.settings_reminders))
-                Spacer(modifier = Modifier.height(8.dp))
-                SettingsCard {
-                    SettingsRow(title = stringResource(R.string.snooze_label)) {
-                        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                            listOf(5, 10, 15, 30, 60).forEachIndexed { index, value ->
-                                if (index > 0) Spacer(modifier = Modifier.width(6.dp))
-                                AppChip(
-                                    text = stringResource(R.string.rem_minutes, value).substringBefore(" "),
-                                    selected = settings.snoozeMinutes == value,
-                                    onClick = { scope.launch { repo.prefs.setSnoozeMinutes(value) } },
-                                )
+                        SettingsRow(
+                            title = stringResource(R.string.alarm_sound_label),
+                            subtitle = soundDisplayName(context, settings.alarmSoundUri, RingtoneManager.TYPE_ALARM),
+                        ) {
+                            TextButton(onClick = {
+                                launchSoundPicker(RingtoneManager.TYPE_ALARM, settings.alarmSoundUri, R.string.alarm_sound_label)
+                            }) { Text(stringResource(R.string.choose_word)) }
+                        }
+                        SettingsRow(title = stringResource(R.string.record_sound_label)) {
+                            TextButton(onClick = { showRecord = true }) { Text(stringResource(R.string.record_word)) }
+                        }
+                        SettingsRow(
+                            title = stringResource(R.string.notification_sound_label),
+                            subtitle = soundDisplayName(context, settings.notificationSoundUri, RingtoneManager.TYPE_NOTIFICATION),
+                        ) {
+                            TextButton(onClick = {
+                                launchSoundPicker(RingtoneManager.TYPE_NOTIFICATION, settings.notificationSoundUri, R.string.notification_sound_label)
+                            }) { Text(stringResource(R.string.choose_word)) }
+                        }
+                        if (!exactAllowed) {
+                            SettingsRow(
+                                title = stringResource(R.string.exact_alarm_title),
+                                subtitle = stringResource(R.string.exact_alarm_body),
+                            ) {
+                                TextButton(onClick = {
+                                    try {
+                                        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                            data = Uri.parse("package:" + context.packageName)
+                                        }
+                                        context.startActivity(intent)
+                                    } catch (e: Exception) {
+                                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                            data = Uri.parse("package:" + context.packageName)
+                                        })
+                                    }
+                                }) { Text(stringResource(R.string.open_settings_word)) }
+                            }
+                        }
+                        if (!notifGranted) {
+                            SettingsRow(
+                                title = stringResource(R.string.notif_perm_title),
+                                subtitle = stringResource(R.string.notif_perm_body),
+                            ) {
+                                TextButton(onClick = {
+                                    val activity = context as? Activity
+                                    val permanentlyDenied = notifRequested &&
+                                        activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == false
+                                    if (permanentlyDenied) {
+                                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                            data = Uri.parse("package:" + context.packageName)
+                                        })
+                                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                }) { Text(stringResource(R.string.allow_word)) }
                             }
                         }
                     }
-                    SettingsRow(
-                        title = stringResource(R.string.alarm_sound_label),
-                        subtitle = soundDisplayName(context, settings.alarmSoundUri, RingtoneManager.TYPE_ALARM),
-                    ) {
-                        TextButton(onClick = {
-                            launchSoundPicker(RingtoneManager.TYPE_ALARM, settings.alarmSoundUri, R.string.alarm_sound_label)
-                        }) { Text(stringResource(R.string.choose_word)) }
+                }
+
+                if (lockEntry.matches(searchQuery)) {
+                    SectionTitle(stringResource(R.string.settings_lock))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SettingsCard {
+                        if (settings.pinHash.isBlank()) {
+                            SettingsRow(title = stringResource(R.string.lock_set)) {
+                                TextButton(onClick = { showPinDialog = true }) { Text(stringResource(R.string.choose_word)) }
+                            }
+                        } else {
+                            SettingsRow(title = stringResource(R.string.lock_change)) {
+                                TextButton(onClick = { showPinDialog = true }) { Text(stringResource(R.string.choose_word)) }
+                            }
+                            SettingsRow(title = stringResource(R.string.lock_remove)) {
+                                TextButton(onClick = { confirmRemovePin = true }) {
+                                    Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
                     }
-                    SettingsRow(title = stringResource(R.string.record_sound_label)) {
-                        TextButton(onClick = { showRecord = true }) { Text(stringResource(R.string.record_word)) }
-                    }
-                    SettingsRow(
-                        title = stringResource(R.string.notification_sound_label),
-                        subtitle = soundDisplayName(context, settings.notificationSoundUri, RingtoneManager.TYPE_NOTIFICATION),
-                    ) {
-                        TextButton(onClick = {
-                            launchSoundPicker(RingtoneManager.TYPE_NOTIFICATION, settings.notificationSoundUri, R.string.notification_sound_label)
-                        }) { Text(stringResource(R.string.choose_word)) }
-                    }
-                    if (!exactAllowed) {
+                }
+
+                if (calendarEntry.matches(searchQuery)) {
+                    SectionTitle(stringResource(R.string.settings_calendar))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SettingsCard {
                         SettingsRow(
-                            title = stringResource(R.string.exact_alarm_title),
-                            subtitle = stringResource(R.string.exact_alarm_body),
+                            title = stringResource(R.string.calendar_sync_label),
+                            subtitle = stringResource(R.string.calendar_sync_body),
                         ) {
+                            Switch(
+                                checked = settings.calendarSync,
+                                onCheckedChange = { enabled ->
+                                    if (enabled) {
+                                        val readGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+                                        val writeGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+                                        if (readGranted && writeGranted) {
+                                            scope.launch {
+                                                repo.prefs.setCalendarSync(true)
+                                                repo.backfillCalendarEvents()
+                                            }
+                                        } else {
+                                            calendarPermLauncher.launch(
+                                                arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR),
+                                            )
+                                        }
+                                    } else {
+                                        scope.launch {
+                                            repo.prefs.setCalendarSync(false)
+                                            repo.removeAllCalendarEvents()
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+
+                if (backupEntry.matches(searchQuery)) {
+                    SectionTitle(stringResource(R.string.settings_backup))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SettingsCard {
+                        SettingsRow(title = stringResource(R.string.export_backup), subtitle = stringResource(R.string.export_backup_body)) {
+                            TextButton(onClick = {
+                                scope.launch {
+                                    try {
+                                        val file = repo.exportBackupFile()
+                                        val uri = FileProvider.getUriForFile(context, "com.tolist.app.fileprovider", file)
+                                        val intent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "application/zip"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(Intent.createChooser(intent, context.getString(R.string.export_backup)))
+                                    } catch (e: Exception) {
+                                        message = context.getString(R.string.export_failed)
+                                    }
+                                }
+                            }) { Text(stringResource(R.string.choose_word)) }
+                        }
+                        SettingsRow(title = stringResource(R.string.import_backup), subtitle = stringResource(R.string.import_backup_body)) {
+                            TextButton(onClick = {
+                                importLauncher.launch(arrayOf("*/*"))
+                            }) { Text(stringResource(R.string.choose_word)) }
+                        }
+                    }
+                }
+
+                if (dataEntry.matches(searchQuery)) {
+                    SectionTitle(stringResource(R.string.settings_danger))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SettingsCard {
+                        SettingsRow(title = stringResource(R.string.delete_completed_word)) {
+                            TextButton(onClick = { confirmDeleteCompleted = true }) {
+                                Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        SettingsRow(title = stringResource(R.string.delete_all_data)) {
+                            TextButton(onClick = { confirmDeleteAll = true }) {
+                                Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+
+                if (aboutEntry.matches(searchQuery)) {
+                    SectionTitle(stringResource(R.string.settings_about))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SettingsCard {
+                        SettingsRow(title = stringResource(R.string.about_version), subtitle = versionName)
+                        SettingsRow(title = stringResource(R.string.battery_title), subtitle = stringResource(R.string.battery_body)) {
                             TextButton(onClick = {
                                 try {
-                                    val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                                        data = Uri.parse("package:" + context.packageName)
-                                    }
-                                    context.startActivity(intent)
+                                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                                 } catch (e: Exception) {
                                     context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                                         data = Uri.parse("package:" + context.packageName)
@@ -731,167 +1020,47 @@ fun SettingsScreen(
                                 }
                             }) { Text(stringResource(R.string.open_settings_word)) }
                         }
-                    }
-                    if (!notifGranted) {
-                        SettingsRow(
-                            title = stringResource(R.string.notif_perm_title),
-                            subtitle = stringResource(R.string.notif_perm_body),
-                        ) {
-                            TextButton(onClick = {
-                                val activity = context as? Activity
-                                val permanentlyDenied = notifRequested &&
-                                    activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == false
-                                if (permanentlyDenied) {
-                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                        data = Uri.parse("package:" + context.packageName)
-                                    })
-                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            }) { Text(stringResource(R.string.allow_word)) }
+                        SettingsRow(title = stringResource(R.string.licenses_word)) {
+                            TextButton(onClick = { showLicenses = true }) { Text(stringResource(R.string.choose_word)) }
                         }
                     }
                 }
 
-                SectionTitle(stringResource(R.string.settings_lock))
-                Spacer(modifier = Modifier.height(8.dp))
-                SettingsCard {
-                    if (settings.pinHash.isBlank()) {
-                        SettingsRow(title = stringResource(R.string.lock_set)) {
-                            TextButton(onClick = { showPinDialog = true }) { Text(stringResource(R.string.choose_word)) }
-                        }
-                    } else {
-                        SettingsRow(title = stringResource(R.string.lock_change)) {
-                            TextButton(onClick = { showPinDialog = true }) { Text(stringResource(R.string.choose_word)) }
-                        }
-                        SettingsRow(title = stringResource(R.string.lock_remove)) {
-                            TextButton(onClick = { confirmRemovePin = true }) {
-                                Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
-                            }
-                        }
-                    }
+                if (faqEntry.matches(searchQuery)) {
+                    SectionTitle(stringResource(R.string.faq_title))
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
-
-                SectionTitle(stringResource(R.string.settings_calendar))
-                Spacer(modifier = Modifier.height(8.dp))
-                SettingsCard {
-                    SettingsRow(
-                        title = stringResource(R.string.calendar_sync_label),
-                        subtitle = stringResource(R.string.calendar_sync_body),
-                    ) {
-                        Switch(
-                            checked = settings.calendarSync,
-                            onCheckedChange = { enabled ->
-                                if (enabled) {
-                                    val readGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
-                                    val writeGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
-                                    if (readGranted && writeGranted) {
-                                        scope.launch {
-                                            repo.prefs.setCalendarSync(true)
-                                            repo.backfillCalendarEvents()
-                                        }
-                                    } else {
-                                        calendarPermLauncher.launch(
-                                            arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR),
-                                        )
-                                    }
-                                } else {
-                                    scope.launch {
-                                        repo.prefs.setCalendarSync(false)
-                                        repo.removeAllCalendarEvents()
-                                    }
-                                }
-                            },
-                        )
-                    }
+                if (!anySearchMatch) {
+                    Text(
+                        text = stringResource(R.string.settings_search_empty, searchQuery.trim()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp),
+                    )
                 }
-
-                SectionTitle(stringResource(R.string.settings_backup))
-                Spacer(modifier = Modifier.height(8.dp))
-                SettingsCard {
-                    SettingsRow(title = stringResource(R.string.export_backup), subtitle = stringResource(R.string.export_backup_body)) {
-                        TextButton(onClick = {
-                            scope.launch {
-                                try {
-                                    val file = repo.exportBackupFile()
-                                    val uri = FileProvider.getUriForFile(context, "com.tolist.app.fileprovider", file)
-                                    val intent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/zip"
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(intent, context.getString(R.string.export_backup)))
-                                } catch (e: Exception) {
-                                    message = context.getString(R.string.export_failed)
-                                }
-                            }
-                        }) { Text(stringResource(R.string.choose_word)) }
-                    }
-                    SettingsRow(title = stringResource(R.string.import_backup), subtitle = stringResource(R.string.import_backup_body)) {
-                        TextButton(onClick = {
-                            importLauncher.launch(arrayOf("*/*"))
-                        }) { Text(stringResource(R.string.choose_word)) }
-                    }
-                }
-
-                SectionTitle(stringResource(R.string.settings_danger))
-                Spacer(modifier = Modifier.height(8.dp))
-                SettingsCard {
-                    SettingsRow(title = stringResource(R.string.delete_completed_word)) {
-                        TextButton(onClick = { confirmDeleteCompleted = true }) {
-                            Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                    SettingsRow(title = stringResource(R.string.delete_all_data)) {
-                        TextButton(onClick = { confirmDeleteAll = true }) {
-                            Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
-
-                SectionTitle(stringResource(R.string.settings_about))
-                Spacer(modifier = Modifier.height(8.dp))
-                SettingsCard {
-                    SettingsRow(title = stringResource(R.string.about_version), subtitle = versionName)
-                    SettingsRow(title = stringResource(R.string.battery_title), subtitle = stringResource(R.string.battery_body)) {
-                        TextButton(onClick = {
-                            try {
-                                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                            } catch (e: Exception) {
-                                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                    data = Uri.parse("package:" + context.packageName)
-                                })
-                            }
-                        }) { Text(stringResource(R.string.open_settings_word)) }
-                    }
-                    SettingsRow(title = stringResource(R.string.licenses_word)) {
-                        TextButton(onClick = { showLicenses = true }) { Text(stringResource(R.string.choose_word)) }
-                    }
-                }
-
-                SectionTitle(stringResource(R.string.faq_title))
-                Spacer(modifier = Modifier.height(8.dp))
             }
-            items(faqPairs.size) { index ->
-                val (questionRes, answerRes) = faqPairs[index]
-                Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(14.dp)) {
-                    Column(
-                        modifier = Modifier
-                            .clickable { expandedFaq = if (expandedFaq == index) -1 else index }
-                            .padding(14.dp),
-                    ) {
-                        Text(
-                            text = stringResource(questionRes),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        if (expandedFaq == index) {
-                            Spacer(modifier = Modifier.height(8.dp))
+            if (faqEntry.matches(searchQuery)) {
+                items(faqPairs.size) { index ->
+                    val (questionRes, answerRes) = faqPairs[index]
+                    Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(14.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .clickable { expandedFaq = if (expandedFaq == index) -1 else index }
+                                .padding(14.dp),
+                        ) {
                             Text(
-                                text = stringResource(answerRes),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = stringResource(questionRes),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
                             )
+                            if (expandedFaq == index) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = stringResource(answerRes),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }

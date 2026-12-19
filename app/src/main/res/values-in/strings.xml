@@ -51,6 +51,7 @@
     <string name="nav_habits">Kebiasaan</string>
     <string name="nav_focus">Fokus</string>
     <string name="nav_more">Lainnya</string>
+    <string name="back_word">Kembali</string>
     <string name="done_word">Selesai</string>
     <string name="cancel_word">Batal</string>
     <string name="save_word">Simpan</string>
@@ -88,6 +89,8 @@
     <string name="delete_selected_confirm_body">Tugas yang dipilih akan dihapus. Tindakan ini tidak bisa dibatalkan.</string>
     <string name="calendar_empty_day">Tidak ada tugas di hari ini</string>
     <string name="calendar_add_for_day">Tambah tugas untuk hari ini</string>
+    <string name="calendar_day_with_tasks">%1$s, %2$d tugas</string>
+    <string name="calendar_day_without_tasks">%1$s, tanpa tugas</string>
 
     <string name="smart_title">Buat pintar</string>
     <string name="smart_hint">Ketik secara alami, misalnya: Serahkan laporan besok jam 9 pagi @Kerja</string>
@@ -242,6 +245,8 @@
     <string name="habit_streak">Rangkaian %1$d hari</string>
     <string name="habit_this_week">Minggu ini</string>
     <string name="habit_done_today">Selesai hari ini</string>
+    <string name="habit_day_done">%1$s, selesai</string>
+    <string name="habit_day_not_done">%1$s, belum selesai</string>
     <string name="habit_year_title">20 minggu terakhir</string>
     <string name="habit_year_body">Setiap kotak adalah satu hari. Makin gelap, makin banyak kebiasaan yang selesai hari itu.</string>
     <string name="habit_detail_total">Total selesai</string>
@@ -306,6 +311,8 @@
     <string name="edit_word">Ubah</string>
 
     <string name="settings_title">Pengaturan</string>
+    <string name="settings_search_hint">Cari pengaturan</string>
+    <string name="settings_search_empty">Tidak ada pengaturan yang cocok dengan "%1$s"</string>
     <string name="settings_appearance">Tampilan</string>
     <string name="settings_language">Bahasa</string>
     <string name="lang_system">Sistem</string>
@@ -331,6 +338,7 @@
     <string name="content_unstar_task">Hapus bintang</string>
     <string name="content_prev_month">Bulan sebelumnya</string>
     <string name="content_next_month">Bulan berikutnya</string>
+    <string name="content_open_photo">Buka foto</string>
     <string name="copy_suffix"> (salinan)</string>
     <string name="star_word">Bintangi</string>
     <string name="unstar_word">Hapus bintang</string>

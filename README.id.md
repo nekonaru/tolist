@@ -165,6 +165,9 @@
 | **Onboarding** | Tiga halaman pengenalan saat pertama dibuka, tampil sekali |
 | **Kontras teruji** | Setiap skin diukur terhadap WCAG AA di unit test |
 | **Label aksesibilitas** | Aksi berikon diberi label untuk TalkBack |
+| **Pencarian pengaturan** | Ketik kata untuk menyaring bagian pengaturan, baris dan FAQ |
+| **Teks besar** | Tata letak tetap terbaca pada skala font 200% |
+| **Gerak dikurangi** | Animasi dekoratif berhenti saat sistem mematikan animasi |
 
 ---
 

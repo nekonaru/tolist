@@ -7,6 +7,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 
@@ -26,6 +28,18 @@ object Motion {
     fun <T> fade(duration: Int = Medium) = tween<T>(durationMillis = duration)
 
     val StandardEasing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
+}
+
+/**
+ * False when the system animator duration scale is zero (Remove animations).
+ * Compose carries that scale in the composition's coroutine context, so this
+ * reads the same value its animations use. Decorative infinite animations
+ * check it and fall back to a static frame.
+ */
+@Composable
+fun rememberMotionEnabled(): Boolean {
+    val scope = rememberCoroutineScope()
+    return (scope.coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) > 0f
 }
 
 /**

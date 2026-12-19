@@ -2,6 +2,20 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.11.0
+
+Pengaturan yang bisa dicari, dan tampilan yang mengikuti pengaturan aksesibilitasmu.
+
+### Fitur baru
+
+- **Pencarian pengaturan.** Kolom pencarian di atas Pengaturan menyaring bagian dan baris saat kamu mengetik, dalam bahasa Inggris atau Indonesia, dan FAQ ikut tersaring.
+- **Dukungan teks besar.** Cincin header Hari ini, centang tugas, sel kalender, baris pengaturan, timer fokus dan editor kini membesar atau membungkus pada skala font 200% alih-alih terpotong.
+- **Gerak dikurangi.** Animasi kosong yang bernapas dan cahaya fokus berhenti saat skala animator sistem nol, sama seperti animasi Compose yang sudah dimatikan.
+
+### Peningkatan
+
+- **Label TalkBack lebih lengkap.** Aksi kembali, bintang, hapus dan lepas kini mengumumkan fungsinya, dan sel hari kebiasaan serta kalender membacakan tanggal, status dan jumlah tugas.
+
 ## v2.10.0
 
 Fokus yang memenuhi layar, daftar centang yang bisa diketuk, dan galeri untuk semua lampiran.

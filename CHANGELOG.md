@@ -2,6 +2,20 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.11.0
+
+Settings you can search, and an interface that keeps up with your accessibility settings.
+
+### New features
+
+- **Settings search.** A search field at the top of Settings filters sections and rows as you type, in English or Indonesian, and the FAQ follows the same filter.
+- **Large text support.** Today's header ring, task checkmarks, calendar cells, settings rows, the focus timer and the editor now grow or wrap at 200% font scale instead of clipping.
+- **Reduced motion.** The breathing empty state and the focus glow stop when the system animator scale is zero, matching the animations Compose already disables.
+
+### Improvements
+
+- **More TalkBack labels.** Back, star, delete and remove actions now announce what they do, and habit and calendar day cells read their date, state and task count.
+
 ## v2.10.0
 
 Focus that fills the screen, checklists that tick themselves, and a gallery for every attachment.

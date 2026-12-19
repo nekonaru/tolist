@@ -182,7 +182,7 @@ fun GalleryScreen(repo: ToListRepository, onBack: () -> Unit) {
                                 if (bitmap != null) {
                                     Image(
                                         bitmap = bitmap.asImageBitmap(),
-                                        contentDescription = null,
+                                        contentDescription = stringResource(R.string.content_open_photo),
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 } else {
