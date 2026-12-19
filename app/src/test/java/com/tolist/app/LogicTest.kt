@@ -5,6 +5,7 @@ import com.tolist.app.domain.NoteChecklist
 import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.domain.SmartParser
 import com.tolist.app.domain.TaskOrder
+import com.tolist.app.ui.backTransform
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -222,5 +223,29 @@ class LogicTest {
         assertEquals(0 to 40f, TaskOrder.dragTarget(order, 1, -60f, heights))
         assertEquals(1 to 30f, TaskOrder.dragTarget(order, 1, 30f, emptyMap()))
         assertEquals(0 to -20f, TaskOrder.dragTarget(order, 0, -20f, heights))
+    }
+
+    @Test
+    fun backTransformFollowsGestureProgress() {
+        val idle = backTransform(0f)
+        assertEquals(1f, idle.scale, 0.0001f)
+        assertEquals(1f, idle.alpha, 0.0001f)
+        assertEquals(0f, idle.slide, 0.0001f)
+
+        val half = backTransform(0.5f)
+        assertEquals(0.96f, half.scale, 0.0001f)
+        assertEquals(0.75f, half.alpha, 0.0001f)
+        assertEquals(0.5f, half.slide, 0.0001f)
+
+        val full = backTransform(1f)
+        assertEquals(0.92f, full.scale, 0.0001f)
+        assertEquals(0.5f, full.alpha, 0.0001f)
+        assertEquals(1f, full.slide, 0.0001f)
+    }
+
+    @Test
+    fun backTransformClampsOutOfRangeProgress() {
+        assertEquals(backTransform(0f), backTransform(-0.4f))
+        assertEquals(backTransform(1f), backTransform(2f))
     }
 }

@@ -3,7 +3,6 @@ package com.tolist.app.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -280,30 +279,33 @@ private fun ToListAppContent(
             }
         }
     }
-    BackHandler(enabled = editorOpen || smartOpen || (tab == MainTab.MORE && moreDest != MoreDest.ROOT)) { closeTop() }
 
     if (editorOpen) {
-        TaskEditorScreen(
-            repo = repo,
-            taskId = editorTaskId,
-            presetDate = editorPresetDate,
-            prefill = editorPrefill,
-            onBack = { editorOpen = false },
-            onOpenFocus = { taskId, label ->
-                focusRequestTaskId = taskId
-                focusRequestLabel = label
-                editorOpen = false
-                tab = MainTab.FOCUS
-            },
-        )
+        PredictiveBackContainer(onBack = closeTop) {
+            TaskEditorScreen(
+                repo = repo,
+                taskId = editorTaskId,
+                presetDate = editorPresetDate,
+                prefill = editorPrefill,
+                onBack = { editorOpen = false },
+                onOpenFocus = { taskId, label ->
+                    focusRequestTaskId = taskId
+                    focusRequestLabel = label
+                    editorOpen = false
+                    tab = MainTab.FOCUS
+                },
+            )
+        }
         return
     }
     if (smartOpen) {
-        SmartCreateScreen(
-            repo = repo,
-            onBack = { smartOpen = false },
-            onUseParsed = { parsed -> openNewTask(LocalDate.ofEpochDay(parsed.dateEpochDay), parsed) },
-        )
+        PredictiveBackContainer(onBack = closeTop) {
+            SmartCreateScreen(
+                repo = repo,
+                onBack = { smartOpen = false },
+                onUseParsed = { parsed -> openNewTask(LocalDate.ofEpochDay(parsed.dateEpochDay), parsed) },
+            )
+        }
         return
     }
 
@@ -348,71 +350,76 @@ private fun ToListAppContent(
                         focusRequestLabel = ""
                     },
                 )
-                MainTab.MORE -> when (moreDest) {
-                    MoreDest.ROOT -> MoreScreen(
-                        onOpenTemplates = { moreDest = MoreDest.TEMPLATES },
-                        onOpenNotes = { moreDest = MoreDest.NOTES },
-                        onOpenPerfectDay = { moreDest = MoreDest.PERFECT_DAY },
-                        onOpenCategories = { moreDest = MoreDest.CATEGORIES },
-                        onOpenThemes = { moreDest = MoreDest.THEMES },
-                        onOpenSettings = { moreDest = MoreDest.SETTINGS },
-                        onOpenSmart = { smartOpen = true },
-                        onOpenGallery = { moreDest = MoreDest.GALLERY },
-                        onOpenTodayReview = { moreDest = MoreDest.TODAY_REVIEW },
-                    )
-                    MoreDest.GALLERY -> GalleryScreen(
-                        repo = repo,
-                        onBack = { moreDest = MoreDest.ROOT },
-                    )
-                    MoreDest.TODAY_REVIEW -> TodayReviewScreen(
-                        repo = repo,
-                        onOpenTask = ::openTask,
-                        onBack = { moreDest = MoreDest.ROOT },
-                    )
-                    MoreDest.TEMPLATES -> TemplatesScreen(
-                        repo = repo,
-                        onOpenEditor = { templateId ->
-                            moreTemplateId = templateId
-                            moreDest = MoreDest.TEMPLATE_EDIT
-                        },
-                        onApply = { template ->
-                            appScope.launch {
-                                val newId = repo.taskFromTemplate(template, LocalDate.now())
-                                openTask(newId)
-                            }
-                        },
-                    )
-                    MoreDest.TEMPLATE_EDIT -> TemplateEditorScreen(
-                        repo = repo,
-                        templateId = moreTemplateId,
-                        onBack = { moreDest = MoreDest.TEMPLATES },
-                    )
-                    MoreDest.NOTES -> NotesScreen(
-                        repo = repo,
-                        onOpenNote = { noteId ->
-                            moreNoteId = noteId
-                            moreDest = MoreDest.NOTE_EDIT
-                        },
-                    )
-                    MoreDest.NOTE_EDIT -> NoteEditorScreen(
-                        repo = repo,
-                        noteId = moreNoteId,
-                        onBack = { moreDest = MoreDest.NOTES },
-                    )
-                    MoreDest.PERFECT_DAY -> PerfectDayScreen(repo = repo)
-                    MoreDest.CATEGORIES -> CategoriesScreen(repo = repo)
-                    MoreDest.THEMES -> ThemesScreen(
-                        repo = repo,
-                        settings = settings,
-                        onBack = { moreDest = MoreDest.ROOT },
-                    )
-                    MoreDest.SETTINGS -> SettingsScreen(
-                        repo = repo,
-                        settings = settings,
-                        onBack = { moreDest = MoreDest.ROOT },
-                        onOpenThemes = { moreDest = MoreDest.THEMES },
-                        onPinChanged = { unlocked = true },
-                    )
+                MainTab.MORE -> PredictiveBackContainer(
+                    enabled = moreDest != MoreDest.ROOT,
+                    onBack = closeTop,
+                ) {
+                    when (moreDest) {
+                        MoreDest.ROOT -> MoreScreen(
+                            onOpenTemplates = { moreDest = MoreDest.TEMPLATES },
+                            onOpenNotes = { moreDest = MoreDest.NOTES },
+                            onOpenPerfectDay = { moreDest = MoreDest.PERFECT_DAY },
+                            onOpenCategories = { moreDest = MoreDest.CATEGORIES },
+                            onOpenThemes = { moreDest = MoreDest.THEMES },
+                            onOpenSettings = { moreDest = MoreDest.SETTINGS },
+                            onOpenSmart = { smartOpen = true },
+                            onOpenGallery = { moreDest = MoreDest.GALLERY },
+                            onOpenTodayReview = { moreDest = MoreDest.TODAY_REVIEW },
+                        )
+                        MoreDest.GALLERY -> GalleryScreen(
+                            repo = repo,
+                            onBack = { moreDest = MoreDest.ROOT },
+                        )
+                        MoreDest.TODAY_REVIEW -> TodayReviewScreen(
+                            repo = repo,
+                            onOpenTask = ::openTask,
+                            onBack = { moreDest = MoreDest.ROOT },
+                        )
+                        MoreDest.TEMPLATES -> TemplatesScreen(
+                            repo = repo,
+                            onOpenEditor = { templateId ->
+                                moreTemplateId = templateId
+                                moreDest = MoreDest.TEMPLATE_EDIT
+                            },
+                            onApply = { template ->
+                                appScope.launch {
+                                    val newId = repo.taskFromTemplate(template, LocalDate.now())
+                                    openTask(newId)
+                                }
+                            },
+                        )
+                        MoreDest.TEMPLATE_EDIT -> TemplateEditorScreen(
+                            repo = repo,
+                            templateId = moreTemplateId,
+                            onBack = { moreDest = MoreDest.TEMPLATES },
+                        )
+                        MoreDest.NOTES -> NotesScreen(
+                            repo = repo,
+                            onOpenNote = { noteId ->
+                                moreNoteId = noteId
+                                moreDest = MoreDest.NOTE_EDIT
+                            },
+                        )
+                        MoreDest.NOTE_EDIT -> NoteEditorScreen(
+                            repo = repo,
+                            noteId = moreNoteId,
+                            onBack = { moreDest = MoreDest.NOTES },
+                        )
+                        MoreDest.PERFECT_DAY -> PerfectDayScreen(repo = repo)
+                        MoreDest.CATEGORIES -> CategoriesScreen(repo = repo)
+                        MoreDest.THEMES -> ThemesScreen(
+                            repo = repo,
+                            settings = settings,
+                            onBack = { moreDest = MoreDest.ROOT },
+                        )
+                        MoreDest.SETTINGS -> SettingsScreen(
+                            repo = repo,
+                            settings = settings,
+                            onBack = { moreDest = MoreDest.ROOT },
+                            onOpenThemes = { moreDest = MoreDest.THEMES },
+                            onPinChanged = { unlocked = true },
+                        )
+                    }
                 }
             }
         }

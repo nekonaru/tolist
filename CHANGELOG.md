@@ -2,6 +2,15 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.13.0
+
+A back gesture that shows where it is going, and keeps your work if you change your mind.
+
+### New features
+
+- **Predictive back.** Swipe back from the screen edge and the screen follows your finger: the task editor, Smart create and every More sub-screen scale, fade and slide with the gesture, then close when you let go. Cancel the gesture and everything springs back, with the text and choices you had entered still there.
+- **Home stays home.** With nothing open, back still leaves the app with the system's own predictive animation.
+
 ## v2.12.0
 
 Reorder your day by hand, and take back a delete.
