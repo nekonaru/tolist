@@ -3,6 +3,18 @@
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +65,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -958,43 +969,6 @@ fun CalendarScreen(
     val categoryById = remember(categories) { categories.associateBy { it.id } }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selected by remember { mutableStateOf(LocalDate.now()) }
-    val monthAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
-    LaunchedEffect(month) {
-        monthAlpha.snapTo(0f)
-        monthAlpha.animateTo(1f, androidx.compose.animation.core.tween(Motion.Medium, easing = Motion.StandardEasing))
-    }
-    val dayAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
-    LaunchedEffect(selected) {
-        dayAlpha.snapTo(0.3f)
-        dayAlpha.animateTo(1f, androidx.compose.animation.core.tween(Motion.Fast))
-    }
-
-    val monthStart = month.atDay(1)
-    val monthEnd = month.atEndOfMonth()
-    val occurrencesByDay = remember(allTasks, month) {
-        val map = mutableMapOf<Long, MutableList<TaskEntity>>()
-        val minDay = LocalDate.of(1900, 1, 1).toEpochDay()
-        val maxDay = LocalDate.of(2200, 12, 31).toEpochDay()
-        allTasks.forEach { task ->
-            if (task.dateEpochDay !in minDay..maxDay) return@forEach
-            val dates = RepeatLogic.expand(
-                start = LocalDate.ofEpochDay(task.dateEpochDay),
-                repeatType = task.repeatType,
-                interval = task.repeatInterval,
-                weekdaysBitmask = task.repeatWeekdays,
-                fromInclusive = monthStart,
-                toInclusive = monthEnd,
-            )
-            dates.forEach { day ->
-                map.getOrPut(day.toEpochDay()) { mutableListOf() }.add(task)
-            }
-        }
-        map
-    }
-    val selectedTasks = remember(occurrencesByDay, selected) {
-        occurrencesByDay[selected.toEpochDay()].orEmpty()
-            .sortedWith(compareBy({ if (it.timeMinutes < 0) Int.MAX_VALUE else it.timeMinutes }, { it.id }))
-    }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(
@@ -1007,12 +981,20 @@ fun CalendarScreen(
                     contentDescription = stringResource(R.string.content_prev_month),
                 )
             }
-            Text(
-                text = formatMonthYear(month),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
+            AnimatedContent(
+                targetState = month,
+                transitionSpec = { monthTransition() },
                 modifier = Modifier.weight(1f),
-            )
+                label = "monthTitle",
+            ) { shownMonth ->
+                Text(
+                    text = formatMonthYear(shownMonth),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             TextButton(onClick = { month = month.plusMonths(1) }) {
                 androidx.compose.material3.Icon(
                     imageVector = ToIcons.ChevronRight,
@@ -1024,8 +1006,7 @@ fun CalendarScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp)
-                .graphicsLayer { alpha = monthAlpha.value },
+                .padding(vertical = 4.dp),
         ) {
             DayOfWeek.entries.forEach { day ->
                 Text(
@@ -1037,116 +1018,131 @@ fun CalendarScreen(
             }
         }
 
-        val firstDay = monthStart
-        val leadingBlanks = firstDay.dayOfWeek.value - 1
-        val cells = remember(month) {
-            val list = mutableListOf<LocalDate?>()
-            repeat(leadingBlanks) { list.add(null) }
-            var day = firstDay
-            while (!day.isAfter(monthEnd)) {
-                list.add(day)
-                day = day.plusDays(1)
+        AnimatedContent(
+            targetState = month,
+            transitionSpec = { monthTransition() },
+            label = "monthGrid",
+        ) { shownMonth ->
+            val firstDay = shownMonth.atDay(1)
+            val lastDay = shownMonth.atEndOfMonth()
+            val cells = remember(shownMonth) {
+                val list = mutableListOf<LocalDate?>()
+                repeat(firstDay.dayOfWeek.value - 1) { list.add(null) }
+                var day = firstDay
+                while (!day.isAfter(lastDay)) {
+                    list.add(day)
+                    day = day.plusDays(1)
+                }
+                list
             }
-            list
-        }
-        Column(modifier = Modifier.graphicsLayer { alpha = monthAlpha.value }) {
-            cells.chunked(7).forEach { week ->
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    week.forEach { day ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .aspectRatio(1f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (day != null) {
-                                val isSelected = day == selected
-                                val isToday = day == LocalDate.now()
-                                val dayTasks = occurrencesByDay[day.toEpochDay()].orEmpty()
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier
-                                        .size(42.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                                        .then(
-                                            if (!isSelected && isToday) {
-                                                Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                                            } else {
-                                                Modifier
-                                            }
-                                        )
-                                        .clickable { selected = day },
-                                ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(top = 4.dp)) {
-                                        Text(
-                                            text = day.dayOfMonth.toString(),
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                        )
-                                    }
-                                    if (dayTasks.isNotEmpty()) {
-                                        Row(modifier = Modifier.padding(top = 2.dp)) {
-                                            dayTasks.take(3).forEach { task ->
-                                                val dot = categoryById[task.categoryId]?.colorHex?.toComposeColor()
-                                                    ?: MaterialTheme.colorScheme.primary
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(5.dp)
-                                                        .clip(CircleShape)
-                                                        .background(if (isSelected) MaterialTheme.colorScheme.onPrimary else dot),
-                                                )
-                                                Spacer(modifier = Modifier.width(2.dp))
+            val tasksByDay = remember(allTasks, shownMonth) { occurrencesInMonth(allTasks, shownMonth) }
+            Column {
+                cells.chunked(7).forEach { week ->
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        week.forEach { day ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (day != null) {
+                                    val isSelected = day == selected
+                                    val isToday = day == LocalDate.now()
+                                    val dayTasks = tasksByDay[day.toEpochDay()].orEmpty()
+                                    val circleColor by animateColorAsState(
+                                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                        animationSpec = tween(Motion.Fast),
+                                        label = "dayCircle",
+                                    )
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(CircleShape)
+                                            .background(circleColor)
+                                            .then(
+                                                if (!isSelected && isToday) {
+                                                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                            .clickable { selected = day },
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(top = 4.dp)) {
+                                            Text(
+                                                text = day.dayOfMonth.toString(),
+                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                        }
+                                        if (dayTasks.isNotEmpty()) {
+                                            Row(modifier = Modifier.padding(top = 2.dp)) {
+                                                dayTasks.take(3).forEach { task ->
+                                                    val dot = categoryById[task.categoryId]?.colorHex?.toComposeColor()
+                                                        ?: MaterialTheme.colorScheme.primary
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(5.dp)
+                                                            .clip(CircleShape)
+                                                            .background(if (isSelected) MaterialTheme.colorScheme.onPrimary else dot),
+                                                    )
+                                                    Spacer(modifier = Modifier.width(2.dp))
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
-                    if (week.size < 7) {
-                        repeat(7 - week.size) { Spacer(modifier = Modifier.weight(1f)) }
+                        if (week.size < 7) {
+                            repeat(7 - week.size) { Spacer(modifier = Modifier.weight(1f)) }
+                        }
                     }
                 }
             }
         }
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
-        Text(
-            text = formatDate(selected),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier
-                .padding(start = 4.dp, bottom = 6.dp)
-                .graphicsLayer { alpha = dayAlpha.value },
-        )
-
-        if (selectedTasks.isEmpty()) {
-            Text(
-                text = stringResource(R.string.calendar_empty_day),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-            )
-        }
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .graphicsLayer { alpha = dayAlpha.value },
-        ) {
-            items(selectedTasks, key = { "cal-${selected}-${it.id}" }) { task ->
-                TaskCard(
-                    modifier = Modifier.animateItem(),
-                    repo = repo,
-                    task = task,
-                    category = categoryById[task.categoryId],
-                    selected = false,
-                    selectionMode = false,
-                    onClick = { onOpenTask(task.id) },
-                    onLongClick = { onOpenTask(task.id) },
-                    onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
-                    onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
+        AnimatedContent(
+            targetState = selected,
+            transitionSpec = { dayTransition() },
+            modifier = Modifier.weight(1f),
+            label = "dayDetail",
+        ) { shownDay ->
+            val dayTasks = remember(allTasks, shownDay) { tasksOnDay(allTasks, shownDay) }
+            Column(modifier = Modifier.fillMaxSize()) {
+                Text(
+                    text = formatDate(shownDay),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
                 )
+                if (dayTasks.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.calendar_empty_day),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                    )
+                }
+                LazyColumn(modifier = Modifier.weight(1f)) {
+                    items(dayTasks, key = { "cal-${shownDay}-${it.id}" }) { task ->
+                        TaskCard(
+                            modifier = Modifier.animateItem(),
+                            repo = repo,
+                            task = task,
+                            category = categoryById[task.categoryId],
+                            selected = false,
+                            selectionMode = false,
+                            onClick = { onOpenTask(task.id) },
+                            onLongClick = { onOpenTask(task.id) },
+                            onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
+                            onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
+                        )
+                    }
+                }
             }
         }
         Button(
@@ -1417,4 +1413,63 @@ private fun PreviewRow(label: String, value: String) {
         )
         Text(text = value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
+}
+
+private val CLAMP_MIN_DAY = LocalDate.of(1900, 1, 1).toEpochDay()
+private val CLAMP_MAX_DAY = LocalDate.of(2200, 12, 31).toEpochDay()
+
+private fun occurrencesInMonth(tasks: List<TaskEntity>, month: YearMonth): Map<Long, List<TaskEntity>> {
+    val map = mutableMapOf<Long, MutableList<TaskEntity>>()
+    val monthStart = month.atDay(1)
+    val monthEnd = month.atEndOfMonth()
+    tasks.forEach { task ->
+        if (task.dateEpochDay !in CLAMP_MIN_DAY..CLAMP_MAX_DAY) return@forEach
+        RepeatLogic.expand(
+            start = LocalDate.ofEpochDay(task.dateEpochDay),
+            repeatType = task.repeatType,
+            interval = task.repeatInterval,
+            weekdaysBitmask = task.repeatWeekdays,
+            fromInclusive = monthStart,
+            toInclusive = monthEnd,
+        ).forEach { day ->
+            map.getOrPut(day.toEpochDay()) { mutableListOf() }.add(task)
+        }
+    }
+    return map
+}
+
+private fun tasksOnDay(tasks: List<TaskEntity>, day: LocalDate): List<TaskEntity> {
+    return tasks.filter { task ->
+        task.dateEpochDay in CLAMP_MIN_DAY..CLAMP_MAX_DAY &&
+            RepeatLogic.expand(
+                start = LocalDate.ofEpochDay(task.dateEpochDay),
+                repeatType = task.repeatType,
+                interval = task.repeatInterval,
+                weekdaysBitmask = task.repeatWeekdays,
+                fromInclusive = day,
+                toInclusive = day,
+            ).isNotEmpty()
+    }.sortedWith(compareBy({ if (it.timeMinutes < 0) Int.MAX_VALUE else it.timeMinutes }, { it.id }))
+}
+
+private fun AnimatedContentTransitionScope<YearMonth>.monthTransition(): ContentTransform {
+    val forward = targetState > initialState
+    val enter = slideInHorizontally(
+        animationSpec = tween(Motion.Medium, easing = Motion.StandardEasing),
+    ) { width -> if (forward) width / 3 else -width / 3 } + fadeIn(tween(Motion.Fast))
+    val exit = slideOutHorizontally(
+        animationSpec = tween(Motion.Medium, easing = Motion.StandardEasing),
+    ) { width -> if (forward) -width / 3 else width / 3 } + fadeOut(tween(Motion.Fast))
+    return enter togetherWith exit
+}
+
+private fun AnimatedContentTransitionScope<LocalDate>.dayTransition(): ContentTransform {
+    val forward = targetState > initialState
+    val enter = slideInVertically(
+        animationSpec = tween(Motion.Medium, easing = Motion.StandardEasing),
+    ) { height -> if (forward) height / 4 else -height / 4 } + fadeIn(tween(Motion.Fast))
+    val exit = slideOutVertically(
+        animationSpec = tween(Motion.Medium, easing = Motion.StandardEasing),
+    ) { height -> if (forward) -height / 4 else height / 4 } + fadeOut(tween(Motion.Fast))
+    return enter togetherWith exit
 }

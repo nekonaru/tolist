@@ -2,6 +2,19 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.9.0
+
+Kebiasaan yang bisa ditelusuri, dan kalender yang bergerak mengikuti arah.
+
+### Fitur baru
+
+- **Detail kebiasaan.** Ketuk kebiasaan untuk membuka layarnya sendiri: heatmap setahun, total selesai, rangkaian saat ini dan terbaik, serta progres target minggu ini.
+- **Pencapaian rangkaian.** Mencapai rangkaian 7, 30 atau 100 hari setelah mencentang mendapat lencana animasi singkat.
+
+### Peningkatan
+
+- **Kalender sesuai arah.** Mengganti bulan kini menggeser judul dan kisi sesuai arah gerakan, dan daftar hari terpilih bertransisi, bukan langsung berganti.
+
 ## v2.8.0
 
 Subtugas tanpa meninggalkan daftar.

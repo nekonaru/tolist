@@ -2,6 +2,19 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.9.0
+
+Habits you can inspect, and a calendar that moves with you.
+
+### New features
+
+- **Habit detail.** Tap a habit to open its own screen: a year heatmap, total completions, current and best streak, and this week's target progress.
+- **Streak milestones.** Reaching a 7, 30 or 100 day streak after a check-off earns a short animated badge.
+
+### Improvements
+
+- **Direction-aware calendar.** Changing month now slides the title and grid in the direction you moved, and the selected day's list transitions instead of snapping.
+
 ## v2.8.0
 
 Subtasks without leaving the list.

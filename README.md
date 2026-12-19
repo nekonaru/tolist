@@ -107,6 +107,8 @@
 | **Weekly target** | Progress bar against a days-per-week goal |
 | **Color per habit** | Pick a color for each habit |
 | **Heatmap** | The last 20 weeks shaded by how many habits you completed each day |
+| **Habit detail** | Tap a habit for its year heatmap, total completions, current and best streak |
+| **Streak milestones** | A short animated badge when a streak reaches 7, 30 or 100 days |
 
 ### Focus
 

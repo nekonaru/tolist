@@ -239,6 +239,15 @@
     <string name="habit_done_today">Done today</string>
     <string name="habit_year_title">Last 20 weeks</string>
     <string name="habit_year_body">Each square is a day. Darker means more habits done that day.</string>
+    <string name="habit_detail_total">Total done</string>
+    <string name="habit_detail_current">Current streak</string>
+    <string name="habit_detail_best">Best streak</string>
+    <string name="habit_detail_week">This week</string>
+    <string name="habit_year_detail_title">This year</string>
+    <string name="habit_year_detail_body">Each square is a day. Filled squares are days you finished this habit.</string>
+    <string name="habit_milestone_title">Milestone reached</string>
+    <string name="habit_milestone_body">%1$d days in a row. Keep it going!</string>
+    <string name="habit_milestone_keep">Keep going</string>
     <string name="delete_habit_confirm_title">Delete this habit?</string>
     <string name="delete_habit_confirm_body">Its history will be removed too.</string>
 

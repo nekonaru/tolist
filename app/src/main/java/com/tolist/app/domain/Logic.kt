@@ -77,6 +77,19 @@ object HabitLogic {
         val weekEnd = weekStart.plusDays(6)
         return doneDays.count { !it.isBefore(weekStart) && !it.isAfter(weekEnd) }
     }
+
+    /** Longest run of consecutive done days in the whole history. */
+    fun bestStreak(doneDays: Set<LocalDate>): Int {
+        var best = 0
+        var run = 0
+        var previous: LocalDate? = null
+        for (day in doneDays.sorted()) {
+            run = if (previous != null && previous.plusDays(1) == day) run + 1 else 1
+            if (run > best) best = run
+            previous = day
+        }
+        return best
+    }
 }
 
 data class SmartOptions(
