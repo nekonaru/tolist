@@ -2,6 +2,21 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.15.0
+
+Widgets you can style: pick an accent color and a light or dark background when you add one.
+
+### New features
+
+- **Widget appearance.** Adding any tolist widget from the launcher now opens a short setup screen where you pick one of the eight palette accents or the theme default, and a light or dark widget background. The choice is saved for that widget only.
+- **Live preview.** The setup screen previews the widget with the chosen accent and background before you save.
+- **Reconfigure later.** On Android 12 and later, long press a widget and use its edit option to change the look again.
+
+### Improvements
+
+- **One look everywhere.** Every widget (Today, Quick capture, Count, Week, Month, Next up and Daily inspiration) applies the saved accent to its title and numbers, and adapts its text colors to the chosen background.
+- **Clean removal.** Removing a widget deletes its saved appearance.
+
 ## v2.14.0
 
 The calendar now keeps your week in view while you plan the month.

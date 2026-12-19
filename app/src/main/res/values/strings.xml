@@ -9,6 +9,9 @@
     <string name="widget_week_title">This week</string>
     <string name="widget_month_title">Month</string>
     <string name="widget_inspiration_title">Daily inspiration</string>
+    <string name="widget_config_title">Widget appearance</string>
+    <string name="widget_config_subtitle">Choose an accent color and a background for this widget.</string>
+    <string name="widget_background_label">Background</string>
     <string name="settings_smart_input">Smart input</string>
     <string name="smart_opt_dates">Read dates</string>
     <string name="smart_opt_times">Read times</string>

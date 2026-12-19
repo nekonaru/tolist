@@ -142,6 +142,7 @@
 | **Month widget** | A full month grid with a dot on every day that has a task |
 | **Daily inspiration widget** | A short line that changes every day, with today's date |
 | **Next up widget** | The next five upcoming tasks with their date and time |
+| **Widget appearance** | Pick an accent color and a light or dark background for each widget when you add it, and change it later from the widget's edit option |
 | **Launcher shortcuts** | New task and open Today, from a long press on the icon, and a one-tap pin to the home screen |
 
 ### Reminders

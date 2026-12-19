@@ -2,6 +2,21 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.15.0
+
+Widget yang bisa kamu atur tampilannya: pilih warna aksen dan latar terang atau gelap saat menambahkannya.
+
+### Fitur baru
+
+- **Tampilan widget.** Menambahkan widget tolist dari launcher kini membuka layar pengaturan singkat untuk memilih salah satu dari delapan aksen palet atau bawaan tema, serta latar widget terang atau gelap. Pilihan disimpan khusus untuk widget itu.
+- **Pratinjau langsung.** Layar pengaturan menampilkan pratinjau widget dengan aksen dan latar yang dipilih sebelum disimpan.
+- **Atur ulang nanti.** Di Android 12 ke atas, tekan lama widget dan pakai opsi editnya untuk mengubah tampilan lagi.
+
+### Peningkatan
+
+- **Satu tampilan di semua widget.** Setiap widget (Hari ini, Input cepat, Jumlah, Minggu, Bulan, Berikutnya dan Inspirasi harian) memakai aksen tersimpan untuk judul dan angkanya, serta menyesuaikan warna teks dengan latar yang dipilih.
+- **Hapus bersih.** Menghapus widget ikut menghapus tampilan yang tersimpan.
+
 ## v2.14.0
 
 Kalender kini menjaga minggumu tetap terlihat saat merencanakan bulan.
