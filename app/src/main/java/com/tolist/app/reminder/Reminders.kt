@@ -15,8 +15,8 @@ import androidx.core.app.NotificationCompat
 import com.tolist.app.MainActivity
 import com.tolist.app.R
 import com.tolist.app.data.FocusSessionEntity
+import com.tolist.app.data.RepositoryProvider
 import com.tolist.app.data.TaskEntity
-import com.tolist.app.data.ToListRepository
 import com.tolist.app.domain.ReminderDedupe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -391,7 +391,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val repo = ToListRepository(context)
+                val repo = RepositoryProvider.get(context)
                 val settings = repo.prefs.current()
                 val sounds = settings.alarmSoundUri to settings.notificationSoundUri
                 if (kind == ReminderIntents.KIND_FOCUS) {
@@ -444,7 +444,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val repo = ToListRepository(context)
+                val repo = RepositoryProvider.get(context)
                 val task = repo.getTask(taskId)
                 when (intent.action) {
                     ReminderIntents.ACTION_COMPLETE -> {
@@ -498,7 +498,7 @@ class BootReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val repo = ToListRepository(context)
+                val repo = RepositoryProvider.get(context)
                 val settings = repo.prefs.current()
                 val sounds = settings.alarmSoundUri to settings.notificationSoundUri
                 val tasks = repo.tasks.first()

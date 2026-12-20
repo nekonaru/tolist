@@ -1,4 +1,4 @@
-package com.tolist.app.ui
+﻿package com.tolist.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -182,3 +182,14 @@ fun ToListTheme(settings: AppSettings, content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+val paletteColors: List<Long> = listOf(
+    0xFF2563EB,
+    0xFF7C3AED,
+    0xFF059669,
+    0xFFDC2626,
+    0xFFD97706,
+    0xFFDB2777,
+    0xFF0891B2,
+    0xFF475569,
+)

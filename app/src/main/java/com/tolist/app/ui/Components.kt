@@ -1,4 +1,4 @@
-package com.tolist.app.ui
+﻿package com.tolist.app.ui
 
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
@@ -52,7 +52,10 @@ import androidx.compose.ui.unit.dp
 import com.tolist.app.R
 import com.tolist.app.data.TaskEntity
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneOffset
@@ -552,4 +555,35 @@ fun CircleCheck(
             )
         }
     }
+}
+
+@Composable
+fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            androidx.compose.material3.IconButton(onClick = onBack) {
+                androidx.compose.material3.Icon(
+                    imageVector = ToIcons.Back,
+                    contentDescription = stringResource(R.string.back_word),
+                )
+            }
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        if (trailing != null) trailing()
+    }
+}
+
+internal fun formatDateTime(epochMs: Long): String {
+    val dateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(epochMs), ZoneId.systemDefault())
+    return dateTime.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(Locale.getDefault()))
 }

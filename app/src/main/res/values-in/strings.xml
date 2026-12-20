@@ -6,6 +6,8 @@
     <string name="widget_add_task">+ Tugas</string>
     <string name="widget_count_title">Perlu dikerjakan</string>
     <string name="widget_count_overdue">%1$d terlewat</string>
+    <string name="widget_count_description">%1$d tugas untuk dikerjakan</string>
+    <string name="widget_count_description_overdue">%1$d tugas untuk dikerjakan, %2$d terlewat</string>
     <string name="widget_week_title">Minggu ini</string>
     <string name="widget_month_title">Bulan</string>
     <string name="widget_inspiration_title">Inspirasi harian</string>

@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import com.tolist.app.R
 import com.tolist.app.data.LanguagePrefs
-import com.tolist.app.data.ToListRepository
+import com.tolist.app.data.RepositoryProvider
 import com.tolist.app.ui.AppChip
 import com.tolist.app.ui.Skins
 import com.tolist.app.ui.ToListTheme
@@ -65,7 +65,7 @@ import kotlinx.coroutines.launch
  * the widget.
  */
 class WidgetConfigActivity : ComponentActivity() {
-    private val repo by lazy { ToListRepository(applicationContext) }
+    private val repo by lazy { RepositoryProvider.get(applicationContext) }
     private val appWidgetId by lazy {
         intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
     }
