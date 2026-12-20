@@ -2,6 +2,14 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.15.1
+
+Attachment files left behind by a killed undo or a crashed editor are cleaned up at start.
+
+### Bug fixes
+
+- **Orphaned attachments.** Files in the attachment folder that no task references and that are older than one hour are deleted when the app starts. A pending Undo killed with the process, or a staged file from a crashed editor, no longer stays on disk forever. Files still referenced by a task, and files just staged by the open editor, are kept.
+
 ## v2.15.0
 
 Widgets you can style: pick an accent color and a light or dark background when you add one.

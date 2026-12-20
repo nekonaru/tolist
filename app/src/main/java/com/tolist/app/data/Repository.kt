@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
+import com.tolist.app.domain.AttachmentCleanup
 import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.reminder.NotifHelper
 import com.tolist.app.reminder.ReminderScheduler
@@ -17,6 +18,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.nio.file.Files
 import java.time.LocalDate
 import java.util.Locale
 
@@ -202,6 +204,55 @@ class ToListRepository(context: Context) {
             }
         }
         flags.edit().putBoolean("seeded_v1", true).apply()
+    }
+
+    /**
+     * Deletes attachment files that no task references and that are older than
+     * [AttachmentCleanup.SAFETY_WINDOW_MS]. Runs at app start so files left
+     * behind by a killed undo snackbar or a crashed editor do not pile up.
+     */
+    suspend fun cleanupOrphanedAttachments() = withContext(Dispatchers.IO) {
+        val root = try {
+            File(appContext.filesDir, "attachments").canonicalFile
+        } catch (e: Exception) {
+            return@withContext
+        }
+        if (!root.isDirectory) return@withContext
+
+        val referenced = mutableSetOf<String>()
+        fun addReferenced(path: String) {
+            if (path.isBlank()) return
+            referenced.add(path)
+            try {
+                referenced.add(File(path).canonicalPath)
+            } catch (e: Exception) {
+                // Keep the raw path only.
+            }
+        }
+        db.attachmentDao().observeAll().first().forEach { addReferenced(it.path) }
+        tasksOnce().forEach { addReferenced(it.attachmentPath) }
+
+        val files = root.listFiles()?.mapNotNull { file ->
+            try {
+                // Symlinks are skipped, never followed, so nothing outside
+                // the attachment folder can be touched.
+                if (Files.isSymbolicLink(file.toPath())) return@mapNotNull null
+                val canonical = file.canonicalFile
+                if (canonical.parentFile != root || !canonical.isFile) return@mapNotNull null
+                AttachmentCleanup.FileEntry(canonical.path, canonical.lastModified())
+            } catch (e: Exception) {
+                null
+            }
+        } ?: emptyList()
+
+        AttachmentCleanup.orphansToDelete(referenced, files, System.currentTimeMillis())
+            .forEach { path ->
+                try {
+                    File(path).delete()
+                } catch (e: Exception) {
+                    // Already gone or locked, the next start tries again.
+                }
+            }
     }
 
     suspend fun saveTask(
