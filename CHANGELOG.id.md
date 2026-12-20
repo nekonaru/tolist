@@ -2,6 +2,21 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.20.0
+
+Polesan dari layar Today kini sampai ke kebiasaan, fokus, kalender, pengaturan dan tema.
+
+### Peningkatan
+
+- **Kebiasaan.** Setiap kartu kebiasaan punya judul dengan warnanya, rangkaian hari dan hitungan mingguan, bilah progres yang beranimasi, dan baris minggu di mana setiap hari adalah area sentuh penuh dengan centang beranimasi. Heatmap mengikuti warna tema dengan garis hari ini, dan keadaan kosong menjadi satu-satunya aksi tambah.
+- **Detail kebiasaan.** Statistik dipisah pembatas, kartu minggu memakai progres dan baris hari yang sama, dan heatmap tahunan sama dengan heatmap utama.
+- **Fokus.** Lingkar timer punya jalur lebih tipis, busur gradien dengan titik bergerak, angka tabular yang tidak bergetar, dan label sesi di dalam. Memilih tugas, durasi dan suara terlipat saat sesi berjalan; kontrol menjadi satu aksi utama dengan selesai dan batal di bawahnya; riwayat dikelompokkan per hari dengan durasinya dan tombol hapus.
+- **Kalender.** Judul bulan di tengah di antara tombol ikon, label hari sejajar di atas kolomnya, tanggal menyimpan angkanya di satu lingkaran dengan titik tugas di bawah, dan strip minggu menjadi pemilih tonal dengan hari ini bergaris. Hari terpilih menampilkan jumlah, keadaan kosong yang tenang, dan daftar dengan ruang napas.
+- **Lainnya.** Sepuluh tujuan menjadi satu daftar bergrup dengan ikon tonal, pembatas dan chevron alih-alih sepuluh kartu terpisah.
+- **Pengaturan.** Baris memakai satu ritme 56dp, kolom pencarian berbentuk pil, umpan balik tampil sebagai banner tonal, jawaban FAQ membuka dengan chevron berputar, dan Selesai berada di bilah yang menempel.
+- **Tema.** Setiap tema menjadi pratinjau layar mini sesuai mode terang atau gelap saat ini, yang terpilih ditandai di baris yang sama agar kartu tidak melompat, dan swatch aksen mendapat area sentuh 44dp dengan centang.
+
+
 ## v2.19.0
 
 Antarmuka yang lebih tenang dan konsisten: jarak yang selaras, tugas selesai yang lebih kalem, dan satu ritme gerak di seluruh aplikasi.

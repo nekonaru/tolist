@@ -11,6 +11,13 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,11 +41,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -89,12 +100,18 @@ private fun rememberResumeTick(): Int {
 }
 
 @Composable
-private fun SettingsRow(title: String, subtitle: String? = null, trailing: @Composable (() -> Unit)? = null) {
+private fun SettingsRow(
+    title: String,
+    subtitle: String? = null,
+    stacked: Boolean = false,
+    trailing: @Composable (() -> Unit)? = null,
+) {
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     val titleBlock: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier = modifier) {
             Text(text = title, style = MaterialTheme.typography.bodyLarge)
             if (!subtitle.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
@@ -103,26 +120,37 @@ private fun SettingsRow(title: String, subtitle: String? = null, trailing: @Comp
             }
         }
     }
-    if (trailing != null && fontScale >= 1.3f) {
-        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+    if (trailing != null && (stacked || fontScale >= 1.3f)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
             titleBlock(Modifier.fillMaxWidth())
-            Box(modifier = Modifier.padding(top = 6.dp)) { trailing() }
+            Box(modifier = Modifier.padding(top = 8.dp)) { trailing() }
         }
     } else {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             titleBlock(Modifier.weight(1f))
-            if (trailing != null) trailing()
+            if (trailing != null) {
+                Spacer(modifier = Modifier.width(12.dp))
+                trailing()
+            }
         }
     }
 }
 
 @Composable
 private fun SettingsCard(content: @Composable () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp), shape = RoundedCornerShape(16.dp)) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
             content()
         }
     }
@@ -363,19 +391,40 @@ fun SettingsScreen(
                 }
             },
             singleLine = true,
+            shape = RoundedCornerShape(50),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
         )
         LazyColumn(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
             item {
-                if (message.isNotEmpty()) {
-                    Text(
-                        text = message,
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(bottom = 12.dp),
-                    )
+                AnimatedVisibility(
+                    visible = message.isNotEmpty(),
+                    enter = expandVertically(animationSpec = Motion.enter()) + fadeIn(animationSpec = Motion.enter()),
+                    exit = shrinkVertically(animationSpec = Motion.exit()) + fadeOut(animationSpec = Motion.exit()),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = message,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
 
                 if (appearanceEntry.matches(searchQuery)) {
@@ -388,7 +437,7 @@ fun SettingsScreen(
                         ) {
                             TextButton(onClick = onOpenThemes) { Text(stringResource(R.string.choose_word)) }
                         }
-                        SettingsRow(title = stringResource(R.string.dark_mode_label)) {
+                        SettingsRow(title = stringResource(R.string.dark_mode_label), stacked = true) {
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                                 AppChip(stringResource(R.string.dark_system), settings.darkMode == "SYSTEM", {
                                     scope.launch { repo.prefs.setDarkMode("SYSTEM") }
@@ -403,7 +452,7 @@ fun SettingsScreen(
                                 })
                             }
                         }
-                        SettingsRow(title = stringResource(R.string.settings_language)) {
+                        SettingsRow(title = stringResource(R.string.settings_language), stacked = true) {
                             val currentLanguage = remember(resumeTick) { LanguagePrefs.current(context) }
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                                 listOf("SYSTEM" to R.string.lang_system, "EN" to R.string.lang_english, "ID" to R.string.lang_indonesian)
@@ -499,7 +548,7 @@ fun SettingsScreen(
                     SectionTitle(stringResource(R.string.settings_reminders))
                     Spacer(modifier = Modifier.height(8.dp))
                     SettingsCard {
-                        SettingsRow(title = stringResource(R.string.snooze_label)) {
+                        SettingsRow(title = stringResource(R.string.snooze_label), stacked = true) {
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                                 listOf(5, 10, 15, 30, 60).forEachIndexed { index, value ->
                                     if (index > 0) Spacer(modifier = Modifier.width(6.dp))
@@ -713,24 +762,62 @@ fun SettingsScreen(
             if (faqEntry.matches(searchQuery)) {
                 items(faqPairs.size) { index ->
                     val (questionRes, answerRes) = faqPairs[index]
-                    Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(14.dp)) {
+                    val expanded = expandedFaq == index
+                    val chevron by animateFloatAsState(
+                        targetValue = if (expanded) 180f else 0f,
+                        animationSpec = Motion.GentleSpring,
+                        label = "faqChevron",
+                    )
+                    val cardColor by animateColorAsState(
+                        targetValue = if (expanded) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        animationSpec = Motion.ColorChange,
+                        label = "faqCard",
+                    )
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = cardColor),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    ) {
                         Column(
                             modifier = Modifier
-                                .clickable { expandedFaq = if (expandedFaq == index) -1 else index }
-                                .padding(14.dp),
+                                .clickable { expandedFaq = if (expanded) -1 else index }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                         ) {
-                            Text(
-                                text = stringResource(questionRes),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            if (expandedFaq == index) {
-                                Spacer(modifier = Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = stringResource(answerRes),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    text = stringResource(questionRes),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f),
                                 )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = ToIcons.ChevronDown,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .graphicsLayer { rotationZ = chevron },
+                                )
+                            }
+                            AnimatedVisibility(
+                                visible = expanded,
+                                enter = expandVertically(animationSpec = Motion.enter()) + fadeIn(animationSpec = Motion.enter()),
+                                exit = shrinkVertically(animationSpec = Motion.exit()) + fadeOut(animationSpec = Motion.exit()),
+                            ) {
+                                Column {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = stringResource(answerRes),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
@@ -738,8 +825,13 @@ fun SettingsScreen(
             }
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Text(stringResource(R.string.done_word))
+        Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
+            Column {
+                HorizontalDivider()
+                Button(onClick = onBack, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(stringResource(R.string.done_word))
+                }
+            }
         }
     }
 

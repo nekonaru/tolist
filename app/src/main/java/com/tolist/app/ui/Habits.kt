@@ -1,16 +1,21 @@
 ﻿package com.tolist.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,16 +30,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -50,12 +59,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.tolist.app.R
@@ -94,10 +108,13 @@ fun HabitsScreen(repo: ToListRepository) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(title = stringResource(R.string.nav_habits))
-        LazyColumn(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+        ) {
             if (habits.isNotEmpty()) {
                 item {
-                    HabitHeatmap(logs = logs, color = habits.firstOrNull()?.colorHex?.toComposeColor() ?: MaterialTheme.colorScheme.primary)
+                    HabitHeatmap(color = MaterialTheme.colorScheme.primary, logs = logs)
                 }
             }
             if (habits.isEmpty()) {
@@ -120,88 +137,50 @@ fun HabitsScreen(repo: ToListRepository) {
                     .toSet()
                 val streak = HabitLogic.streak(doneDays, today)
                 val weekCount = HabitLogic.countInWeek(doneDays, weekStart)
+                val color = habit.colorHex.toComposeColor()
                 val onToggle: (LocalDate) -> Unit = { day ->
                     reachedMilestone(doneDays, day, today)?.let { milestone = it }
                     scope.launch { repo.toggleHabitDay(habit.id, day.toEpochDay()) }
                 }
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp)
-                        .clickable { detailHabitId = habit.id },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .clip(CircleShape)
-                                    .background(habit.colorHex.toComposeColor()),
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = habit.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = {
-                                editing = habit
-                                showDialog = true
-                            }) {
-                                Icon(
-                                    imageVector = ToIcons.Edit,
-                                    contentDescription = stringResource(R.string.edit_habit),
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.habit_streak, streak) + " - " +
-                                "$weekCount/${habit.targetPerWeek} " + stringResource(R.string.habit_this_week),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        LinearProgressIndicator(
-                            progress = {
-                                if (habit.targetPerWeek <= 0) 0f else {
-                                    (weekCount.toFloat() / habit.targetPerWeek.toFloat()).coerceIn(0f, 1f)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        HabitWeekRow(
-                            weekStart = weekStart,
-                            today = today,
-                            doneDays = doneDays,
-                            color = habit.colorHex.toComposeColor(),
-                            onToggle = onToggle,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { onToggle(today) },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                if (doneDays.contains(today)) stringResource(R.string.habit_done_today) + " ✓"
-                                else stringResource(R.string.habit_done_today),
-                            )
-                        }
+                HabitCard(
+                    modifier = Modifier.animateItem(placementSpec = Motion.ListPlacement),
+                    habit = habit,
+                    color = color,
+                    streak = streak,
+                    weekCount = weekCount,
+                    weekStart = weekStart,
+                    today = today,
+                    doneDays = doneDays,
+                    onOpen = { detailHabitId = habit.id },
+                    onEdit = {
+                        editing = habit
+                        showDialog = true
+                    },
+                    onToggle = onToggle,
+                )
+            }
+            item { Spacer(modifier = Modifier.height(8.dp)) }
+        }
+        if (habits.isNotEmpty()) {
+            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
+                Column {
+                    HorizontalDivider()
+                    Button(
+                        onClick = {
+                            editing = null
+                            showDialog = true
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Icon(imageVector = ToIcons.Plus, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.add_habit))
                     }
                 }
             }
         }
-        Button(
-            onClick = {
-                editing = null
-                showDialog = true
-            },
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-        ) { Text("+ ${stringResource(R.string.add_habit)}") }
     }
 
     if (showDialog) {
@@ -217,6 +196,160 @@ fun HabitsScreen(repo: ToListRepository) {
 }
 
 @Composable
+private fun HabitCard(
+    habit: HabitEntity,
+    color: Color,
+    streak: Int,
+    weekCount: Int,
+    weekStart: LocalDate,
+    today: LocalDate,
+    doneDays: Set<LocalDate>,
+    onOpen: () -> Unit,
+    onEdit: () -> Unit,
+    onToggle: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val doneToday = doneDays.contains(today)
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp)
+            .pressScale(interaction)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(),
+                onClick = onOpen,
+            ),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .clip(CircleShape)
+                        .background(color),
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = habit.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        imageVector = ToIcons.Edit,
+                        contentDescription = stringResource(R.string.edit_habit),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.habit_streak, streak),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = "$weekCount/${habit.targetPerWeek} " + stringResource(R.string.habit_this_week),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            HabitProgress(
+                fraction = if (habit.targetPerWeek <= 0) {
+                    0f
+                } else {
+                    (weekCount.toFloat() / habit.targetPerWeek.toFloat()).coerceIn(0f, 1f)
+                },
+                color = color,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            HabitWeekRow(
+                weekStart = weekStart,
+                today = today,
+                doneDays = doneDays,
+                color = color,
+                onToggle = onToggle,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            if (doneToday) {
+                FilledTonalButton(
+                    onClick = { onToggle(today) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = ToIcons.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.habit_done_today))
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { onToggle(today) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = ToIcons.Plus,
+                        contentDescription = null,
+                        tint = color,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.habit_done_today))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HabitProgress(fraction: Float, color: Color, modifier: Modifier = Modifier) {
+    val animated by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = androidx.compose.animation.core.tween(Motion.Slow, easing = Motion.StandardEasing),
+        label = "habitProgress",
+    )
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(50))
+            .background(color.copy(alpha = 0.15f))
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(animated, 0f..1f) },
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(animated)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(50))
+                .background(color),
+        )
+    }
+}
+
+/** Picks dark or white ink for a check drawn on a habit color. */
+private fun contentOn(color: Color): Color {
+    val luminance = color.luminance()
+    val whiteContrast = 1.05f / (luminance + 0.05f)
+    return if (whiteContrast >= 3f) Color.White else Color(0xFF111827)
+}
+
+@Composable
 private fun HabitWeekRow(
     weekStart: LocalDate,
     today: LocalDate,
@@ -224,57 +357,75 @@ private fun HabitWeekRow(
     color: Color,
     onToggle: (LocalDate) -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
     Row(modifier = Modifier.fillMaxWidth()) {
         (0..6).forEach { offset ->
             val day = weekStart.plusDays(offset.toLong())
             val done = doneDays.contains(day)
+            val isToday = day == today
             val doneLabel = stringResource(R.string.habit_day_done, formatDate(day))
             val notDoneLabel = stringResource(R.string.habit_day_not_done, formatDate(day))
+            val fill by animateColorAsState(
+                targetValue = if (done) color else MaterialTheme.colorScheme.surfaceVariant,
+                animationSpec = Motion.ColorChange,
+                label = "habitDayFill",
+            )
+            val checkScale by animateFloatAsState(
+                targetValue = if (done) 1f else 0f,
+                animationSpec = Motion.BouncySpring,
+                label = "habitDayCheck",
+            )
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .toggleable(
+                        value = done,
+                        role = Role.Checkbox,
+                        onValueChange = {
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            onToggle(day)
+                        },
+                    )
+                    .semantics { contentDescription = if (done) doneLabel else notDoneLabel }
+                    .padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 34.dp, minHeight = 34.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
-                        .background(
-                            if (done) color
-                            else MaterialTheme.colorScheme.surfaceVariant,
-                        )
+                        .background(fill)
                         .border(
-                            1.dp,
-                            if (day == today) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            CircleShape,
-                        )
-                        .semantics {
-                            contentDescription = if (done) {
-                                doneLabel
-                            } else {
-                                notDoneLabel
-                            }
-                        }
-                        .toggleable(
-                            value = done,
-                            role = Role.Checkbox,
-                            onValueChange = { onToggle(day) },
+                            width = 1.5.dp,
+                            color = if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            shape = CircleShape,
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (done) {
-                        Text(
-                            text = "✓",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = ToIcons.Check,
+                        contentDescription = null,
+                        tint = contentOn(color),
+                        modifier = Modifier
+                            .size(16.dp)
+                            .graphicsLayer {
+                                scaleX = checkScale
+                                scaleY = checkScale
+                                alpha = checkScale
+                            },
+                    )
                 }
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = weekdayShort(day.dayOfWeek).take(1),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isToday) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
         }
@@ -313,32 +464,42 @@ private fun HabitDetailScreen(
             title = habit.name,
             onBack = onBack,
             trailing = {
-                TextButton(onClick = { editing = true }) {
+                IconButton(onClick = { editing = true }) {
                     Icon(
                         imageVector = ToIcons.Edit,
                         contentDescription = stringResource(R.string.edit_habit),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             },
         )
-        LazyColumn(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+        ) {
             item {
                 Card(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 5.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                 ) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         HabitStat(
                             value = doneDays.size.toString(),
                             label = stringResource(R.string.habit_detail_total),
                             modifier = Modifier.weight(1f),
                         )
+                        StatDivider()
                         HabitStat(
                             value = currentStreak.toString(),
                             label = stringResource(R.string.habit_detail_current),
                             modifier = Modifier.weight(1f),
                         )
+                        StatDivider()
                         HabitStat(
                             value = bestStreak.toString(),
                             label = stringResource(R.string.habit_detail_best),
@@ -349,15 +510,16 @@ private fun HabitDetailScreen(
             }
             item {
                 Card(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
-                                    .size(14.dp)
+                                    .size(12.dp)
                                     .clip(CircleShape)
                                     .background(color),
                             )
@@ -375,14 +537,13 @@ private fun HabitDetailScreen(
                                 color = color,
                             )
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        LinearProgressIndicator(
-                            progress = {
-                                if (habit.targetPerWeek <= 0) 0f else {
-                                    (weekCount.toFloat() / habit.targetPerWeek.toFloat()).coerceIn(0f, 1f)
-                                }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        HabitProgress(
+                            fraction = if (habit.targetPerWeek <= 0) {
+                                0f
+                            } else {
+                                (weekCount.toFloat() / habit.targetPerWeek.toFloat()).coerceIn(0f, 1f)
                             },
-                            modifier = Modifier.fillMaxWidth(),
                             color = color,
                         )
                         Spacer(modifier = Modifier.height(12.dp))
@@ -399,6 +560,7 @@ private fun HabitDetailScreen(
             item {
                 HabitYearHeatmap(doneDays = doneDays, color = color)
             }
+            item { Spacer(modifier = Modifier.height(8.dp)) }
         }
     }
 
@@ -415,7 +577,7 @@ private fun HabitStat(value: String, label: String, modifier: Modifier = Modifie
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.height(2.dp))
@@ -424,8 +586,20 @@ private fun HabitStat(value: String, label: String, modifier: Modifier = Modifie
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+@Composable
+private fun StatDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(38.dp)
+            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+    )
 }
 
 @Composable
@@ -437,20 +611,22 @@ private fun HabitYearHeatmap(doneDays: Set<LocalDate>, color: Color) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        shape = RoundedCornerShape(16.dp),
+            .padding(top = 5.dp, bottom = 5.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.habit_year_detail_title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             androidx.compose.foundation.Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(96.dp),
+                    .aspectRatio(weeks.toFloat() / 7f),
             ) {
                 val gap = 2.5.dp.toPx()
                 val cell = ((size.width - gap * (weeks - 1)) / weeks).coerceAtMost((size.height - gap * 6) / 7f)
@@ -458,16 +634,28 @@ private fun HabitYearHeatmap(doneDays: Set<LocalDate>, color: Color) {
                     for (day in 0 until 7) {
                         val date = start.plusDays((week * 7 + day).toLong())
                         if (date.isAfter(today)) continue
+                        val topLeft = androidx.compose.ui.geometry.Offset(week * (cell + gap), day * (cell + gap))
+                        val cellSize = androidx.compose.ui.geometry.Size(cell, cell)
+                        val corner = androidx.compose.ui.geometry.CornerRadius(cell * 0.3f)
                         drawRoundRect(
                             color = if (doneDays.contains(date)) color else emptyColor,
-                            topLeft = androidx.compose.ui.geometry.Offset(week * (cell + gap), day * (cell + gap)),
-                            size = androidx.compose.ui.geometry.Size(cell, cell),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cell * 0.25f),
+                            topLeft = topLeft,
+                            size = cellSize,
+                            cornerRadius = corner,
                         )
+                        if (date == today) {
+                            drawRoundRect(
+                                color = color,
+                                topLeft = topLeft,
+                                size = cellSize,
+                                cornerRadius = corner,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
+                            )
+                        }
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = stringResource(R.string.habit_year_detail_body),
                 style = MaterialTheme.typography.bodySmall,
@@ -557,7 +745,7 @@ private fun HabitMilestoneDialog(streak: Int, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun HabitHeatmap(logs: List<com.tolist.app.data.HabitLogEntity>, color: Color) {
+private fun HabitHeatmap(logs: List<HabitLogEntity>, color: Color) {
     val today = LocalDate.now()
     val weeks = 20
     val start = today.minusDays((weeks * 7 - 1).toLong()).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -568,20 +756,22 @@ private fun HabitHeatmap(logs: List<com.tolist.app.data.HabitLogEntity>, color: 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        shape = RoundedCornerShape(16.dp),
+            .padding(top = 4.dp, bottom = 6.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.habit_year_title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             androidx.compose.foundation.Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(96.dp),
+                    .aspectRatio(weeks.toFloat() / 7f),
             ) {
                 val gap = 3.dp.toPx()
                 val cell = ((size.width - gap * (weeks - 1)) / weeks).coerceAtMost((size.height - gap * 6) / 7f)
@@ -592,20 +782,33 @@ private fun HabitHeatmap(logs: List<com.tolist.app.data.HabitLogEntity>, color: 
                         val count = counts[date.toEpochDay()] ?: 0
                         val alpha = when {
                             count <= 0 -> 0f
-                            count == 1 -> 0.35f
-                            count == 2 -> 0.6f
+                            count == 1 -> 0.3f
+                            count == 2 -> 0.55f
+                            count == 3 -> 0.8f
                             else -> 1f
                         }
+                        val topLeft = androidx.compose.ui.geometry.Offset(week * (cell + gap), day * (cell + gap))
+                        val cellSize = androidx.compose.ui.geometry.Size(cell, cell)
+                        val corner = androidx.compose.ui.geometry.CornerRadius(cell * 0.3f)
                         drawRoundRect(
                             color = if (alpha == 0f) emptyColor else color.copy(alpha = alpha),
-                            topLeft = androidx.compose.ui.geometry.Offset(week * (cell + gap), day * (cell + gap)),
-                            size = androidx.compose.ui.geometry.Size(cell, cell),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cell * 0.25f),
+                            topLeft = topLeft,
+                            size = cellSize,
+                            cornerRadius = corner,
                         )
+                        if (date == today) {
+                            drawRoundRect(
+                                color = color,
+                                topLeft = topLeft,
+                                size = cellSize,
+                                cornerRadius = corner,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
+                            )
+                        }
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = stringResource(R.string.habit_year_body),
                 style = MaterialTheme.typography.bodySmall,
@@ -653,19 +856,31 @@ private fun HabitEditDialog(repo: ToListRepository, habit: HabitEntity?, onDismi
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     paletteColors.forEachIndexed { index, colorValue ->
-                        if (index > 0) Spacer(modifier = Modifier.width(8.dp))
+                        if (index > 0) Spacer(modifier = Modifier.width(4.dp))
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .background(colorValue.toComposeColor())
-                                .border(
-                                    if (color == colorValue) 3.dp else 0.dp,
-                                    MaterialTheme.colorScheme.onSurface,
-                                    CircleShape,
-                                )
                                 .clickable { color = colorValue },
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(colorValue.toComposeColor()),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (color == colorValue) {
+                                    Icon(
+                                        imageVector = ToIcons.Check,
+                                        contentDescription = null,
+                                        tint = contentOn(colorValue.toComposeColor()),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
