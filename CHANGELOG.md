@@ -2,6 +2,16 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.18.0
+
+Smaller UI source files, one shared repository instance, and clearer TalkBack labels.
+
+### Improvements
+
+- **Split UI files.** The task, calendar, smart create, habit, focus, perfect day, note, template, category, more and theme screens now live in their own files instead of a few very large ones. No screen behaves differently.
+- **One repository instance.** The activity, reminder receivers and widgets now get ToListRepository from a single provider instead of building it in six places.
+- **TalkBack labels.** The count widget now announces how many tasks are left and how many are overdue. Every icon inside a button was checked: icon-only buttons have a label, and icons next to text stay decorative. Habit day cells and calendar day cells were already labeled and keep their labels.
+
 ## v2.17.1
 
 Calendar sync that cannot crash on a provider failure, and a release build that no longer needs a keystore to compile.

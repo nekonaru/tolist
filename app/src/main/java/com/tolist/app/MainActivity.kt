@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.tolist.app.data.ToListRepository
+import com.tolist.app.data.RepositoryProvider
 import com.tolist.app.reminder.ReminderIntents
 import com.tolist.app.ui.ToListApp
 import com.tolist.app.ui.isDarkTheme
@@ -24,7 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 
 class MainActivity : ComponentActivity() {
-    private val repo by lazy { ToListRepository(applicationContext) }
+    private val repo by lazy { RepositoryProvider.get(applicationContext) }
 
     private var pendingTaskId by mutableStateOf(0L)
     private var pendingAction by mutableStateOf<String?>(null)

@@ -10,8 +10,8 @@ import android.widget.RemoteViews
 import androidx.core.graphics.ColorUtils
 import com.tolist.app.MainActivity
 import com.tolist.app.R
+import com.tolist.app.data.RepositoryProvider
 import com.tolist.app.data.TaskEntity
-import com.tolist.app.data.ToListRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -317,6 +317,14 @@ object WidgetUpdater {
             R.id.widget_count_overdue,
             if (overdueCount > 0) context.getString(R.string.widget_count_overdue, overdueCount) else "",
         )
+        views.setContentDescription(
+            R.id.widget_count_root,
+            if (overdueCount > 0) {
+                context.getString(R.string.widget_count_description_overdue, todayCount + overdueCount, overdueCount)
+            } else {
+                context.getString(R.string.widget_count_description, todayCount + overdueCount)
+            },
+        )
         val openPending = PendingIntent.getActivity(
             context,
             1004,
@@ -451,7 +459,7 @@ class TodayWidgetProvider : AppearanceAwareWidgetProvider() {
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    val repo = ToListRepository(context)
+                    val repo = RepositoryProvider.get(context)
                     val tasks = repo.tasks.first()
                     val currentSettings = repo.prefs.current()
                     WidgetUpdater.refreshFromTasks(context, tasks, currentSettings.pinHash.isNotBlank())

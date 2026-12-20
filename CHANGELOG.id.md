@@ -2,6 +2,16 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.18.0
+
+File sumber UI yang lebih kecil, satu instance repository bersama, dan label TalkBack yang lebih jelas.
+
+### Peningkatan
+
+- **File UI dipecah.** Layar tugas, kalender, smart create, kebiasaan, fokus, perfect day, catatan, templat, kategori, lainnya dan tema kini berada di file masing-masing, bukan di beberapa file raksasa. Tidak ada layar yang berubah perilakunya.
+- **Satu instance repository.** Activity, receiver pengingat dan widget kini mengambil ToListRepository dari satu provider, bukan membuatnya di enam tempat.
+- **Label TalkBack.** Widget hitungan kini membacakan berapa tugas yang tersisa dan berapa yang terlewat. Setiap ikon di dalam tombol diperiksa: tombol tanpa teks punya label, dan ikon di samping teks tetap dekoratif. Sel hari kebiasaan dan sel hari kalender sudah berlabel dan labelnya dipertahankan.
+
 ## v2.17.1
 
 Sinkronisasi kalender yang tidak membuat aplikasi crash karena kegagalan provider, dan build rilis yang tidak lagi butuh keystore untuk dikompilasi.

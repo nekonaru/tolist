@@ -6,6 +6,8 @@
     <string name="widget_add_task">+ Task</string>
     <string name="widget_count_title">To do</string>
     <string name="widget_count_overdue">%1$d overdue</string>
+    <string name="widget_count_description">%1$d tasks to do</string>
+    <string name="widget_count_description_overdue">%1$d tasks to do, %2$d overdue</string>
     <string name="widget_week_title">This week</string>
     <string name="widget_month_title">Month</string>
     <string name="widget_inspiration_title">Daily inspiration</string>
