@@ -13,6 +13,9 @@ val keystoreProps = Properties().apply {
         file.inputStream().use { load(it) }
     }
 }
+// Without a keystore (a fresh checkout or a fork pull request) the release
+// variant stays unsigned instead of failing the build.
+val hasReleaseSigning = keystoreProps.getProperty("storeFile") != null
 
 android {
     namespace = "com.tolist.app"
@@ -22,8 +25,8 @@ android {
         applicationId = "com.tolist.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 33
-        versionName = "2.17.0"
+        versionCode = 34
+        versionName = "2.17.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -31,8 +34,8 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            if (keystoreProps.getProperty("storeFile") != null) {
+        if (hasReleaseSigning) {
+            create("release") {
                 storeFile = rootProject.file(keystoreProps.getProperty("storeFile")!!)
                 storePassword = keystoreProps.getProperty("storePassword")
                 keyAlias = keystoreProps.getProperty("keyAlias")
@@ -49,7 +52,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (hasReleaseSigning) signingConfigs.getByName("release") else null
         }
     }
 

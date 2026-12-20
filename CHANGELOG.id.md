@@ -2,6 +2,22 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.17.1
+
+Sinkronisasi kalender yang tidak membuat aplikasi crash karena kegagalan provider, dan build rilis yang tidak lagi butuh keystore untuk dikompilasi.
+
+### Perbaikan bug
+
+- **Sinkronisasi kalender tetap aman.** tolist hanya menulis ke kalender yang mengizinkan perubahan, tidak pernah ke kalender hanya baca, dan kegagalan dari provider kalender ditangkap alih-alih menutup aplikasi.
+- **Tidak ada event kalender ganda.** Event yang sudah ada diperbarui di tempat, jadi menghentikan aplikasi di antara menyimpan event baru dan menghapus yang lama tidak lagi meninggalkan duplikat.
+- **Setup widget dari id tidak valid.** Layar setup widget kini mendeklarasikan intent filter configure, dan id widget yang tidak valid hanya dibatalkan alih-alih menampilkan layar rusak.
+
+### Peningkatan
+
+- **Build rilis tanpa rahasia.** Varian rilis hanya ditandatangani saat keystore dikonfigurasi, jadi checkout baru atau pull request fork tetap bisa dibangun.
+- **Aturan R8 lebih ramping.** Aturan keep ProGuard yang terlalu luas untuk Room dihapus; aturan consumer milik Room menangani kebutuhannya.
+- **Satu kolektor pengaturan.** Layar utama kini membaca pengaturan sekali, sadar siklus hidup, untuk flag jendela aman dan gaya bilah status.
+
 ## v2.17.0
 
 Restore yang diterapkan sepenuhnya atau tidak menyentuh datamu sama sekali, dan kunci yang tetap terkunci.

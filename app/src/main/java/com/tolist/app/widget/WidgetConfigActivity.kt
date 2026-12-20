@@ -75,10 +75,12 @@ class WidgetConfigActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setResult(RESULT_CANCELED)
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+        // A missing or invalid id means there is nothing to configure. Cancel
+        // so the launcher drops the widget instead of showing a broken screen.
+        if (appWidgetId <= 0) {
             finish()
             return
         }
@@ -90,12 +92,14 @@ class WidgetConfigActivity : ComponentActivity() {
                         initialAccent = WidgetAppearance.accent(this@WidgetConfigActivity, appWidgetId),
                         initialDark = WidgetAppearance.darkBackground(this@WidgetConfigActivity, appWidgetId),
                         onSave = { accent, dark ->
-                            WidgetAppearance.save(this@WidgetConfigActivity, appWidgetId, accent, dark)
-                            WidgetUpdater.updateAll(this@WidgetConfigActivity)
-                            setResult(
-                                RESULT_OK,
-                                Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
-                            )
+                            if (appWidgetId > 0) {
+                                WidgetAppearance.save(this@WidgetConfigActivity, appWidgetId, accent, dark)
+                                WidgetUpdater.updateAll(this@WidgetConfigActivity)
+                                setResult(
+                                    RESULT_OK,
+                                    Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
+                                )
+                            }
                             finish()
                         },
                         onCancel = { finish() },

@@ -38,7 +38,11 @@
             android:name=".widget.WidgetConfigActivity"
             android:excludeFromRecents="true"
             android:exported="true"
-            android:label="@string/widget_config_title" />
+            android:label="@string/widget_config_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <provider
             android:name="androidx.core.content.FileProvider"
