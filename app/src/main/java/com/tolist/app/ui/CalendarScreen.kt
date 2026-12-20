@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,9 +34,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,13 +51,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tolist.app.R
 import com.tolist.app.data.CategoryEntity
@@ -79,52 +81,57 @@ private fun WeekStrip(
     // The gesture handler outlives a recomposition, so read the latest
     // callback instead of the one captured when it started.
     val currentShift by rememberUpdatedState(onShiftWeek)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .pointerInput(Unit) {
-                val threshold = 48.dp.toPx()
-                var drag = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { drag = 0f },
-                    onDragEnd = {
-                        when {
-                            drag <= -threshold -> currentShift(1)
-                            drag >= threshold -> currentShift(-1)
-                        }
-                        drag = 0f
-                    },
-                    onDragCancel = { drag = 0f },
-                    onHorizontalDrag = { change, amount ->
-                        change.consume()
-                        drag += amount
-                    },
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .pointerInput(Unit) {
+                    val threshold = 48.dp.toPx()
+                    var drag = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { drag = 0f },
+                        onDragEnd = {
+                            when {
+                                drag <= -threshold -> currentShift(1)
+                                drag >= threshold -> currentShift(-1)
+                            }
+                            drag = 0f
+                        },
+                        onDragCancel = { drag = 0f },
+                        onHorizontalDrag = { change, amount ->
+                            change.consume()
+                            drag += amount
+                        },
+                    )
+                }
+                .padding(horizontal = 2.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = { onShiftWeek(-1) }) {
+                Icon(
+                    imageVector = ToIcons.ChevronLeft,
+                    contentDescription = stringResource(R.string.content_prev_week),
                 )
             }
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        androidx.compose.material3.IconButton(onClick = { onShiftWeek(-1) }) {
-            androidx.compose.material3.Icon(
-                imageVector = ToIcons.ChevronLeft,
-                contentDescription = stringResource(R.string.content_prev_week),
-            )
-        }
-        week.forEach { day ->
-            WeekStripDay(
-                day = day,
-                isSelected = day == selected,
-                tasks = tasksByDay[day.toEpochDay()].orEmpty(),
-                categoryById = categoryById,
-                onClick = { onSelect(day) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        androidx.compose.material3.IconButton(onClick = { onShiftWeek(1) }) {
-            androidx.compose.material3.Icon(
-                imageVector = ToIcons.ChevronRight,
-                contentDescription = stringResource(R.string.content_next_week),
-            )
+            week.forEach { day ->
+                WeekStripDay(
+                    day = day,
+                    isSelected = day == selected,
+                    tasks = tasksByDay[day.toEpochDay()].orEmpty(),
+                    categoryById = categoryById,
+                    onClick = { onSelect(day) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            IconButton(onClick = { onShiftWeek(1) }) {
+                Icon(
+                    imageVector = ToIcons.ChevronRight,
+                    contentDescription = stringResource(R.string.content_next_week),
+                )
+            }
         }
     }
 }
@@ -139,14 +146,9 @@ private fun WeekStripDay(
     modifier: Modifier = Modifier,
 ) {
     val isToday = day == LocalDate.now()
-    val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1f else 0.8f,
-        animationSpec = Motion.BouncySpring,
-        label = "weekDayScale",
-    )
     val circleColor by animateColorAsState(
         targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        animationSpec = tween(Motion.Fast),
+        animationSpec = Motion.ColorChange,
         label = "weekDayCircle",
     )
     val numberColor by animateColorAsState(
@@ -155,8 +157,13 @@ private fun WeekStripDay(
             isToday -> MaterialTheme.colorScheme.primary
             else -> MaterialTheme.colorScheme.onSurface
         },
-        animationSpec = tween(Motion.Fast),
+        animationSpec = Motion.ColorChange,
         label = "weekDayNumber",
+    )
+    val weekdayColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = Motion.ColorChange,
+        label = "weekDayLabel",
     )
     val dotColor = categoryById[tasks.firstOrNull()?.categoryId]?.colorHex?.toComposeColor()
         ?: MaterialTheme.colorScheme.primary
@@ -174,28 +181,27 @@ private fun WeekStripDay(
                 this.selected = isSelected
             }
             .clickable { onClick() }
-            .padding(vertical = 4.dp),
+            .padding(vertical = 2.dp),
     ) {
         Text(
             text = weekdayNarrow(day.dayOfWeek),
             style = MaterialTheme.typography.labelSmall,
-            color = if (isSelected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
+            color = weekdayColor,
             maxLines = 1,
         )
         Spacer(modifier = Modifier.height(2.dp))
         Box(
             modifier = Modifier
-                .defaultMinSize(minWidth = 30.dp, minHeight = 30.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
+                .size(32.dp)
                 .clip(CircleShape)
-                .background(circleColor),
+                .background(circleColor)
+                .then(
+                    if (!isSelected && isToday) {
+                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                    } else {
+                        Modifier
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -245,11 +251,11 @@ fun CalendarScreen(
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = { month = month.minusMonths(1) }) {
-                androidx.compose.material3.Icon(
+            IconButton(onClick = { month = month.minusMonths(1) }) {
+                Icon(
                     imageVector = ToIcons.ChevronLeft,
                     contentDescription = stringResource(R.string.content_prev_month),
                 )
@@ -264,11 +270,13 @@ fun CalendarScreen(
                     text = formatMonthYear(shownMonth),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            TextButton(onClick = { month = month.plusMonths(1) }) {
-                androidx.compose.material3.Icon(
+            IconButton(onClick = { month = month.plusMonths(1) }) {
+                Icon(
                     imageVector = ToIcons.ChevronRight,
                     contentDescription = stringResource(R.string.content_next_month),
                 )
@@ -278,7 +286,7 @@ fun CalendarScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp),
+                .padding(vertical = 2.dp),
         ) {
             DayOfWeek.entries.forEach { day ->
                 Text(
@@ -286,6 +294,8 @@ fun CalendarScreen(
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
                 )
             }
         }
@@ -324,8 +334,17 @@ fun CalendarScreen(
                                     val dayTasks = tasksByDay[day.toEpochDay()].orEmpty()
                                     val circleColor by animateColorAsState(
                                         targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                        animationSpec = tween(Motion.Fast),
+                                        animationSpec = Motion.ColorChange,
                                         label = "dayCircle",
+                                    )
+                                    val numberColor by animateColorAsState(
+                                        targetValue = when {
+                                            isSelected -> MaterialTheme.colorScheme.onPrimary
+                                            isToday -> MaterialTheme.colorScheme.primary
+                                            else -> MaterialTheme.colorScheme.onSurface
+                                        },
+                                        animationSpec = Motion.ColorChange,
+                                        label = "dayNumber",
                                     )
                                     val dayLabel = if (dayTasks.isEmpty()) {
                                         stringResource(R.string.calendar_day_without_tasks, formatDate(day))
@@ -334,44 +353,53 @@ fun CalendarScreen(
                                     }
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
                                         modifier = Modifier
-                                            .defaultMinSize(minWidth = 42.dp, minHeight = 42.dp)
-                                            .clip(CircleShape)
-                                            .background(circleColor)
-                                            .then(
-                                                if (!isSelected && isToday) {
-                                                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                                                } else {
-                                                    Modifier
-                                                }
-                                            )
+                                            .defaultMinSize(minWidth = 44.dp, minHeight = 48.dp)
+                                            .clip(RoundedCornerShape(12.dp))
                                             .semantics {
                                                 contentDescription = dayLabel
                                                 this.selected = isSelected
                                             }
                                             .clickable { selected = day }
-                                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                                            .padding(vertical = 3.dp),
                                     ) {
-                                        Text(
-                                            text = day.dayOfMonth.toString(),
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1,
-                                        )
-                                        if (dayTasks.isNotEmpty()) {
-                                            Row(modifier = Modifier.padding(top = 2.dp)) {
-                                                dayTasks.take(3).forEach { task ->
-                                                    val dot = categoryById[task.categoryId]?.colorHex?.toComposeColor()
-                                                        ?: MaterialTheme.colorScheme.primary
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(5.dp)
-                                                            .clip(CircleShape)
-                                                            .background(if (isSelected) MaterialTheme.colorScheme.onPrimary else dot),
-                                                    )
-                                                    Spacer(modifier = Modifier.width(2.dp))
-                                                }
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .background(circleColor)
+                                                .then(
+                                                    if (!isSelected && isToday) {
+                                                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = day.dayOfMonth.toString(),
+                                                color = numberColor,
+                                                fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Row(
+                                            modifier = Modifier.height(5.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+                                        ) {
+                                            dayTasks.take(3).forEach { task ->
+                                                val dot = categoryById[task.categoryId]?.colorHex?.toComposeColor()
+                                                    ?: MaterialTheme.colorScheme.primary
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(4.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else dot),
+                                                )
                                             }
                                         }
                                     }
@@ -398,7 +426,7 @@ fun CalendarScreen(
             onShiftWeek = { shiftWeek(it) },
         )
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
         AnimatedContent(
             targetState = selected,
             transitionSpec = { dayTransition() },
@@ -407,23 +435,64 @@ fun CalendarScreen(
         ) { shownDay ->
             val dayTasks = remember(allTasks, shownDay) { tasksOnDay(allTasks, shownDay) }
             Column(modifier = Modifier.fillMaxSize()) {
-                Text(
-                    text = formatDate(shownDay),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
-                )
-                if (dayTasks.isEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = stringResource(R.string.calendar_empty_day),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                        text = formatDate(shownDay),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
                     )
+                    if (dayTasks.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                .padding(horizontal = 7.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = dayTasks.size.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
                 }
-                LazyColumn(modifier = Modifier.weight(1f)) {
+                if (dayTasks.isEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                            .padding(horizontal = 14.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = ToIcons.Calendar,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(R.string.calendar_empty_day),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 8.dp),
+                ) {
                     items(dayTasks, key = { "cal-${shownDay}-${it.id}" }) { task ->
                         TaskCard(
-                            modifier = Modifier.animateItem(),
+                            modifier = Modifier.animateItem(placementSpec = Motion.ListPlacement),
                             repo = repo,
                             task = task,
                             category = categoryById[task.categoryId],
@@ -444,7 +513,13 @@ fun CalendarScreen(
                 .fillMaxWidth()
                 .padding(vertical = 10.dp),
         ) {
-            Text("+ ${stringResource(R.string.calendar_add_for_day)}")
+            Icon(
+                imageVector = ToIcons.Plus,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(stringResource(R.string.calendar_add_for_day))
         }
     }
 }

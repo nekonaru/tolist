@@ -1,11 +1,14 @@
-﻿package com.tolist.app.ui
+package com.tolist.app.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -37,8 +42,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tolist.app.R
 import com.tolist.app.data.AppSettings
@@ -49,9 +56,14 @@ import kotlinx.coroutines.launch
 fun ThemesScreen(repo: ToListRepository, settings: AppSettings, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var showCustom by remember { mutableStateOf(false) }
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    val dark = isDarkTheme(settings.darkMode, isSystemInDarkTheme())
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) {
         item {
             ScreenHeader(title = stringResource(R.string.themes_title), onBack = onBack)
+            Spacer(modifier = Modifier.height(4.dp))
             SectionTitle(stringResource(R.string.dark_mode_label))
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -67,130 +79,56 @@ fun ThemesScreen(repo: ToListRepository, settings: AppSettings, onBack: () -> Un
                     scope.launch { repo.prefs.setDarkMode("DARK") }
                 })
             }
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(18.dp))
             SectionTitle(stringResource(R.string.accent_color_label))
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 AppChip(
                     text = stringResource(R.string.accent_default),
                     selected = settings.accentHex == 0L,
                     onClick = { scope.launch { repo.prefs.setAccentHex(0L) } },
                 )
                 paletteColors.forEach { colorValue ->
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(colorValue.toComposeColor())
-                            .border(
-                                if (settings.accentHex == colorValue) 3.dp else 0.dp,
-                                MaterialTheme.colorScheme.onSurface,
-                                CircleShape,
-                            )
-                            .clickable { scope.launch { repo.prefs.setAccentHex(colorValue) } },
+                    Spacer(modifier = Modifier.width(4.dp))
+                    ColorSwatch(
+                        color = colorValue.toComposeColor(),
+                        selected = settings.accentHex == colorValue,
+                        onClick = { scope.launch { repo.prefs.setAccentHex(colorValue) } },
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(18.dp))
             val customSkin = Skins.resolve(settings.copy(skinId = "custom"))
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(
-                        if (settings.skinId == "custom") 3.dp else 0.dp,
-                        MaterialTheme.colorScheme.primary,
-                        RoundedCornerShape(18.dp),
-                    )
-                    .clickable { showCustom = true },
-                shape = RoundedCornerShape(18.dp),
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(customSkin.primary),
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.custom_theme),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = customSkin.displayName,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    TextButton(onClick = { showCustom = true }) { Text(stringResource(R.string.edit_word)) }
-                }
-            }
+            CustomThemeCard(
+                skin = customSkin,
+                selected = settings.skinId == "custom",
+                onClick = { showCustom = true },
+                onEdit = { showCustom = true },
+            )
             Spacer(modifier = Modifier.height(14.dp))
         }
         items(Skins.all.chunked(2)) { rowSkins ->
-            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
                 rowSkins.forEachIndexed { index, skin ->
                     if (index > 0) Spacer(modifier = Modifier.width(12.dp))
-                    Card(
-                        modifier = Modifier
-                            .weight(1f)
-                            .border(
-                                if (settings.skinId == skin.id) 3.dp else 0.dp,
-                                MaterialTheme.colorScheme.primary,
-                                RoundedCornerShape(18.dp),
-                            )
-                            .clickable { scope.launch { repo.prefs.setSkinId(skin.id) } },
-                        shape = RoundedCornerShape(18.dp),
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(64.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(skin.primary),
-                            ) {
-                                Row(
-                                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier.size(22.dp).clip(CircleShape).background(skin.secondary),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Box(
-                                        modifier = Modifier.size(22.dp).clip(CircleShape).background(Color.White),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Box(
-                                        modifier = Modifier.size(22.dp).clip(CircleShape).background(skin.lightBackground),
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = skin.displayName,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            if (settings.skinId == skin.id) {
-                                Text(
-                                    text = stringResource(R.string.skin_selected),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                    }
+                    SkinCard(
+                        skin = skin,
+                        selected = settings.skinId == skin.id,
+                        dark = dark,
+                        onClick = { scope.launch { repo.prefs.setSkinId(skin.id) } },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 if (rowSkins.size == 1) Spacer(modifier = Modifier.weight(1f))
             }
         }
+        item { Spacer(modifier = Modifier.height(12.dp)) }
     }
 
     if (showCustom) {
@@ -199,6 +137,203 @@ fun ThemesScreen(repo: ToListRepository, settings: AppSettings, onBack: () -> Un
             settings = settings,
             onDismiss = { showCustom = false },
         )
+    }
+}
+
+@Composable
+private fun ColorSwatch(color: Color, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(color),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = ToIcons.Check,
+                    contentDescription = null,
+                    tint = if (color.luminance() > 0.5f) Color(0xFF111827) else Color.White,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomThemeCard(skin: Skin, selected: Boolean, onClick: () -> Unit, onEdit: () -> Unit) {
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = Motion.ColorChange,
+        label = "customThemeBorder",
+    )
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(2.dp, borderColor, RoundedCornerShape(20.dp))
+            .clickable { onClick() },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(skin.primary),
+                contentAlignment = Alignment.BottomEnd,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(2.dp)
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(skin.secondary),
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.custom_theme),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = skin.displayName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            TextButton(onClick = onEdit) { Text(stringResource(R.string.edit_word)) }
+        }
+    }
+}
+
+@Composable
+private fun SkinCard(
+    skin: Skin,
+    selected: Boolean,
+    dark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = Motion.ColorChange,
+        label = "skinBorder",
+    )
+    Card(
+        modifier = modifier
+            .border(2.dp, borderColor, RoundedCornerShape(20.dp))
+            .clickable { onClick() },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            SkinPreview(skin = skin, dark = dark)
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = skin.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (selected) {
+                    Text(
+                        text = stringResource(R.string.skin_selected),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+    }
+}
+
+@Composable
+private fun SkinPreview(skin: Skin, dark: Boolean) {
+    val background = if (dark) skin.darkBackground else skin.lightBackground
+    val content = if (dark) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.14f)
+    val surfaceTone = if (dark) Color.White.copy(alpha = 0.12f) else Color.White
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(76.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(background),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(22.dp)
+                .background(skin.primary)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.9f)),
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Box(
+                modifier = Modifier
+                    .width(26.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.7f)),
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(skin.secondary),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(8.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
+        ) {
+            listOf(skin.primary, skin.secondary, surfaceTone).forEach { dot ->
+                Box(modifier = Modifier.size(14.dp).clip(CircleShape).background(dot))
+            }
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(8.dp)
+                .width(54.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            Box(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(content))
+            Spacer(modifier = Modifier.height(4.dp))
+            Box(modifier = Modifier.fillMaxWidth(0.7f).height(5.dp).clip(RoundedCornerShape(50)).background(content))
+        }
     }
 }
 
@@ -225,46 +360,33 @@ private fun CustomThemeDialog(repo: ToListRepository, settings: AppSettings, onD
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(stringResource(R.string.custom_primary_label), style = MaterialTheme.typography.labelLarge)
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    paletteColors.forEachIndexed { index, colorValue ->
-                        if (index > 0) Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(colorValue.toComposeColor())
-                                .border(
-                                    if (primary == colorValue) 3.dp else 0.dp,
-                                    MaterialTheme.colorScheme.onSurface,
-                                    CircleShape,
-                                )
-                                .clickable { primary = colorValue },
+                    paletteColors.forEach { colorValue ->
+                        ColorSwatch(
+                            color = colorValue.toComposeColor(),
+                            selected = primary == colorValue,
+                            onClick = { primary = colorValue },
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(stringResource(R.string.custom_background_label), style = MaterialTheme.typography.labelLarge)
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     AppChip(
                         text = stringResource(R.string.custom_bg_auto),
                         selected = background == 0L,
                         onClick = { background = 0L },
                     )
                     paletteColors.forEach { colorValue ->
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(colorValue.toComposeColor())
-                                .border(
-                                    if (background == colorValue) 3.dp else 0.dp,
-                                    MaterialTheme.colorScheme.onSurface,
-                                    CircleShape,
-                                )
-                                .clickable { background = colorValue },
+                        ColorSwatch(
+                            color = colorValue.toComposeColor(),
+                            selected = background == colorValue,
+                            onClick = { background = colorValue },
                         )
                     }
                 }

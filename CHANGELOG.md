@@ -2,6 +2,21 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.20.0
+
+The polish from the Today screen now reaches habits, focus, calendar, settings and themes.
+
+### Improvements
+
+- **Habits.** Each habit card has a header with its color, streak and weekly count, an animated progress bar, and a week row where every day is a full tap target with an animated check. The heatmap follows the theme color with a today outline, and the empty state is the only add action.
+- **Habit detail.** Stats sit between dividers, the week card reuses the same progress and day row, and the year heatmap matches the main one.
+- **Focus.** The timer ring has a thinner track, a gradient arc with a moving tip, tabular digits that do not jitter, and the session label inside. Picking a task, duration and sound folds away while a session runs; controls become one primary action with finish and cancel below; records are grouped by day with their duration and a delete button.
+- **Calendar.** The month title is centered between icon buttons, weekday labels line up over their columns, a day keeps its number in one circle with task dots below, and the week strip is a tonal selector where today is outlined. The selected day shows a count, a quiet empty state, and a list with room to breathe.
+- **More.** The ten destinations are one grouped list with tonal icons, dividers and chevrons instead of ten separate cards.
+- **Settings.** Rows share one 56dp rhythm, the search field is a pill, feedback shows as a tonal banner, FAQ answers expand with a turning chevron, and Done sits on a pinned bar.
+- **Themes.** Every theme is a mini screen preview in the current light or dark mode, the selected one is marked in the same row so cards never jump, and accent swatches get a 44dp target with a check.
+
+
 ## v2.19.0
 
 A quieter, more consistent interface: aligned spacing, calmer completed tasks and one motion rhythm across the app.
