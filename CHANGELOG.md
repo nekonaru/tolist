@@ -2,6 +2,21 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.17.0
+
+A restore that either applies completely or leaves your data untouched, and a lock that stays locked.
+
+### Bug fixes
+
+- **Atomic restore.** A backup is now unpacked into a staging area and fully validated before anything is touched. The database is replaced in one transaction, attachment files are moved in only after it succeeds, and a failed import keeps the old data, its files and its reminders intact.
+- **No duplicate reminders.** Every reminder that already showed a notification is remembered per task, so a reboot no longer posts the same missed reminder again and a date change no longer posts anything at all. A late reminder is only delivered after a real boot or app update.
+- **Relock with a grace period.** With a PIN set, the app now locks again only after it has been in the background for a minute, so picking a file or opening the camera no longer locks you out. Leaving it for longer, or the process being killed, still locks it.
+
+### Improvements
+
+- **Stronger PIN backoff.** The wait after wrong PIN attempts now runs on the monotonic clock, so changing the device time cannot skip it, it still applies after a reboot, and the cap is one hour instead of five minutes.
+- **Modern PIN hash.** A PIN still stored with the old SHA-256 hash is re-hashed with PBKDF2 right after a successful unlock.
+
 ## v2.16.0
 
 One search field for tasks, notes and templates, and CI actions moved to their current versions.
