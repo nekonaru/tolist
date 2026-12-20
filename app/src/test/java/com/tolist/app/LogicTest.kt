@@ -3,11 +3,13 @@ package com.tolist.app
 import com.tolist.app.domain.HabitLogic
 import com.tolist.app.domain.NoteChecklist
 import com.tolist.app.domain.RepeatLogic
+import com.tolist.app.domain.SearchLogic
 import com.tolist.app.domain.SmartParser
 import com.tolist.app.domain.TaskOrder
 import com.tolist.app.ui.backTransform
 import com.tolist.app.ui.weekOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
@@ -258,5 +260,23 @@ class LogicTest {
         assertEquals(LocalDate.of(2026, 1, 11), week.last())
         assertEquals(LocalDate.of(2025, 12, 29), weekOf(LocalDate.of(2026, 1, 1)).first())
         assertEquals(LocalDate.of(2026, 1, 5), weekOf(LocalDate.of(2026, 1, 11)).first())
+    }
+
+    @Test
+    fun searchNeedsTwoNonBlankCharacters() {
+        assertTrue(SearchLogic.isActive("ab"))
+        assertTrue(SearchLogic.isActive("  ab  "))
+        assertTrue(SearchLogic.isActive("7 d"))
+        assertFalse(SearchLogic.isActive(""))
+        assertFalse(SearchLogic.isActive(" a "))
+        assertFalse(SearchLogic.isActive("   "))
+    }
+
+    @Test
+    fun searchMatchesIgnoreCaseAndSpaces() {
+        assertTrue(SearchLogic.matches("Buy milk", "MILK"))
+        assertTrue(SearchLogic.matches("Rapat tim", " rapat "))
+        assertFalse(SearchLogic.matches("Buy milk", "bread"))
+        assertFalse(SearchLogic.matches("Buy milk", "  "))
     }
 }

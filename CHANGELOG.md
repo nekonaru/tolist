@@ -2,6 +2,18 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.16.0
+
+One search field for tasks, notes and templates, and CI actions moved to their current versions.
+
+### New features
+
+- **Global search.** A Search entry in More opens a single field that finds tasks (including subtask titles), notes (title and body) and templates (title and notes) as you type, from two characters. Results are grouped by type, and tapping one opens its editor.
+
+### Improvements
+
+- **Current CI actions.** The CI and release workflows now use the current major versions of checkout, setup-java, setup-android and upload-artifact, and Dependabot checks Gradle and GitHub Actions dependencies every week.
+
 ## v2.15.1
 
 Attachment files left behind by a killed undo or a crashed editor are cleaned up at start.

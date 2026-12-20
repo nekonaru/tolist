@@ -217,6 +217,14 @@
     <string name="more_categories">Kategori</string>
     <string name="more_themes">Tema</string>
     <string name="more_smart">Buat pintar</string>
+    <string name="more_search">Cari</string>
+    <string name="search_all_hint">Cari tugas, catatan dan templat</string>
+    <string name="search_section_tasks">Tugas</string>
+    <string name="search_section_notes">Catatan</string>
+    <string name="search_section_templates">Templat</string>
+    <string name="search_empty_title">Tidak ada hasil</string>
+    <string name="search_empty_body">Tidak ada yang cocok dengan "%1$s".</string>
+    <string name="search_min_chars">Ketik minimal 2 karakter.</string>
 
     <string name="templates_title">Templat</string>
     <string name="templates_empty_title">Belum ada templat</string>

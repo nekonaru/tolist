@@ -2,6 +2,18 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.16.0
+
+Satu kolom pencarian untuk tugas, catatan dan templat, serta aksi CI yang diperbarui ke versi terkini.
+
+### Fitur baru
+
+- **Pencarian global.** Entri Cari di Lainnya membuka satu kolom yang menemukan tugas (termasuk judul subtugas), catatan (judul dan isi) dan templat (judul dan catatan) saat kamu mengetik, mulai dua karakter. Hasil dikelompokkan per jenis, dan mengetuk salah satunya membuka editornya.
+
+### Peningkatan
+
+- **CI terbarui.** Workflow CI dan rilis kini memakai versi mayor terkini dari checkout, setup-java, setup-android dan upload-artifact, dan Dependabot memeriksa dependensi Gradle dan GitHub Actions setiap minggu.
+
 ## v2.15.1
 
 File lampiran yang tertinggal dari undo yang terhenti atau editor yang crash dibersihkan saat aplikasi dibuka.
