@@ -2,6 +2,19 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.19.0
+
+A quieter, more consistent interface: aligned spacing, calmer completed tasks and one motion rhythm across the app.
+
+### Improvements
+
+- **Today screen.** The filter chips scroll edge to edge so the next chip hints at more, the overdue heading lines up with the cards, and the list ends with breathing room above the add buttons.
+- **Task cards.** A completed task recedes with a quieter surface and no elevation, the star has a 44dp tap area, and the subtask chevron turns instead of swapping icons.
+- **Subtask motion.** Expanding or collapsing subtasks animates its height and fade with the shared motion specs.
+- **Editor.** Every section uses one spacing rhythm, and the Save bar is a real surface with a divider, so it reads as pinned to the bottom.
+- **Motion language.** One set of enter, exit, colour and list placement specs now feeds the quick add preview, subtask expansion, chips, checks and list reordering.
+- **Check mark.** The completion circle draws the app's own check icon instead of a text glyph, and reports its checked state to TalkBack.
+
 ## v2.18.1
 
 JVM tests for the riskiest data paths: the database migration, a full backup roundtrip and the PIN hash formats.

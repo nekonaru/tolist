@@ -1,6 +1,6 @@
 package com.tolist.app.ui
 
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -10,7 +10,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntOffset
 
 /**
  * One motion language for the whole app: quick and quiet for everyday
@@ -27,7 +29,22 @@ object Motion {
 
     fun <T> fade(duration: Int = Medium) = tween<T>(durationMillis = duration)
 
-    val StandardEasing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    val StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+    /** Material 3 emphasized decelerate: a quick departure and a long settle. */
+    val EmphasizedEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+    /** Every colour and state change shares this spec. */
+    val ColorChange = tween<Color>(durationMillis = Medium, easing = StandardEasing)
+
+    /** Content entering a sheet, an expanded row or a dialog body. */
+    fun <T> enter() = tween<T>(durationMillis = Medium, easing = EmphasizedEasing)
+
+    /** Content leaving: shorter, so a dismissal never feels slow. */
+    fun <T> exit() = tween<T>(durationMillis = Fast, easing = StandardEasing)
+
+    /** Rows settling into a new place after an insert, removal or reorder. */
+    val ListPlacement = spring<IntOffset>(dampingRatio = 0.9f, stiffness = 340f)
 }
 
 /**

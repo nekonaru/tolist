@@ -25,9 +25,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -350,7 +352,7 @@ fun TaskEditorScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     DatePickButton(label = stringResource(R.string.field_date), date = date, onPick = { date = it })
                 }
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 SectionTitle(stringResource(R.string.field_time))
                 Spacer(modifier = Modifier.height(8.dp))
@@ -369,7 +371,7 @@ fun TaskEditorScreen(
                         },
                     )
                 }
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 SectionTitle(stringResource(R.string.field_deadline))
                 Spacer(modifier = Modifier.height(8.dp))
@@ -588,7 +590,7 @@ fun TaskEditorScreen(
                         Text(stringResource(R.string.attach_video))
                     }
                 }
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 if (existing != null) {
                     Row {
@@ -615,22 +617,27 @@ fun TaskEditorScreen(
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (existing != null) {
-                TextButton(onClick = { confirmDelete = true }) {
-                    Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
+        Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
+            Column {
+                HorizontalDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (existing != null) {
+                        TextButton(onClick = { confirmDelete = true }) {
+                            Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    TextButton(onClick = onBack) { Text(stringResource(R.string.cancel_word)) }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = { save() }, enabled = !(taskId > 0 && existing == null)) {
+                        Text(stringResource(R.string.save_word))
+                    }
                 }
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            TextButton(onClick = onBack) { Text(stringResource(R.string.cancel_word)) }
-            Spacer(modifier = Modifier.width(8.dp))
-            Button(onClick = { save() }, enabled = !(taskId > 0 && existing == null)) {
-                Text(stringResource(R.string.save_word))
             }
         }
     }

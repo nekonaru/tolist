@@ -4,6 +4,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -431,49 +432,51 @@ fun TodayScreen(
                     }
                 }
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(vertical = 8.dp),
-            ) {
+        }
+        // The row scrolls edge to edge: the next chip peeks in at the edge,
+        // which is the hint that there are more filters.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            AppChip(
+                text = stringResource(if (byPriority) R.string.sort_priority else R.string.sort_time),
+                selected = byPriority,
+                onClick = {
+                    scope.launch {
+                        repo.prefs.setTodaySort(if (byPriority) "TIME" else "PRIORITY")
+                    }
+                },
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            AppChip(stringResource(R.string.seg_today), filter == TaskFilter.TODAY && !searching, {
+                filter = TaskFilter.TODAY
+            })
+            Spacer(modifier = Modifier.width(8.dp))
+            AppChip(stringResource(R.string.seg_upcoming), filter == TaskFilter.UPCOMING && !searching, {
+                filter = TaskFilter.UPCOMING
+            })
+            Spacer(modifier = Modifier.width(8.dp))
+            AppChip(stringResource(R.string.seg_completed), filter == TaskFilter.COMPLETED && !searching, {
+                filter = TaskFilter.COMPLETED
+            })
+            Spacer(modifier = Modifier.width(8.dp))
+            AppChip(stringResource(R.string.seg_starred), filter == TaskFilter.STARRED && !searching, {
+                filter = TaskFilter.STARRED
+            })
+            categories.forEach { category ->
+                Spacer(modifier = Modifier.width(8.dp))
                 AppChip(
-                    text = stringResource(if (byPriority) R.string.sort_priority else R.string.sort_time),
-                    selected = byPriority,
+                    text = category.name,
+                    selected = filter == TaskFilter.CATEGORY && filterCategoryId == category.id && !searching,
                     onClick = {
-                        scope.launch {
-                            repo.prefs.setTodaySort(if (byPriority) "TIME" else "PRIORITY")
-                        }
+                        filter = TaskFilter.CATEGORY
+                        filterCategoryId = category.id
                     },
+                    dotColor = category.colorHex.toComposeColor(),
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                AppChip(stringResource(R.string.seg_today), filter == TaskFilter.TODAY && !searching, {
-                    filter = TaskFilter.TODAY
-                })
-                Spacer(modifier = Modifier.width(8.dp))
-                AppChip(stringResource(R.string.seg_upcoming), filter == TaskFilter.UPCOMING && !searching, {
-                    filter = TaskFilter.UPCOMING
-                })
-                Spacer(modifier = Modifier.width(8.dp))
-                AppChip(stringResource(R.string.seg_completed), filter == TaskFilter.COMPLETED && !searching, {
-                    filter = TaskFilter.COMPLETED
-                })
-                Spacer(modifier = Modifier.width(8.dp))
-                AppChip(stringResource(R.string.seg_starred), filter == TaskFilter.STARRED && !searching, {
-                    filter = TaskFilter.STARRED
-                })
-                categories.forEach { category ->
-                    Spacer(modifier = Modifier.width(8.dp))
-                    AppChip(
-                        text = category.name,
-                        selected = filter == TaskFilter.CATEGORY && filterCategoryId == category.id && !searching,
-                        onClick = {
-                            filter = TaskFilter.CATEGORY
-                            filterCategoryId = category.id
-                        },
-                        dotColor = category.colorHex.toComposeColor(),
-                    )
-                }
             }
         }
 
@@ -505,7 +508,10 @@ fun TodayScreen(
             }
         }
 
-        LazyColumn(modifier = Modifier.weight(1f)) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(bottom = 4.dp),
+        ) {
             if (!searching && filter == TaskFilter.TODAY) {
                 if (overdue.isNotEmpty()) {
                     item {
@@ -514,12 +520,12 @@ fun TodayScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.error,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp),
+                            modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp),
                         )
                     }
                     items(overdue, key = { "overdue-${it.id}" }) { task ->
                         SwipeableTaskCard(
-                            modifier = Modifier.animateItem(),
+                            modifier = Modifier.animateItem(placementSpec = Motion.ListPlacement),
                             repo = repo,
                             task = task,
                             category = categoryById[task.categoryId],
@@ -557,7 +563,7 @@ fun TodayScreen(
                                     .onGloballyPositioned { reorder.onRowHeight(task.id, it.size.height) }
                             } else {
                                 Modifier
-                                    .animateItem()
+                                    .animateItem(placementSpec = Motion.ListPlacement)
                                     .onGloballyPositioned { reorder.onRowHeight(task.id, it.size.height) }
                             },
                             repo = repo,
@@ -572,7 +578,7 @@ fun TodayScreen(
                             onDeleteRequest = { pendingDelete = task },
                             dragHandle = if (canReorder) {
                                 Modifier
-                                    .size(32.dp)
+                                    .size(40.dp)
                                     .pointerInput(task.id) {
                                         detectDragGestures(
                                             onDragStart = {
@@ -606,7 +612,7 @@ fun TodayScreen(
             } else {
                 items(filtered, key = { "list-${it.id}-${it.dateEpochDay}-${it.completed}" }) { task ->
                     SwipeableTaskCard(
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItem(placementSpec = Motion.ListPlacement),
                         repo = repo,
                         task = task,
                         category = categoryById[task.categoryId],
@@ -753,34 +759,42 @@ private fun QuickAddSheet(
             )
             LaunchedEffect(Unit) { focusRequester.requestFocus() }
             val preview = parsed
-            if (preview != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                ) {
-                    AppChip(formatDate(LocalDate.ofEpochDay(preview.dateEpochDay)), false, {})
-                    if (preview.timeMinutes >= 0) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        AppChip(formatTimeMinutes(preview.timeMinutes), false, {})
-                    }
-                    if (preview.categoryName.isNotBlank()) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        AppChip(
-                            text = preview.categoryName,
-                            selected = false,
-                            onClick = {},
-                            dotColor = matchedCategory?.colorHex?.toComposeColor() ?: MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    if (preview.priority > 1) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        AppChip(priorityLabel(preview.priority), false, {}, dotColor = priorityColor(preview.priority))
-                    }
-                    if (preview.repeatType != "NONE") {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        AppChip(repeatLabel(preview.repeatType, preview.repeatWeekdays), false, {})
+            androidx.compose.animation.AnimatedVisibility(
+                visible = preview != null,
+                enter = androidx.compose.animation.expandVertically(animationSpec = Motion.enter()) +
+                    androidx.compose.animation.fadeIn(animationSpec = Motion.enter()),
+                exit = androidx.compose.animation.shrinkVertically(animationSpec = Motion.exit()) +
+                    androidx.compose.animation.fadeOut(animationSpec = Motion.exit()),
+            ) {
+                if (preview != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                    ) {
+                        AppChip(formatDate(LocalDate.ofEpochDay(preview.dateEpochDay)), false, {})
+                        if (preview.timeMinutes >= 0) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            AppChip(formatTimeMinutes(preview.timeMinutes), false, {})
+                        }
+                        if (preview.categoryName.isNotBlank()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            AppChip(
+                                text = preview.categoryName,
+                                selected = false,
+                                onClick = {},
+                                dotColor = matchedCategory?.colorHex?.toComposeColor() ?: MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        if (preview.priority > 1) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            AppChip(priorityLabel(preview.priority), false, {}, dotColor = priorityColor(preview.priority))
+                        }
+                        if (preview.repeatType != "NONE") {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            AppChip(repeatLabel(preview.repeatType, preview.repeatWeekdays), false, {})
+                        }
                     }
                 }
             }
