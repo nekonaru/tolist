@@ -1,6 +1,7 @@
 package com.tolist.app.data
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -9,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.tolist.app.domain.PinLockLogic
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -29,6 +31,9 @@ data class AppSettings(
     val pinHash: String = "",
     val pinFailures: Int = 0,
     val pinLockedUntilMs: Long = 0,
+    val pinLockDeadlineElapsed: Long = 0,
+    val pinLockAnchorElapsed: Long = 0,
+    val pinLockAnchorWall: Long = 0,
     val calendarSync: Boolean = false,
     val showCompletedOnToday: Boolean = true,
     val smartDates: Boolean = true,
@@ -53,6 +58,9 @@ class PreferencesRepository(private val context: Context) {
     private val pinHashKey = stringPreferencesKey("pin_hash")
     private val pinFailuresKey = intPreferencesKey("pin_failures")
     private val pinLockedUntilKey = longPreferencesKey("pin_locked_until_ms")
+    private val pinLockDeadlineElapsedKey = longPreferencesKey("pin_lock_deadline_elapsed")
+    private val pinLockAnchorElapsedKey = longPreferencesKey("pin_lock_anchor_elapsed")
+    private val pinLockAnchorWallKey = longPreferencesKey("pin_lock_anchor_wall")
     private val calendarSyncKey = booleanPreferencesKey("calendar_sync")
     private val showCompletedKey = booleanPreferencesKey("show_completed_on_today")
     private val smartDatesKey = booleanPreferencesKey("smart_dates")
@@ -77,6 +85,9 @@ class PreferencesRepository(private val context: Context) {
             pinHash = prefs[pinHashKey] ?: "",
             pinFailures = prefs[pinFailuresKey] ?: 0,
             pinLockedUntilMs = prefs[pinLockedUntilKey] ?: 0L,
+            pinLockDeadlineElapsed = prefs[pinLockDeadlineElapsedKey] ?: 0L,
+            pinLockAnchorElapsed = prefs[pinLockAnchorElapsedKey] ?: 0L,
+            pinLockAnchorWall = prefs[pinLockAnchorWallKey] ?: 0L,
             calendarSync = prefs[calendarSyncKey] ?: false,
             showCompletedOnToday = prefs[showCompletedKey] ?: true,
             smartDates = prefs[smartDatesKey] ?: true,
@@ -133,21 +144,49 @@ class PreferencesRepository(private val context: Context) {
         if (value.isBlank()) {
             it[pinFailuresKey] = 0
             it[pinLockedUntilKey] = 0L
+            it[pinLockDeadlineElapsedKey] = 0L
+            it[pinLockAnchorElapsedKey] = 0L
+            it[pinLockAnchorWallKey] = 0L
         }
     }
 
     suspend fun registerPinFailure() = context.dataStore.edit { prefs ->
         val failures = (prefs[pinFailuresKey] ?: 0) + 1
         prefs[pinFailuresKey] = failures
-        if (failures >= 5) {
-            val backoffMs = (30_000L * (failures - 4)).coerceAtMost(300_000L)
-            prefs[pinLockedUntilKey] = System.currentTimeMillis() + backoffMs
+        val backoffMs = PinLockLogic.backoffMs(failures)
+        if (backoffMs > 0L) {
+            // Saved on the monotonic clock so a device time change cannot
+            // shorten the wait, with a wall anchor for the reboot case.
+            val nowElapsed = SystemClock.elapsedRealtime()
+            val nowWall = System.currentTimeMillis()
+            prefs[pinLockDeadlineElapsedKey] = nowElapsed + backoffMs
+            prefs[pinLockAnchorElapsedKey] = nowElapsed
+            prefs[pinLockAnchorWallKey] = nowWall
+            prefs[pinLockedUntilKey] = nowWall + backoffMs
         }
     }
 
     suspend fun resetPinFailures() = context.dataStore.edit {
         it[pinFailuresKey] = 0
         it[pinLockedUntilKey] = 0L
+        it[pinLockDeadlineElapsedKey] = 0L
+        it[pinLockAnchorElapsedKey] = 0L
+        it[pinLockAnchorWallKey] = 0L
+    }
+
+    /** Milliseconds left on the PIN lock, measured on the monotonic clock. */
+    fun pinLockRemainingMs(settings: AppSettings): Long {
+        if (settings.pinLockDeadlineElapsed > 0L && settings.pinLockAnchorElapsed > 0L) {
+            return PinLockLogic.remainingMs(
+                deadlineElapsedMs = settings.pinLockDeadlineElapsed,
+                anchorElapsedMs = settings.pinLockAnchorElapsed,
+                nowElapsedMs = SystemClock.elapsedRealtime(),
+                anchorWallMs = settings.pinLockAnchorWall,
+                nowWallMs = System.currentTimeMillis(),
+            )
+        }
+        // Data saved by a version that only had the wall clock deadline.
+        return (settings.pinLockedUntilMs - System.currentTimeMillis()).coerceAtLeast(0L)
     }
 
     suspend fun setCalendarSync(value: Boolean) = context.dataStore.edit { it[calendarSyncKey] = value }

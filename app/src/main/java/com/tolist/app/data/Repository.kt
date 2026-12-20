@@ -7,7 +7,9 @@ import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
 import com.tolist.app.domain.AttachmentCleanup
+import com.tolist.app.domain.BackupValidation
 import com.tolist.app.domain.RepeatLogic
+import com.tolist.app.domain.RestoreFiles
 import com.tolist.app.reminder.NotifHelper
 import com.tolist.app.reminder.ReminderScheduler
 import com.tolist.app.widget.WidgetUpdater
@@ -816,9 +818,22 @@ class ToListRepository(context: Context) {
         val attachments: List<TaskAttachmentEntity>,
     )
 
-    private fun extractBackupZip(zipFile: File): String? {
+    private fun stagingAttachmentDir(stagingDir: File): File = File(stagingDir, "attachments")
+
+    private fun stagedAttachmentFiles(stagingDir: File): Map<String, File> {
+        val dir = stagingAttachmentDir(stagingDir)
+        if (!dir.isDirectory) return emptyMap()
+        return dir.listFiles()?.filter { it.isFile }?.associateBy { it.name } ?: emptyMap()
+    }
+
+    /**
+     * Reads backup.json and stages every attachment entry inside [stagingDir]
+     * instead of the real attachment folder, so nothing on disk changes until
+     * the JSON has been validated and the database has been replaced.
+     */
+    private fun extractBackupZip(zipFile: File, stagingDir: File): String? {
         var json: String? = null
-        val attachmentDir = File(appContext.filesDir, "attachments").apply { mkdirs() }
+        val attachmentDir = stagingAttachmentDir(stagingDir).apply { mkdirs() }
         var total = 0L
         java.util.zip.ZipInputStream(zipFile.inputStream().buffered()).use { zip ->
             var entry = zip.nextEntry
@@ -840,7 +855,7 @@ class ToListRepository(context: Context) {
                     }
                     name.startsWith("attachments/") -> {
                         val fileName = name.removePrefix("attachments/")
-                        if (fileName.isBlank() || fileName.startsWith(".") || File(fileName).name != fileName) {
+                        if (!BackupValidation.isSafeAttachmentName(fileName)) {
                             return null
                         }
                         val target = File(attachmentDir, fileName)
@@ -871,10 +886,55 @@ class ToListRepository(context: Context) {
         return json
     }
 
+    /**
+     * Moves every staged file into the attachment folder under a name no
+     * existing file uses, so a file the old data still references is never
+     * overwritten. Returns the old name to new name map and the files created
+     * (deleted again if the restore fails).
+     */
+    private fun moveStagedAttachments(
+        stagingDir: File,
+        attachmentDir: File,
+    ): Pair<Map<String, String>, List<File>> {
+        val staged = stagedAttachmentFiles(stagingDir)
+        val mapping = mutableMapOf<String, String>()
+        val moved = mutableListOf<File>()
+        val taken = attachmentDir.listFiles()?.map { it.name }?.toMutableSet() ?: mutableSetOf()
+        try {
+            staged.keys.sorted().forEach { name ->
+                val targetName = RestoreFiles.uniqueTargetName(name, taken)
+                val source = staged.getValue(name)
+                val target = File(attachmentDir, targetName)
+                if (!source.renameTo(target)) {
+                    source.copyTo(target, overwrite = false)
+                    source.delete()
+                }
+                taken.add(targetName)
+                mapping[name] = targetName
+                moved.add(target)
+            }
+        } catch (e: Exception) {
+            moved.forEach { it.delete() }
+            throw e
+        }
+        return mapping to moved
+    }
+
+    private fun remapAttachmentPath(path: String, mapping: Map<String, String>): String {
+        val file = File(path)
+        val newName = mapping[file.name] ?: return path
+        return File(file.parentFile, newName).absolutePath
+    }
+
     private suspend fun importBackupBlocking(uri: Uri): Boolean {
+        val stagingDir = File(appContext.cacheDir, "restore-${System.currentTimeMillis()}")
+        val attachmentDir = File(appContext.filesDir, "attachments").apply { mkdirs() }
+        val tempDir = File(appContext.cacheDir, "backup").apply { mkdirs() }
+        val temp = File(tempDir, "import-${System.currentTimeMillis()}.tmp")
+        var oldTasks: List<TaskEntity> = emptyList()
+        var movedFiles: List<File> = emptyList()
+        var committed = false
         return try {
-            val tempDir = File(appContext.cacheDir, "backup").apply { mkdirs() }
-            val temp = File(tempDir, "import-${System.currentTimeMillis()}.tmp")
             appContext.contentResolver.openInputStream(uri)?.use { source ->
                 temp.outputStream().use { sink ->
                     val buffer = ByteArray(16384)
@@ -882,10 +942,7 @@ class ToListRepository(context: Context) {
                     var read = source.read(buffer)
                     while (read >= 0) {
                         total += read
-                        if (total > 250_000_000L) {
-                            temp.delete()
-                            return false
-                        }
+                        if (total > 250_000_000L) return false
                         sink.write(buffer, 0, read)
                         read = source.read(buffer)
                     }
@@ -895,25 +952,36 @@ class ToListRepository(context: Context) {
                 raf.read() == 'P'.code && raf.read() == 'K'.code
             }
             val jsonText = if (isZip) {
-                extractBackupZip(temp)
+                extractBackupZip(temp, stagingDir)
             } else {
                 if (temp.length() > 10_000_000L) null else temp.readText(Charsets.UTF_8)
             }
-            temp.delete()
             if (jsonText == null) return false
             val root = JSONObject(jsonText)
             if (root.optString("app") != "tolist") return false
             if (root.optInt("version", 0) != 1) return false
-            val prepared = validateBackup(root) ?: return false
 
-            tasksOnce().forEach { task ->
-                ReminderScheduler.cancelTask(appContext, task.id)
-                NotifHelper.cancelTaskNotification(appContext, task.id)
-                if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
-                deleteAttachmentFile(task.attachmentPath)
-            }
-            ReminderScheduler.cancelFocus(appContext)
-            NotifHelper.cancelAll(appContext)
+            // Validate everything first. The staged files plus the files
+            // already on disk are what the restored data may reference.
+            val existingNames = attachmentDir.listFiles()
+                ?.filter { it.isFile }
+                ?.map { it.name }
+                ?.toSet()
+                ?: emptySet()
+            val availableNames = stagedAttachmentFiles(stagingDir).keys + existingNames
+            val validated = validateBackup(root, availableNames) ?: return false
+
+            oldTasks = tasksOnce()
+            val oldAttachmentPaths = db.attachmentDao().observeAll().first().map { it.path } +
+                oldTasks.map { it.attachmentPath }
+
+            // Copy the staged files in under free names before touching the
+            // database. Nothing old is overwritten or deleted yet.
+            val (mapping, moved) = moveStagedAttachments(stagingDir, attachmentDir)
+            movedFiles = moved
+            val prepared = validated.copy(
+                attachments = validated.attachments.map { it.copy(path = remapAttachmentPath(it.path, mapping)) },
+            )
 
             db.withTransaction {
                 db.subTaskDao().deleteAll()
@@ -936,25 +1004,66 @@ class ToListRepository(context: Context) {
                 prepared.templates.forEach { db.templateDao().insert(it) }
                 prepared.routineItems.forEach { db.routineItemDao().insert(it) }
             }
+            committed = true
 
-            tasksOnce().filter { !it.completed && it.reminderMinutesBefore >= 0 }.forEach { task ->
-                ReminderScheduler.scheduleTask(appContext, task)
+            // The database now holds the restored data. Remove what only the
+            // old data used, then rebuild reminders and calendar entries.
+            try {
+                val keptNames = RestoreFiles.referencedNames(prepared.attachments.map { it.path })
+                val keptPaths = prepared.attachments.mapNotNull { attachment ->
+                    try {
+                        File(attachment.path).canonicalPath
+                    } catch (e: Exception) {
+                        null
+                    }
+                }.toSet()
+                oldAttachmentPaths.distinct().forEach { path ->
+                    val canonical = try {
+                        File(path).canonicalPath
+                    } catch (e: Exception) {
+                        null
+                    }
+                    if (canonical == null || canonical !in keptPaths) deleteAttachmentFile(path)
+                }
+                attachmentDir.listFiles()
+                    ?.filter { it.isFile && it.name !in keptNames }
+                    ?.forEach { deleteAttachmentFile(it.path) }
+                oldTasks.forEach { task ->
+                    ReminderScheduler.cancelTask(appContext, task.id)
+                    NotifHelper.cancelTaskNotification(appContext, task.id)
+                    if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
+                }
+                ReminderScheduler.cancelFocus(appContext)
+                NotifHelper.cancelAll(appContext)
+                tasksOnce().filter { !it.completed && it.reminderMinutesBefore >= 0 }.forEach { task ->
+                    ReminderScheduler.scheduleTask(appContext, task)
+                }
+                refreshWidgets()
+                tasksOnce().forEach { syncCalendarFor(it.id) }
+            } catch (e: Exception) {
+                // The restore itself succeeded. A cleanup miss only leaves an
+                // orphan file or a stale system entry behind.
             }
-            refreshWidgets()
-            tasksOnce().forEach { syncCalendarFor(it.id) }
             true
         } catch (e: Exception) {
+            if (!committed) {
+                movedFiles.forEach { it.delete() }
+                // Keep the reminders of the old data working.
+                oldTasks.filter { !it.completed }.forEach { task ->
+                    ReminderScheduler.scheduleTask(appContext, task)
+                }
+            }
             false
+        } finally {
+            temp.delete()
+            stagingDir.deleteRecursively()
         }
     }
 
-    private fun validateBackup(root: JSONObject): PreparedBackup? {
+    private fun validateBackup(root: JSONObject, availableAttachmentNames: Set<String>): PreparedBackup? {
         return try {
-            val minDay = LocalDate.of(1900, 1, 1).toEpochDay()
-            val maxDay = LocalDate.of(2200, 12, 31).toEpochDay()
-            val repeatTypes = setOf("NONE", "DAILY", "WEEKLY", "MONTHLY", "YEARLY", "CUSTOM")
             fun requireDay(value: Long) {
-                if (value !in minDay..maxDay) throw IllegalArgumentException("date out of range")
+                if (!BackupValidation.isValidDay(value)) throw IllegalArgumentException("date out of range")
             }
             fun requireCategoryRef(categoryId: Long, categoryIds: Set<Long>) {
                 if (categoryId != 0L && categoryId !in categoryIds) {
@@ -1017,14 +1126,14 @@ class ToListRepository(context: Context) {
                 val weekdays = item.getInt("repeatWeekdays")
                 if (id <= 0L || !taskIds.add(id) || title.isBlank()) throw IllegalArgumentException("task id/title")
                 requireCategoryRef(categoryId, categoryIds)
-                if (priority !in 0..3) throw IllegalArgumentException("priority")
+                if (!BackupValidation.isValidPriority(priority)) throw IllegalArgumentException("priority")
                 requireDay(dateDay)
-                if (timeMinutes != -1 && timeMinutes !in 0..1439) throw IllegalArgumentException("time")
+                if (!BackupValidation.isValidTime(timeMinutes)) throw IllegalArgumentException("time")
                 if (deadlineDay != -1L) requireDay(deadlineDay)
-                if (reminder != -1 && reminder !in 0..43200) throw IllegalArgumentException("reminder")
-                if (repeatType !in repeatTypes) throw IllegalArgumentException("repeat type")
-                if (interval !in 1..366) throw IllegalArgumentException("interval")
-                if (weekdays !in 0..127) throw IllegalArgumentException("weekdays")
+                if (!BackupValidation.isValidReminder(reminder)) throw IllegalArgumentException("reminder")
+                if (!BackupValidation.isValidRepeatType(repeatType)) throw IllegalArgumentException("repeat type")
+                if (!BackupValidation.isValidRepeatInterval(interval)) throw IllegalArgumentException("interval")
+                if (!BackupValidation.isValidWeekdays(weekdays)) throw IllegalArgumentException("weekdays")
                 tasks.add(
                     TaskEntity(
                         id = id,
@@ -1134,9 +1243,9 @@ class ToListRepository(context: Context) {
                 val reminder = item.getInt("reminderMinutesBefore")
                 val categoryId = item.getLong("categoryId")
                 if (id <= 0L || !templateIds.add(id)) throw IllegalArgumentException("template id")
-                if (priority !in 0..3) throw IllegalArgumentException("template priority")
-                if (repeatType !in repeatTypes) throw IllegalArgumentException("template repeat")
-                if (reminder != -1 && reminder !in 0..43200) throw IllegalArgumentException("template reminder")
+                if (!BackupValidation.isValidPriority(priority)) throw IllegalArgumentException("template priority")
+                if (!BackupValidation.isValidRepeatType(repeatType)) throw IllegalArgumentException("template repeat")
+                if (!BackupValidation.isValidReminder(reminder)) throw IllegalArgumentException("template reminder")
                 requireCategoryRef(categoryId, categoryIds)
                 templates.add(
                     TemplateEntity(
@@ -1162,7 +1271,7 @@ class ToListRepository(context: Context) {
                 val day = item.getLong("dateEpochDay")
                 val phase = item.getString("phase")
                 val title = item.getString("title")
-                if (phase !in setOf("MORNING", "EVENING")) throw IllegalArgumentException("phase")
+                if (phase !in BackupValidation.ROUTINE_PHASES) throw IllegalArgumentException("phase")
                 requireDay(day)
                 if (!seenRoutine.add(Triple(day, phase, title))) throw IllegalArgumentException("duplicate routine")
                 routineItems.add(
@@ -1185,14 +1294,15 @@ class ToListRepository(context: Context) {
                 val path = item.getString("path")
                 val kind = item.getString("kind")
                 if (taskId !in taskIds) throw IllegalArgumentException("attachment parent")
-                if (kind !in setOf("image", "audio", "video")) throw IllegalArgumentException("attachment kind")
-                if (path.isBlank() || File(path).name != path) throw IllegalArgumentException("attachment path")
-                val file = File(attachmentDir, path)
-                if (!file.exists()) continue
+                if (kind !in BackupValidation.ATTACHMENT_KINDS) throw IllegalArgumentException("attachment kind")
+                if (!BackupValidation.isSafeAttachmentName(path)) throw IllegalArgumentException("attachment path")
+                // A file is kept only when it exists on disk or was staged
+                // from this backup. Everything else is dropped as before.
+                if (path !in availableAttachmentNames) continue
                 attachments.add(
                     TaskAttachmentEntity(
                         taskId = taskId,
-                        path = file.absolutePath,
+                        path = File(attachmentDir, path).absolutePath,
                         kind = kind,
                         sortOrder = item.optInt("sortOrder"),
                     ),

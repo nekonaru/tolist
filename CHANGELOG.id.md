@@ -2,6 +2,21 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.17.0
+
+Restore yang diterapkan sepenuhnya atau tidak menyentuh datamu sama sekali, dan kunci yang tetap terkunci.
+
+### Perbaikan bug
+
+- **Restore atomik.** Backup kini dibuka ke area sementara dan divalidasi penuh sebelum apa pun disentuh. Database diganti dalam satu transaksi, file lampiran dipindahkan hanya setelah berhasil, dan impor yang gagal mempertahankan data lama, file serta pengingatnya.
+- **Tidak ada pengingat ganda.** Setiap pengingat yang notifikasinya sudah tampil diingat per tugas, jadi reboot tidak lagi menampilkan pengingat yang sama dan perubahan tanggal tidak menampilkan apa pun. Pengingat yang terlambat hanya dikirim setelah boot atau pembaruan aplikasi yang sebenarnya.
+- **Kunci ulang dengan jeda.** Saat PIN aktif, aplikasi kini terkunci lagi hanya setelah satu menit di latar belakang, jadi memilih file atau membuka kamera tidak lagi mengunci kamu. Meninggalkannya lebih lama, atau proses yang dimatikan, tetap menguncinya.
+
+### Peningkatan
+
+- **Backoff PIN lebih kuat.** Jeda setelah PIN salah kini memakai jam monotonik, jadi mengubah waktu perangkat tidak bisa melewatinya, tetap berlaku setelah reboot, dan batasnya satu jam, bukan lima menit.
+- **Hash PIN modern.** PIN yang masih tersimpan dengan hash SHA-256 lama di-hash ulang dengan PBKDF2 tepat setelah berhasil dibuka.
+
 ## v2.16.0
 
 Satu kolom pencarian untuk tugas, catatan dan templat, serta aksi CI yang diperbarui ke versi terkini.

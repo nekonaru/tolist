@@ -17,6 +17,7 @@ import com.tolist.app.R
 import com.tolist.app.data.FocusSessionEntity
 import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.ToListRepository
+import com.tolist.app.domain.ReminderDedupe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -170,6 +171,37 @@ object ReminderScheduler {
     fun cancelFocus(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarmManager.cancel(alarmPendingIntent(context, focusRequestCode(), 0, ReminderIntents.KIND_FOCUS))
+    }
+}
+
+/**
+ * Remembers the last time a notification was posted for a task, so the boot
+ * receiver cannot post the same missed reminder again after a reboot or a
+ * second date change.
+ */
+object NotifiedStore {
+    private fun prefs(context: Context) =
+        context.getSharedPreferences("reminder_notified", Context.MODE_PRIVATE)
+
+    fun last(context: Context, taskId: Long): Long = prefs(context).getLong(taskId.toString(), 0L)
+
+    fun record(context: Context, taskId: Long, atMs: Long) {
+        val store = prefs(context)
+        if (atMs > store.getLong(taskId.toString(), 0L)) {
+            store.edit().putLong(taskId.toString(), atMs).apply()
+        }
+    }
+
+    /** Drops markers of tasks that no longer exist. */
+    fun prune(context: Context, liveTaskIds: Set<Long>) {
+        val store = prefs(context)
+        val stale = store.all.keys.filter { key ->
+            key.toLongOrNull()?.let { it !in liveTaskIds } ?: true
+        }
+        if (stale.isEmpty()) return
+        val editor = store.edit()
+        stale.forEach { editor.remove(it) }
+        editor.apply()
     }
 }
 
@@ -393,6 +425,7 @@ class AlarmReceiver : BroadcastReceiver() {
                             sounds,
                             settings.pinHash.isNotBlank(),
                         )
+                        NotifiedStore.record(context, task.id, System.currentTimeMillis())
                     }
                 }
             } catch (e: Exception) {
@@ -457,6 +490,11 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_DATE_CHANGED,
         )
         if (intent.action !in allowedActions) return
+        // A missed reminder is only delivered late after a real restart. A
+        // date or time change just reschedules, so midnight cannot post the
+        // same reminder again.
+        val repostMissed = intent.action == Intent.ACTION_BOOT_COMPLETED ||
+            intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -468,6 +506,7 @@ class BootReceiver : BroadcastReceiver() {
                 tasks.filter { !it.completed && it.reminderMinutesBefore >= 0 }.forEach { task ->
                     val snoozedAt = ReminderScheduler.snoozeTrigger(context, task.id)
                     val trigger = ReminderScheduler.triggerMs(task)
+                    val lastNotified = NotifiedStore.last(context, task.id)
                     when {
                         snoozedAt > now -> ReminderScheduler.scheduleAt(
                             context = context,
@@ -476,16 +515,22 @@ class BootReceiver : BroadcastReceiver() {
                             taskId = task.id,
                             kind = ReminderIntents.KIND_TASK,
                         )
-                        trigger in (now - 86_400_000L)..now -> NotifHelper.showTaskNotification(
-                            context,
-                            task,
-                            settings.snoozeMinutes,
-                            sounds,
-                            settings.pinHash.isNotBlank(),
-                        )
+                        repostMissed && ReminderDedupe.isMissed(trigger, now) -> {
+                            if (ReminderDedupe.shouldPost(trigger, lastNotified)) {
+                                NotifHelper.showTaskNotification(
+                                    context,
+                                    task,
+                                    settings.snoozeMinutes,
+                                    sounds,
+                                    settings.pinHash.isNotBlank(),
+                                )
+                                NotifiedStore.record(context, task.id, now)
+                            }
+                        }
                         else -> ReminderScheduler.scheduleTask(context, task)
                     }
                 }
+                NotifiedStore.prune(context, tasks.map { it.id }.toSet())
                 com.tolist.app.widget.WidgetUpdater.refreshFromTasks(context, tasks, settings.pinHash.isNotBlank())
                 com.tolist.app.widget.WidgetUpdater.updateAll(context)
             } catch (e: Exception) {

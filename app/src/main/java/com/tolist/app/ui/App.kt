@@ -3,6 +3,7 @@ package com.tolist.app.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -60,8 +61,12 @@ import com.tolist.app.R
 import com.tolist.app.data.AppSettings
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.domain.ParsedTask
+import com.tolist.app.domain.PinHashLogic
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+
+/** How long the app may stay in the background before a PIN locks it again. */
+private const val RELOCK_GRACE_MS = 60_000L
 
 enum class MainTab { TODAY, CALENDAR, HABITS, FOCUS, MORE }
 
@@ -100,10 +105,23 @@ private fun ToListAppContent(
     val context = LocalContext.current
     var unlocked by remember { mutableStateOf(false) }
     var showForgotPin by remember { mutableStateOf(false) }
+    var backgroundedAtElapsed by remember { mutableLongStateOf(0L) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) unlocked = false
+            when (event) {
+                // Picking a file or opening the camera stops the activity for a
+                // moment, so a short trip to the background must not relock.
+                Lifecycle.Event.ON_STOP -> backgroundedAtElapsed = SystemClock.elapsedRealtime()
+                Lifecycle.Event.ON_START -> {
+                    val leftAt = backgroundedAtElapsed
+                    if (leftAt > 0L && SystemClock.elapsedRealtime() - leftAt > RELOCK_GRACE_MS) {
+                        unlocked = false
+                    }
+                    backgroundedAtElapsed = 0L
+                }
+                else -> Unit
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -227,10 +245,18 @@ private fun ToListAppContent(
     if (settings.pinHash.isNotBlank() && !unlocked) {
         LockScreen(
             settings = settings,
+            remainingLockMs = { repo.prefs.pinLockRemainingMs(settings) },
             onCheckPin = { pin -> repo.prefs.checkPin(pin, settings.pinHash) },
             onWrongPin = { appScope.launch { repo.prefs.registerPinFailure() } },
-            onSuccess = {
-                appScope.launch { repo.prefs.resetPinFailures() }
+            onSuccess = { enteredPin ->
+                appScope.launch {
+                    // A PIN saved by an old version is upgraded the moment it
+                    // is known to be correct.
+                    if (PinHashLogic.shouldUpgrade(settings.pinHash, matched = true)) {
+                        repo.prefs.setPinHash(repo.prefs.hashPin(enteredPin))
+                    }
+                    repo.prefs.resetPinFailures()
+                }
                 unlocked = true
             },
             onForgotPin = { showForgotPin = true },
@@ -527,22 +553,22 @@ private fun ToListBottomBar(current: MainTab, onSelect: (MainTab) -> Unit) {
 @Composable
 private fun LockScreen(
     settings: AppSettings,
+    remainingLockMs: () -> Long,
     onCheckPin: (String) -> Boolean,
     onWrongPin: () -> Unit,
-    onSuccess: () -> Unit,
+    onSuccess: (String) -> Unit,
     onForgotPin: () -> Unit,
 ) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
-    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
-    val lockedUntil = settings.pinLockedUntilMs
-    val isLocked = lockedUntil > nowMs
-    LaunchedEffect(lockedUntil) {
-        while (System.currentTimeMillis() < lockedUntil) {
-            nowMs = System.currentTimeMillis()
+    var tick by remember { mutableLongStateOf(0L) }
+    val remainingMs = remember(settings, tick) { remainingLockMs() }
+    val isLocked = remainingMs > 0L
+    LaunchedEffect(isLocked) {
+        while (isLocked) {
             kotlinx.coroutines.delay(500L)
+            tick++
         }
-        nowMs = System.currentTimeMillis()
     }
     Column(
         modifier = Modifier
@@ -570,7 +596,7 @@ private fun LockScreen(
         )
         if (isLocked) {
             Spacer(modifier = Modifier.height(10.dp))
-            val remainingSeconds = ((lockedUntil - nowMs) / 1000L).coerceAtLeast(1L)
+            val remainingSeconds = ((remainingMs + 999L) / 1000L).coerceAtLeast(1L)
             Text(
                 text = stringResource(R.string.lock_wrong) + " (" + remainingSeconds + "s)",
                 color = MaterialTheme.colorScheme.error,
@@ -583,7 +609,7 @@ private fun LockScreen(
         Button(
             onClick = {
                 if (onCheckPin(pin)) {
-                    onSuccess()
+                    onSuccess(pin)
                 } else {
                     error = true
                     onWrongPin()
