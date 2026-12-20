@@ -109,8 +109,9 @@ class ToListRepository(context: Context) {
                     val eventId = CalendarSync.upsert(appContext, task)
                     if (eventId > 0L) db.taskDao().setCalendarEventId(task.id, eventId)
                 }
-            } catch (e: SecurityException) {
-                // Calendar permission was revoked between check and use.
+            } catch (e: Exception) {
+                // A calendar provider failure or a revoked permission between
+                // check and use must never crash the app.
             }
         }
     }

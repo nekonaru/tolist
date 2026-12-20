@@ -160,11 +160,7 @@ private val ToListTypography = androidx.compose.material3.Typography().let { bas
 
 @Composable
 fun ToListTheme(settings: AppSettings, content: @Composable () -> Unit) {
-    val dark = when (settings.darkMode) {
-        "LIGHT" -> false
-        "DARK" -> true
-        else -> isSystemInDarkTheme()
-    }
+    val dark = isDarkTheme(settings.darkMode, isSystemInDarkTheme())
     val skin = Skins.resolve(settings)
     val base = if (dark) darkScheme(skin) else lightScheme(skin)
     var scheme = if (settings.accentHex != 0L) {

@@ -2,6 +2,22 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.17.1
+
+Calendar sync that cannot crash on a provider failure, and a release build that no longer needs a keystore to compile.
+
+### Bug fixes
+
+- **Calendar sync stays safe.** tolist only writes to a calendar that allows edits, never to a read-only one, and a failure from the calendar provider is caught instead of closing the app.
+- **No duplicate calendar events.** An existing event is updated in place, so stopping the app between saving a new event and deleting the old one no longer leaves a duplicate.
+- **Widget setup from an invalid id.** The widget setup screen now declares the configure intent filter, and an invalid widget id just cancels instead of showing a broken screen.
+
+### Improvements
+
+- **Release build without secrets.** The release variant is signed only when a keystore is configured, so a fresh checkout or a fork pull request still builds.
+- **Leaner R8 rules.** An overly broad ProGuard keep rule for Room was removed; Room's own consumer rules cover what it needs.
+- **One settings collector.** The main screen now reads settings once, lifecycle aware, for both the secure window flag and the status bar style.
+
 ## v2.17.0
 
 A restore that either applies completely or leaves your data untouched, and a lock that stays locked.
