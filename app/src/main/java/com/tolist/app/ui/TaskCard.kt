@@ -1,6 +1,8 @@
 ﻿package com.tolist.app.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -69,16 +72,28 @@ fun TaskCard(
     var expanded by remember { mutableStateOf(false) }
     val cardScope = rememberCoroutineScope()
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val cardColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surface
+    val cardColor by animateColorAsState(
+        targetValue = when {
+            selected -> MaterialTheme.colorScheme.primaryContainer
+            // A finished task recedes into a solid tinted surface. It stays
+            // opaque so the swipe background never shows through it.
+            task.completed -> MaterialTheme.colorScheme.surfaceVariant
+            else -> MaterialTheme.colorScheme.surface
         },
-        animationSpec = androidx.compose.animation.core.tween(Motion.Medium),
+        animationSpec = Motion.ColorChange,
         label = "cardColor",
     )
+    val cardElevation by animateDpAsState(
+        targetValue = if (selected || task.completed) 0.dp else 1.dp,
+        animationSpec = Motion.fade(),
+        label = "cardElevation",
+    )
     val accent = category?.colorHex?.toComposeColor() ?: MaterialTheme.colorScheme.primary
+    val accentBar by animateColorAsState(
+        targetValue = if (task.completed) accent.copy(alpha = 0.4f) else accent,
+        animationSpec = Motion.ColorChange,
+        label = "accentBar",
+    )
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -91,7 +106,7 @@ fun TaskCard(
                 onLongClick = onLongClick,
             ),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 0.dp else 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
         shape = RoundedCornerShape(18.dp),
     ) {
         Row(
@@ -103,7 +118,7 @@ fun TaskCard(
                     .width(4.dp)
                     .height(34.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(accent),
+                    .background(accentBar),
             )
             Spacer(modifier = Modifier.width(10.dp))
             if (selectionMode) {
@@ -119,7 +134,14 @@ fun TaskCard(
                         .padding(2.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (selected) Text("✓", color = MaterialTheme.colorScheme.onPrimary)
+                    if (selected) {
+                        androidx.compose.material3.Icon(
+                            imageVector = ToIcons.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
                 }
             } else {
                 CircleCheck(
@@ -141,11 +163,17 @@ fun TaskCard(
                 Spacer(modifier = Modifier.height(3.dp))
                 TaskMetaLine(task = task, categoryName = category?.name)
                 if (subtasks.isNotEmpty()) {
+                    val chevronTurn by animateFloatAsState(
+                        targetValue = if (expanded) 180f else 0f,
+                        animationSpec = Motion.GentleSpring,
+                        label = "subtaskChevron",
+                    )
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { expanded = !expanded }
-                            .padding(vertical = 2.dp, horizontal = 2.dp),
+                            .defaultMinSize(minHeight = 36.dp)
+                            .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -155,13 +183,21 @@ fun TaskCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         androidx.compose.material3.Icon(
-                            imageVector = if (expanded) ToIcons.ChevronUp else ToIcons.ChevronDown,
+                            imageVector = ToIcons.ChevronDown,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier
+                                .size(16.dp)
+                                .graphicsLayer { rotationZ = chevronTurn },
                         )
                     }
-                    androidx.compose.animation.AnimatedVisibility(visible = expanded) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = expanded,
+                        enter = androidx.compose.animation.expandVertically(animationSpec = Motion.enter()) +
+                            androidx.compose.animation.fadeIn(animationSpec = Motion.enter()),
+                        exit = androidx.compose.animation.shrinkVertically(animationSpec = Motion.exit()) +
+                            androidx.compose.animation.fadeOut(animationSpec = Motion.exit()),
+                    ) {
                         Column {
                             subtasks.forEach { sub ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -195,17 +231,22 @@ fun TaskCard(
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                androidx.compose.material3.Icon(
-                    imageVector = if (task.starred) ToIcons.StarFilled else ToIcons.Star,
-                    contentDescription = stringResource(
-                        if (task.starred) R.string.content_unstar_task else R.string.content_star_task,
-                    ),
-                    tint = if (task.starred) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
+                Box(
                     modifier = Modifier
-                        .size(22.dp)
-                        .clickable { onToggleStar() }
-                        .padding(2.dp),
-                )
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { onToggleStar() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.Icon(
+                        imageVector = if (task.starred) ToIcons.StarFilled else ToIcons.Star,
+                        contentDescription = stringResource(
+                            if (task.starred) R.string.content_unstar_task else R.string.content_star_task,
+                        ),
+                        tint = if (task.starred) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
                 if (task.priority >= 2) {
                     Text(
                         text = priorityLabel(task.priority),
@@ -215,12 +256,11 @@ fun TaskCard(
                     )
                 }
                 if (dragHandle != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
                     androidx.compose.material3.Icon(
                         imageVector = ToIcons.Menu,
                         contentDescription = stringResource(R.string.reorder_handle),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = dragHandle.padding(5.dp),
+                        modifier = dragHandle.padding(8.dp),
                     )
                 }
             }

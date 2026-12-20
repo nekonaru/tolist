@@ -45,7 +45,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -148,12 +149,12 @@ fun AppChip(
 ) {
     val bg by androidx.compose.animation.animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-        animationSpec = androidx.compose.animation.core.tween(Motion.Medium),
+        animationSpec = Motion.ColorChange,
         label = "chipBackground",
     )
     val fg by androidx.compose.animation.animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = androidx.compose.animation.core.tween(Motion.Medium),
+        animationSpec = Motion.ColorChange,
         label = "chipContent",
     )
     Row(
@@ -161,7 +162,7 @@ fun AppChip(
             .clip(RoundedCornerShape(50))
             .background(bg)
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (dotColor != null) {
@@ -173,7 +174,12 @@ fun AppChip(
             )
             Spacer(modifier = Modifier.size(6.dp))
         }
-        Text(text = text, color = fg, style = MaterialTheme.typography.labelLarge)
+        Text(
+            text = text,
+            color = fg,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+        )
     }
 }
 
@@ -522,7 +528,7 @@ fun CircleCheck(
             .semantics {
                 if (label != null) contentDescription = label
                 role = androidx.compose.ui.semantics.Role.Checkbox
-                if (completed) stateDescription = "✓"
+                toggleableState = ToggleableState(completed)
             }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -535,23 +541,23 @@ fun CircleCheck(
     ) {
         Box(
             modifier = Modifier
-                .defaultMinSize(minWidth = 26.dp, minHeight = 26.dp)
+                .size(26.dp)
                 .clip(CircleShape)
                 .background(fill)
-                .border(2.dp, borderColor, CircleShape)
-                .padding(horizontal = 3.dp, vertical = 1.dp),
+                .border(2.dp, borderColor, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = "✓",
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = checkScale
-                    scaleY = checkScale
-                    alpha = checkScale
-                },
+            androidx.compose.material3.Icon(
+                imageVector = ToIcons.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier
+                    .size(15.dp)
+                    .graphicsLayer {
+                        scaleX = checkScale
+                        scaleY = checkScale
+                        alpha = checkScale
+                    },
             )
         }
     }

@@ -2,6 +2,19 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.19.0
+
+Antarmuka yang lebih tenang dan konsisten: jarak yang selaras, tugas selesai yang lebih kalem, dan satu ritme gerak di seluruh aplikasi.
+
+### Peningkatan
+
+- **Layar Today.** Baris chip filter bergulir sampai tepi layar agar chip berikutnya menjadi petunjuk, judul tugas terlambat sejajar dengan kartu, dan daftar berakhir dengan ruang di atas tombol tambah.
+- **Kartu tugas.** Tugas yang selesai meredup dengan permukaan yang lebih tenang dan tanpa elevasi, bintang punya area sentuh 44dp, dan chevron subtask berputar alih-alih berganti ikon.
+- **Gerak subtask.** Membuka atau menutup subtask menganimasikan tinggi dan pudarnya dengan spesifikasi gerak bersama.
+- **Editor.** Setiap bagian memakai satu ritme jarak, dan bilah Simpan kini berupa permukaan dengan pemisah, jadi terlihat menempel di bawah.
+- **Bahasa gerak.** Satu set spesifikasi masuk, keluar, warna dan penempatan daftar kini dipakai pratinjau quick add, buka-tutup subtask, chip, centang dan pengurutan ulang daftar.
+- **Tanda centang.** Lingkaran selesai menggambar ikon centang milik aplikasi sendiri alih-alih glyph teks, dan statusnya dibacakan ke TalkBack.
+
 ## v2.18.1
 
 Tes JVM untuk jalur data paling berisiko: migrasi database, roundtrip backup penuh dan format hash PIN.
