@@ -105,6 +105,23 @@ object TaskOrder {
     }
 }
 
+/**
+ * Rules shared by the global search screen: a query only searches from two
+ * characters on, and matching ignores case and surrounding spaces.
+ */
+object SearchLogic {
+    const val MIN_QUERY_LENGTH = 2
+
+    fun normalize(query: String): String = query.trim()
+
+    fun isActive(query: String): Boolean = normalize(query).length >= MIN_QUERY_LENGTH
+
+    fun matches(text: String, query: String): Boolean {
+        val clean = normalize(query)
+        return clean.isNotEmpty() && text.contains(clean, ignoreCase = true)
+    }
+}
+
 object HabitLogic {
     fun streak(doneDays: Set<LocalDate>, today: LocalDate): Int {
         var cursor = when {

@@ -65,7 +65,7 @@ import java.time.LocalDate
 
 enum class MainTab { TODAY, CALENDAR, HABITS, FOCUS, MORE }
 
-private enum class MoreDest { ROOT, TEMPLATES, TEMPLATE_EDIT, NOTES, NOTE_EDIT, PERFECT_DAY, CATEGORIES, THEMES, SETTINGS, GALLERY, TODAY_REVIEW }
+private enum class MoreDest { ROOT, SEARCH, TEMPLATES, TEMPLATE_EDIT, NOTES, NOTE_EDIT, PERFECT_DAY, CATEGORIES, THEMES, SETTINGS, GALLERY, TODAY_REVIEW }
 
 @Composable
 fun ToListApp(
@@ -356,6 +356,7 @@ private fun ToListAppContent(
                 ) {
                     when (moreDest) {
                         MoreDest.ROOT -> MoreScreen(
+                            onOpenSearch = { moreDest = MoreDest.SEARCH },
                             onOpenTemplates = { moreDest = MoreDest.TEMPLATES },
                             onOpenNotes = { moreDest = MoreDest.NOTES },
                             onOpenPerfectDay = { moreDest = MoreDest.PERFECT_DAY },
@@ -365,6 +366,19 @@ private fun ToListAppContent(
                             onOpenSmart = { smartOpen = true },
                             onOpenGallery = { moreDest = MoreDest.GALLERY },
                             onOpenTodayReview = { moreDest = MoreDest.TODAY_REVIEW },
+                        )
+                        MoreDest.SEARCH -> GlobalSearchScreen(
+                            repo = repo,
+                            onOpenTask = ::openTask,
+                            onOpenNote = { noteId ->
+                                moreNoteId = noteId
+                                moreDest = MoreDest.NOTE_EDIT
+                            },
+                            onOpenTemplate = { templateId ->
+                                moreTemplateId = templateId
+                                moreDest = MoreDest.TEMPLATE_EDIT
+                            },
+                            onBack = { moreDest = MoreDest.ROOT },
                         )
                         MoreDest.GALLERY -> GalleryScreen(
                             repo = repo,

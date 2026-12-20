@@ -89,6 +89,7 @@
 | **Segmen** | Hari ini, Mendatang, Selesai, Berbintang, dan satu tab per kategori |
 | **Kalender bulanan** | Titik per hari untuk setiap tugas dan kemunculan, ketuk hari untuk melihat daftarnya, dengan strip minggu untuk minggu yang dipilih |
 | **Review hari ini** | Hitungan selesai, dikerjakan dan terlewat, dengan satu ketukan untuk memindahkan yang belum selesai ke besok |
+| **Pencarian global** | Satu kolom dari Lainnya yang mencari tugas (termasuk judul subtugas), catatan dan templat, dengan hasil dikelompokkan per jenis |
 
 ### Buat Pintar
 
@@ -278,7 +279,7 @@ Hasilnya ada di `app/build/outputs/apk/debug/app-debug.apk`.
 - Ketuk tugas untuk mengubahnya, menambah subtugas, atau memulai sesi fokus untuknya
 - Ganti segmen untuk melihat Mendatang, Selesai, Berbintang atau satu kategori
 - Buka **Kalender** untuk melihat sebulan sekaligus, atau geser strip minggu untuk berpindah satu minggu
-- Buka **Lainnya** untuk catatan, templat, Hari sempurna, kategori, tema dan pengaturan
+- Buka **Lainnya** untuk pencarian, catatan, templat, Hari sempurna, kategori, tema dan pengaturan
 - Tambahkan widget **Hari ini** dari pemilih widget launcher
 
 ---

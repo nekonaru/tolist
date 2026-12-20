@@ -217,6 +217,14 @@
     <string name="more_categories">Categories</string>
     <string name="more_themes">Themes</string>
     <string name="more_smart">Smart create</string>
+    <string name="more_search">Search</string>
+    <string name="search_all_hint">Search tasks, notes and templates</string>
+    <string name="search_section_tasks">Tasks</string>
+    <string name="search_section_notes">Notes</string>
+    <string name="search_section_templates">Templates</string>
+    <string name="search_empty_title">No results</string>
+    <string name="search_empty_body">Nothing matches "%1$s".</string>
+    <string name="search_min_chars">Type at least 2 characters.</string>
 
     <string name="templates_title">Templates</string>
     <string name="templates_empty_title">No templates yet</string>

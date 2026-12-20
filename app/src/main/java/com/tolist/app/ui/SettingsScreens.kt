@@ -90,6 +90,7 @@ private fun rememberResumeTick(): Int {
 
 @Composable
 fun MoreScreen(
+    onOpenSearch: () -> Unit,
     onOpenTemplates: () -> Unit,
     onOpenNotes: () -> Unit,
     onOpenPerfectDay: () -> Unit,
@@ -109,6 +110,7 @@ fun MoreScreen(
         }
     }
     val entries = listOf(
+        Triple(ToIcons.Search, R.string.more_search, onOpenSearch),
         Triple(ToIcons.Template, R.string.more_templates, onOpenTemplates),
         Triple(ToIcons.Note, R.string.more_notes, onOpenNotes),
         Triple(ToIcons.Target, R.string.more_perfect_day, onOpenPerfectDay),
