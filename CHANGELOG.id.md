@@ -2,6 +2,14 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.15.1
+
+File lampiran yang tertinggal dari undo yang terhenti atau editor yang crash dibersihkan saat aplikasi dibuka.
+
+### Perbaikan bug
+
+- **Lampiran yatim.** File di folder lampiran yang tidak dirujuk tugas mana pun dan sudah lebih dari satu jam dihapus saat aplikasi dimulai. Undo yang tertunda lalu prosesnya dimatikan, atau file sementara dari editor yang crash, tidak lagi menetap di penyimpanan selamanya. File yang masih dirujuk tugas, dan file yang baru disiapkan editor yang terbuka, tetap disimpan.
+
 ## v2.15.0
 
 Widget yang bisa kamu atur tampilannya: pilih warna aksen dan latar terang atau gelap saat menambahkannya.

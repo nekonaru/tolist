@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch(Dispatchers.IO) {
             repo.initSeed()
+            repo.cleanupOrphanedAttachments()
             com.tolist.app.widget.WidgetUpdater.refreshFromTasks(
                 applicationContext,
                 repo.tasks.first(),
