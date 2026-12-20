@@ -2,6 +2,14 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.18.1
+
+Tes JVM untuk jalur data paling berisiko: migrasi database, roundtrip backup penuh dan format hash PIN.
+
+### Peningkatan
+
+- **Cakupan tes.** Tes unit Robolectric kini menjalankan migrasi Room 1 ke 2 yang asli terhadap skema yang diekspor (lampiran tugas lama disalin ke tabel attachments, dan tugas tanpa lampiran tidak menambah baris), roundtrip backup penuh (tugas, subtask, kategori, kebiasaan beserta lognya, catatan, baris lampiran dan templat diekspor, dihapus lalu diimpor lagi), dan hashing PIN (hash PBKDF2 menerima PIN-nya sendiri dan menolak PIN yang salah, dan hash SHA-256 lama masih bisa membuka kunci).
+
 ## v2.18.0
 
 File sumber UI yang lebih kecil, satu instance repository bersama, dan label TalkBack yang lebih jelas.

@@ -2,6 +2,14 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.18.1
+
+JVM tests for the riskiest data paths: the database migration, a full backup roundtrip and the PIN hash formats.
+
+### Improvements
+
+- **Test coverage.** Robolectric unit tests now run the real 1 to 2 Room migration against the exported schemas (a legacy task attachment is copied into the attachments table, and a task without one adds no row), a full backup roundtrip (tasks, subtasks, a category, a habit and its log, a note, an attachment row and a template are exported, wiped and imported again), and PIN hashing (a PBKDF2 hash accepts its own PIN and rejects a wrong one, and a legacy SHA-256 hash still unlocks).
+
 ## v2.18.0
 
 Smaller UI source files, one shared repository instance, and clearer TalkBack labels.

@@ -1,0 +1,173 @@
+package com.tolist.app
+
+import android.content.Context
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import com.tolist.app.data.CategoryEntity
+import com.tolist.app.data.HabitEntity
+import com.tolist.app.data.HabitLogEntity
+import com.tolist.app.data.NoteEntity
+import com.tolist.app.data.SubTaskEntity
+import com.tolist.app.data.TaskAttachmentEntity
+import com.tolist.app.data.TaskEntity
+import com.tolist.app.data.TemplateEntity
+import com.tolist.app.data.ToListDatabase
+import com.tolist.app.data.ToListRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.io.File
+import java.time.LocalDate
+
+/**
+ * Round trips the real backup code: fill every table, export the ZIP, wipe the
+ * database, import it again and compare.
+ */
+@RunWith(RobolectricTestRunner::class)
+class BackupRoundtripTest {
+    private lateinit var context: Context
+    private lateinit var repository: ToListRepository
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        resetDatabaseSingleton()
+        repository = ToListRepository(context)
+    }
+
+    @After
+    fun tearDown() {
+        resetDatabaseSingleton()
+    }
+
+    /**
+     * The production database is a process-wide singleton. Each test gets a
+     * fresh Robolectric application, so the old instance has to be closed and
+     * forgotten or it keeps pointing at the previous test's files.
+     */
+    private fun resetDatabaseSingleton() {
+        val field = ToListDatabase::class.java.getDeclaredField("instance")
+        field.isAccessible = true
+        (field.get(null) as? ToListDatabase)?.close()
+        field.set(null, null)
+    }
+
+    @Test
+    fun exportThenImportRestoresEverything() = runTest {
+        val db = repository.database()
+        val day = LocalDate.of(2026, 5, 4).toEpochDay()
+
+        val attachmentDir = File(context.filesDir, "attachments").apply { mkdirs() }
+        val attachmentFile = File(attachmentDir, "roundtrip-photo.jpg")
+        attachmentFile.writeText("fake image bytes")
+
+        val categoryId = db.categoryDao().insert(CategoryEntity(name = "Work", colorHex = 0xFF112233, sortOrder = 1))
+        val habitId = db.habitDao().insert(
+            HabitEntity(name = "Read", colorHex = 0xFF445566, targetPerWeek = 5, createdAtEpochMs = 1_000L),
+        )
+        db.habitLogDao().insert(HabitLogEntity(habitId = habitId, dateEpochDay = day, done = true))
+        val taskId = db.taskDao().insert(
+            TaskEntity(
+                title = "Write report",
+                notes = "Draft",
+                categoryId = categoryId,
+                priority = 2,
+                dateEpochDay = day,
+                timeMinutes = 540,
+                reminderMinutesBefore = -1,
+                createdAtEpochMs = 2_000L,
+            ),
+        )
+        db.subTaskDao().insert(SubTaskEntity(taskId = taskId, title = "Outline", done = true, sortOrder = 1))
+        db.attachmentDao().insert(
+            TaskAttachmentEntity(taskId = taskId, path = attachmentFile.absolutePath, kind = "image", sortOrder = 0),
+        )
+        val noteId = db.noteDao().insert(
+            NoteEntity(title = "Ideas", body = "One line", pinned = true, colorHex = 0xFFAABBCC, updatedAtEpochMs = 3_000L),
+        )
+        val templateId = db.templateDao().insert(
+            TemplateEntity(title = "Weekly review", categoryId = categoryId, priority = 1, subtaskTitles = "Plan\nCheck"),
+        )
+
+        val backup = repository.exportBackupFile()
+        assertTrue(backup.exists())
+        assertTrue(backup.length() > 0L)
+
+        // Wipe every table so the import has to restore the data itself.
+        db.subTaskDao().deleteAll()
+        db.attachmentDao().deleteAll()
+        db.habitLogDao().deleteAll()
+        db.taskDao().deleteAll()
+        db.habitDao().deleteAll()
+        db.noteDao().deleteAll()
+        db.templateDao().deleteAll()
+        db.categoryDao().deleteAll()
+        assertTrue(db.taskDao().observeAll().first().isEmpty())
+        assertTrue(db.categoryDao().observeAll().first().isEmpty())
+
+        val uri = Uri.parse("content://com.tolist.app.test/backup")
+        shadowOf(context.contentResolver).registerInputStream(uri, backup.inputStream())
+
+        assertTrue(repository.importBackup(uri))
+
+        val restoredTask = db.taskDao().getById(taskId)
+        assertNotNull(restoredTask)
+        assertEquals("Write report", restoredTask!!.title)
+        assertEquals("Draft", restoredTask.notes)
+        assertEquals(categoryId, restoredTask.categoryId)
+        assertEquals(day, restoredTask.dateEpochDay)
+
+        val restoredSubtask = db.subTaskDao().getByTask(taskId).single()
+        assertEquals("Outline", restoredSubtask.title)
+        assertTrue(restoredSubtask.done)
+
+        val restoredCategory = db.categoryDao().getById(categoryId)
+        assertNotNull(restoredCategory)
+        assertEquals("Work", restoredCategory!!.name)
+
+        val restoredHabit = db.habitDao().observeAll().first().single()
+        assertEquals("Read", restoredHabit.name)
+        assertEquals(5, restoredHabit.targetPerWeek)
+        assertEquals(1, db.habitLogDao().getByHabit(habitId).size)
+
+        val restoredNote = db.noteDao().getById(noteId)
+        assertNotNull(restoredNote)
+        assertEquals("Ideas", restoredNote!!.title)
+        assertTrue(restoredNote.pinned)
+
+        val restoredTemplate = db.templateDao().getById(templateId)
+        assertNotNull(restoredTemplate)
+        assertEquals("Weekly review", restoredTemplate!!.title)
+        assertEquals("Plan\nCheck", restoredTemplate.subtaskTitles)
+
+        val restoredAttachment = db.attachmentDao().getByTask(taskId).single()
+        assertEquals("image", restoredAttachment.kind)
+        assertTrue(File(restoredAttachment.path).exists())
+    }
+
+    @Test
+    fun importRejectsAFileThatIsNotATolistBackup() = runTest {
+        val db = repository.database()
+        val taskId = db.taskDao().insert(TaskEntity(title = "Keep me", dateEpochDay = 20_000))
+        val invalid = File(context.cacheDir, "invalid-backup.zip")
+        java.util.zip.ZipOutputStream(invalid.outputStream()).use { zip ->
+            zip.putNextEntry(java.util.zip.ZipEntry("backup.json"))
+            zip.write("""{"app":"other","version":1}""".toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+        }
+        val uri = Uri.parse("content://com.tolist.app.test/invalid")
+        shadowOf(context.contentResolver).registerInputStream(uri, invalid.inputStream())
+
+        assertFalse(repository.importBackup(uri))
+        assertNotNull(db.taskDao().getById(taskId))
+    }
+}
