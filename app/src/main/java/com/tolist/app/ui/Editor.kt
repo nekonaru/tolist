@@ -55,6 +55,7 @@ import com.tolist.app.data.SubTaskEntity
 import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.domain.ParsedTask
+import com.tolist.app.domain.ReminderTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -63,7 +64,6 @@ import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.util.UUID
 
 private data class SubDraft(val key: Long, val title: String, val done: Boolean)
@@ -198,8 +198,7 @@ fun TaskEditorScreen(
             return
         }
         if (reminder >= 0 && existing?.completed != true) {
-            val baseTime = if (hasTime) LocalTime.of(timeMinutes / 60, timeMinutes % 60) else LocalTime.of(9, 0)
-            val trigger = LocalDateTime.of(date, baseTime).minusMinutes(reminder.toLong())
+            val trigger = ReminderTime.trigger(date.toEpochDay(), if (hasTime) timeMinutes else -1, reminder)
             if (!trigger.isAfter(LocalDateTime.now())) {
                 errorText = context.getString(R.string.editor_reminder_past)
                 return

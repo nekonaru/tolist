@@ -89,6 +89,8 @@
     <string name="empty_today_body">Tambahkan tugas pertamamu, atau coba Buat pintar dan ketik secara alami, misalnya "Ke dokter gigi besok jam 9 pagi".</string>
     <string name="empty_segment_title">Masih kosong di sini</string>
     <string name="empty_segment_body">Tugas yang kamu tambahkan akan muncul di daftar ini.</string>
+    <string name="empty_completed_title">Belum ada yang selesai</string>
+    <string name="empty_completed_body">Tugas yang selesai muncul di sini, siap ditinjau atau dihapus sekaligus.</string>
     <string name="selected_count">%1$d dipilih</string>
     <string name="delete_selected_confirm_title">Hapus tugas yang dipilih?</string>
     <string name="delete_selected_confirm_body">Tugas yang dipilih akan dihapus. Kamu bisa membatalkannya sesaat setelahnya.</string>

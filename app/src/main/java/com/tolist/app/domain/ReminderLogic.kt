@@ -1,5 +1,37 @@
 package com.tolist.app.domain
 
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+/**
+ * When a task reminder fires. The editor and quick add share this rule:
+ * a task without a time is treated as 09:00 on its date.
+ */
+object ReminderTime {
+    /** The moment a reminder fires for a task, using its time or 09:00 when it has none. */
+    fun trigger(dateEpochDay: Long, timeMinutes: Int, reminderMinutesBefore: Int): LocalDateTime {
+        val base = if (timeMinutes in 0..1439) {
+            LocalTime.of(timeMinutes / 60, timeMinutes % 60)
+        } else {
+            LocalTime.of(9, 0)
+        }
+        return LocalDateTime.of(LocalDate.ofEpochDay(dateEpochDay), base)
+            .minusMinutes(reminderMinutesBefore.toLong())
+    }
+
+    /** True when a reminder is set and its trigger is not in the future. */
+    fun isPast(
+        dateEpochDay: Long,
+        timeMinutes: Int,
+        reminderMinutesBefore: Int,
+        now: LocalDateTime = LocalDateTime.now(),
+    ): Boolean {
+        if (reminderMinutesBefore < 0) return false
+        return !trigger(dateEpochDay, timeMinutes, reminderMinutesBefore).isAfter(now)
+    }
+}
+
 /**
  * Rules for delivering a reminder that was missed while the device was off.
  * A reminder is only posted once per trigger time, so a boot, a date change

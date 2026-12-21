@@ -3,6 +3,7 @@
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -58,6 +59,7 @@ import com.tolist.app.data.CategoryEntity
 import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.domain.ParsedTask
+import com.tolist.app.domain.ReminderTime
 import com.tolist.app.domain.SmartOptions
 import com.tolist.app.domain.SmartParser
 import com.tolist.app.domain.TaskOrder
@@ -304,6 +306,7 @@ fun TodayScreen(
     var showSearch by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDeleteSelected by remember { mutableStateOf(false) }
+    var confirmDeleteCompleted by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<TaskEntity?>(null) }
     var contextTask by remember { mutableStateOf<TaskEntity?>(null) }
     val today = LocalDate.now()
@@ -508,6 +511,22 @@ fun TodayScreen(
             }
         }
 
+        if (!searching && filter == TaskFilter.COMPLETED && filtered.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = { confirmDeleteCompleted = true }) {
+                    Text(
+                        text = stringResource(R.string.delete_completed_word),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+
         LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(bottom = 4.dp),
@@ -604,9 +623,14 @@ fun TodayScreen(
                 }
             } else if (filtered.isEmpty()) {
                 item {
+                    val completedSegment = !searching && filter == TaskFilter.COMPLETED
                     EmptyState(
-                        title = stringResource(R.string.empty_segment_title),
-                        body = stringResource(R.string.empty_segment_body),
+                        title = stringResource(
+                            if (completedSegment) R.string.empty_completed_title else R.string.empty_segment_title,
+                        ),
+                        body = stringResource(
+                            if (completedSegment) R.string.empty_completed_body else R.string.empty_segment_body,
+                        ),
                     )
                 }
             } else {
@@ -655,6 +679,19 @@ fun TodayScreen(
                 deleteWithUndo(picked)
             },
             onDismiss = { confirmDeleteSelected = false },
+        )
+    }
+
+    if (confirmDeleteCompleted) {
+        ConfirmDialog(
+            title = stringResource(R.string.delete_completed_confirm_title),
+            body = stringResource(R.string.delete_completed_confirm_body),
+            confirmLabel = stringResource(R.string.delete_word),
+            onConfirm = {
+                confirmDeleteCompleted = false
+                scope.launch { repo.deleteCompletedTasks() }
+            },
+            onDismiss = { confirmDeleteCompleted = false },
         )
     }
 
@@ -732,6 +769,13 @@ private fun QuickAddSheet(
     val matchedCategory = parsed?.let { result ->
         categories.firstOrNull { it.name.equals(result.categoryName, ignoreCase = true) }
     }
+    // A reminder whose trigger already passed would be silently dropped when
+    // the alarm is scheduled, so warn here and save the task without it.
+    val reminderInPast = parsed != null && ReminderTime.isPast(
+        parsed.dateEpochDay,
+        parsed.timeMinutes,
+        parsed.reminderMinutesBefore,
+    )
 
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -796,6 +840,14 @@ private fun QuickAddSheet(
                             AppChip(repeatLabel(preview.repeatType, preview.repeatWeekdays), false, {})
                         }
                     }
+                    if (reminderInPast) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.editor_reminder_past),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(14.dp))
@@ -815,6 +867,11 @@ private fun QuickAddSheet(
                             .firstOrNull { it.name.equals(result.categoryName, ignoreCase = true) }
                             ?.id ?: 0L
                         val now = System.currentTimeMillis()
+                        val reminderPast = ReminderTime.isPast(
+                            result.dateEpochDay,
+                            result.timeMinutes,
+                            result.reminderMinutesBefore,
+                        )
                         scope.launch {
                             repo.saveTask(
                                 TaskEntity(
@@ -823,7 +880,7 @@ private fun QuickAddSheet(
                                     priority = result.priority,
                                     dateEpochDay = result.dateEpochDay,
                                     timeMinutes = result.timeMinutes,
-                                    reminderMinutesBefore = result.reminderMinutesBefore,
+                                    reminderMinutesBefore = if (reminderPast) -1 else result.reminderMinutesBefore,
                                     repeatType = result.repeatType,
                                     repeatInterval = result.repeatInterval,
                                     repeatWeekdays = result.repeatWeekdays,

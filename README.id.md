@@ -59,6 +59,10 @@
 |--------|-------|
 | ![Pelacak kebiasaan](assets/screenshots/habits.png) | ![Timer fokus](assets/screenshots/focus.png) |
 
+| Lainnya | |
+|------|---|
+| ![Daftar tujuan Lainnya](assets/screenshots/more.png) | |
+
 ---
 
 ## Fitur
