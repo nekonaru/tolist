@@ -2,6 +2,22 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.21.0
+
+Motion and micro-detail polish: dialogs and screens move with one rhythm, and small actions answer back.
+
+### Improvements
+
+- **Dialog motion.** Every dialog (confirmations, pickers, editors, the photo viewer, video and crop) enters with the shared scale and fade and leaves with the shorter exit, so a dismissal never snaps.
+- **Sheet motion.** Quick add and the task context sheet fade and lift their content as the sheet settles.
+- **More screens.** Opening a More destination slides and fades the new screen in the direction you moved, and back reverses it.
+- **Editor sections.** The repeat interval and custom weekday rows expand and collapse instead of appearing at once.
+- **Micro-interactions.** A selected chip settles slightly forward, the star pops when toggled, habit day cells press in, and the focus play and pause control swaps with a scale and fade.
+- **Onboarding.** Pages slide and fade in one direction as you move through the intro, and the splash mark leads its wordmark.
+- **Haptics.** Chips, stars, onboarding and the focus controls now give the same light tick as the tab bar, next to the existing check and swipe ticks.
+- **Widget previews.** Each widget's picker entry shows its real layout on Android 12 and later instead of only the app icon.
+- **Reduced motion.** Every new transition follows the system animation scale, so Remove animations still cuts it to an instant change.
+
 ## v2.20.1
 
 Three small fixes: a reminder that no longer disappears, a way to clear finished tasks, and one more screenshot.

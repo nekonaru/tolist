@@ -23,6 +23,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 
+/** Time the splash stays before handing over, and its fade duration. */
+private const val SPLASH_HOLD_MS = 650L
+private const val SPLASH_EXIT_MS = 280
+
 class MainActivity : ComponentActivity() {
     private val repo by lazy { RepositoryProvider.get(applicationContext) }
 
@@ -69,7 +73,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var showSplash by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
             androidx.compose.runtime.LaunchedEffect(Unit) {
-                kotlinx.coroutines.delay(650)
+                kotlinx.coroutines.delay(SPLASH_HOLD_MS)
                 showSplash = false
             }
             androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
@@ -91,10 +95,10 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = showSplash,
                     exit = androidx.compose.animation.fadeOut(
-                        androidx.compose.animation.core.tween(320),
+                        androidx.compose.animation.core.tween(SPLASH_EXIT_MS),
                     ) + androidx.compose.animation.scaleOut(
-                        targetScale = 1.06f,
-                        animationSpec = androidx.compose.animation.core.tween(320),
+                        targetScale = 1.04f,
+                        animationSpec = androidx.compose.animation.core.tween(SPLASH_EXIT_MS),
                     ),
                 ) {
                     com.tolist.app.ui.SplashScreen()

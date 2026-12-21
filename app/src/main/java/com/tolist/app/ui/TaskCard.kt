@@ -231,19 +231,24 @@ fun TaskCard(
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
                 Box(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { onToggleStar() },
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                            haptic.performHapticFeedback(
+                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                            )
+                            onToggleStar()
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
-                    androidx.compose.material3.Icon(
-                        imageVector = if (task.starred) ToIcons.StarFilled else ToIcons.Star,
+                    AnimatedStar(
+                        starred = task.starred,
                         contentDescription = stringResource(
                             if (task.starred) R.string.content_unstar_task else R.string.content_star_task,
                         ),
-                        tint = if (task.starred) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp),
                     )
                 }

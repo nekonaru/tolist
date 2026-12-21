@@ -146,7 +146,9 @@ fun AppChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     dotColor: Color? = null,
+    withHaptic: Boolean = true,
 ) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val bg by androidx.compose.animation.animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
         animationSpec = Motion.ColorChange,
@@ -157,11 +159,27 @@ fun AppChip(
         animationSpec = Motion.ColorChange,
         label = "chipContent",
     )
+    // The chosen chip settles slightly forward, so a filter or priority row
+    // reads its selection without a color change being the only cue.
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (selected) 1.03f else 1f,
+        animationSpec = Motion.GentleSpring,
+        label = "chipScale",
+    )
     Row(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(50))
             .background(bg)
-            .clickable { onClick() }
+            .clickable {
+                if (withHaptic && !selected) {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                }
+                onClick()
+            }
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -181,6 +199,43 @@ fun AppChip(
             maxLines = 1,
         )
     }
+}
+
+/**
+ * The star action: an outlined or filled star that pops once when it is
+ * toggled. The first composition stays still, so scrolling a starred task
+ * into view does not animate it.
+ */
+@Composable
+fun AnimatedStar(
+    starred: Boolean,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    tint: Color = if (starred) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
+    var settled by remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(starred) {
+        if (!settled) {
+            settled = true
+            return@LaunchedEffect
+        }
+        if (starred) {
+            scale.snapTo(0.6f)
+            scale.animateTo(1f, Motion.BouncySpring)
+        } else {
+            scale.animateTo(1f, Motion.PressSpring)
+        }
+    }
+    androidx.compose.material3.Icon(
+        imageVector = if (starred) ToIcons.StarFilled else ToIcons.Star,
+        contentDescription = contentDescription,
+        tint = tint,
+        modifier = modifier.graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        },
+    )
 }
 
 @Composable
@@ -390,19 +445,22 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(body) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(text = confirmLabel, color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_word)) }
-        },
-    )
+    AnimatedDialog { modifier, close ->
+        AlertDialog(
+            modifier = modifier,
+            onDismissRequest = { close(onDismiss) },
+            title = { Text(title) },
+            text = { Text(body) },
+            confirmButton = {
+                TextButton(onClick = { close(onConfirm) }) {
+                    Text(text = confirmLabel, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { close(onDismiss) }) { Text(stringResource(R.string.cancel_word)) }
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -464,21 +522,26 @@ fun TimePickButton(
             initialMinute = initialMinute,
             is24Hour = is24Hour,
         )
-        AlertDialog(
-            onDismissRequest = { show = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    onPick(state.hour * 60 + state.minute)
-                    show = false
-                }) { Text(stringResource(R.string.done_word)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { show = false }) { Text(stringResource(R.string.cancel_word)) }
-            },
-            text = {
-                TimePicker(state = state)
-            },
-        )
+        AnimatedDialog { dialogModifier, close ->
+            AlertDialog(
+                modifier = dialogModifier,
+                onDismissRequest = { close { show = false } },
+                confirmButton = {
+                    TextButton(onClick = {
+                        close {
+                            onPick(state.hour * 60 + state.minute)
+                            show = false
+                        }
+                    }) { Text(stringResource(R.string.done_word)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { close { show = false } }) { Text(stringResource(R.string.cancel_word)) }
+                },
+                text = {
+                    TimePicker(state = state)
+                },
+            )
+        }
     }
 }
 

@@ -890,14 +890,17 @@ fun SettingsScreen(
         )
     }
     if (showLicenses) {
-        AlertDialog(
-            onDismissRequest = { showLicenses = false },
-            title = { Text(stringResource(R.string.licenses_word)) },
-            text = { Text(stringResource(R.string.licenses_body)) },
-            confirmButton = {
-                TextButton(onClick = { showLicenses = false }) { Text(stringResource(R.string.done_word)) }
-            },
-        )
+        AnimatedDialog { dialogModifier, close ->
+            AlertDialog(
+                modifier = dialogModifier,
+                onDismissRequest = { close { showLicenses = false } },
+                title = { Text(stringResource(R.string.licenses_word)) },
+                text = { Text(stringResource(R.string.licenses_body)) },
+                confirmButton = {
+                    TextButton(onClick = { close { showLicenses = false } }) { Text(stringResource(R.string.done_word)) }
+                },
+            )
+        }
     }
     if (showRecord) {
         RecordSoundDialog(
@@ -1009,57 +1012,60 @@ private fun RecordSoundDialog(onDismiss: () -> Unit, onSaved: (String) -> Unit) 
         }
     }
 
-    AlertDialog(
-        onDismissRequest = {
-            if (recording) stopRecording()
-            onDismiss()
-        },
-        title = { Text(stringResource(R.string.record_sound_label)) },
-        text = {
-            Column {
-                if (recording) {
-                    Text(stringResource(R.string.recording_word), color = MaterialTheme.colorScheme.error)
-                } else if (recordedPath != null) {
-                    Text(stringResource(R.string.focus_saved))
+    AnimatedDialog { dialogModifier, close ->
+        AlertDialog(
+            modifier = dialogModifier,
+            onDismissRequest = {
+                if (recording) stopRecording()
+                close(onDismiss)
+            },
+            title = { Text(stringResource(R.string.record_sound_label)) },
+            text = {
+                Column {
+                    if (recording) {
+                        Text(stringResource(R.string.recording_word), color = MaterialTheme.colorScheme.error)
+                    } else if (recordedPath != null) {
+                        Text(stringResource(R.string.focus_saved))
+                    }
+                    if (error.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(error, color = MaterialTheme.colorScheme.error)
+                    }
                 }
-                if (error.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(error, color = MaterialTheme.colorScheme.error)
-                }
-            }
-        },
-        confirmButton = {
-            if (recording) {
-                TextButton(onClick = { stopRecording() }) { Text(stringResource(R.string.stop_word)) }
-            } else {
-                TextButton(
-                    onClick = {
-                        val path = recordedPath ?: return@TextButton
-                        val file = java.io.File(path)
-                        val uri = saveRecordingAsRingtone(context, file) ?: Uri.fromFile(file).toString()
-                        onSaved(uri)
-                    },
-                    enabled = recordedPath != null,
-                ) { Text(stringResource(R.string.use_word)) }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = {
+            },
+            confirmButton = {
                 if (recording) {
-                    stopRecording()
+                    TextButton(onClick = { stopRecording() }) { Text(stringResource(R.string.stop_word)) }
                 } else {
-                    val path = recordedPath
-                    if (path != null) java.io.File(path).delete()
-                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    TextButton(
+                        onClick = {
+                            val path = recordedPath ?: return@TextButton
+                            val file = java.io.File(path)
+                            val uri = saveRecordingAsRingtone(context, file) ?: Uri.fromFile(file).toString()
+                            close { onSaved(uri) }
+                        },
+                        enabled = recordedPath != null,
+                    ) { Text(stringResource(R.string.use_word)) }
                 }
-            }) {
-                Text(
-                    if (recording) stringResource(R.string.cancel_word)
-                    else stringResource(R.string.record_word),
-                )
-            }
-        },
-    )
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    if (recording) {
+                        stopRecording()
+                    } else {
+                        val path = recordedPath
+                        if (path != null) java.io.File(path).delete()
+                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }) {
+                    Text(
+                        if (recording) stringResource(R.string.cancel_word)
+                        else stringResource(R.string.record_word),
+                    )
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -1071,39 +1077,42 @@ private fun PinCheckDialog(
 ) {
     var pin by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(titleRes)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.lock_remove_confirm_body))
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = {
-                        pin = it.filter { ch -> ch.isDigit() }.take(6)
-                        invalid = false
-                    },
-                    label = { Text(stringResource(R.string.lock_pin_hint)) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    singleLine = true,
-                )
-                if (invalid) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(stringResource(R.string.lock_wrong), color = MaterialTheme.colorScheme.error)
+    AnimatedDialog { dialogModifier, close ->
+        AlertDialog(
+            modifier = dialogModifier,
+            onDismissRequest = { close(onDismiss) },
+            title = { Text(stringResource(titleRes)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.lock_remove_confirm_body))
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = pin,
+                        onValueChange = {
+                            pin = it.filter { ch -> ch.isDigit() }.take(6)
+                            invalid = false
+                        },
+                        label = { Text(stringResource(R.string.lock_pin_hint)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true,
+                    )
+                    if (invalid) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(stringResource(R.string.lock_wrong), color = MaterialTheme.colorScheme.error)
+                    }
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (onCheck(pin)) onConfirm() else invalid = true
-            }) { Text(stringResource(R.string.lock_remove)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_word)) }
-        },
-    )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (onCheck(pin)) close(onConfirm) else invalid = true
+                }) { Text(stringResource(R.string.lock_remove)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { close(onDismiss) }) { Text(stringResource(R.string.cancel_word)) }
+            },
+        )
+    }
 }
 
 @Composable
@@ -1116,55 +1125,58 @@ private fun PinSetDialog(
     var pin by remember { mutableStateOf("") }
     var currentPin by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.lock_set)) },
-        text = {
-            Column {
-                if (requireCurrent) {
+    AnimatedDialog { dialogModifier, close ->
+        AlertDialog(
+            modifier = dialogModifier,
+            onDismissRequest = { close(onDismiss) },
+            title = { Text(stringResource(R.string.lock_set)) },
+            text = {
+                Column {
+                    if (requireCurrent) {
+                        OutlinedTextField(
+                            value = currentPin,
+                            onValueChange = {
+                                currentPin = it.filter { ch -> ch.isDigit() }.take(6)
+                                invalid = false
+                            },
+                            label = { Text(stringResource(R.string.lock_pin_hint)) },
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            singleLine = true,
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
                     OutlinedTextField(
-                        value = currentPin,
+                        value = pin,
                         onValueChange = {
-                            currentPin = it.filter { ch -> ch.isDigit() }.take(6)
+                            pin = it.filter { ch -> ch.isDigit() }.take(6)
                             invalid = false
                         },
-                        label = { Text(stringResource(R.string.lock_pin_hint)) },
+                        label = { Text(stringResource(R.string.pin_new_hint)) },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         singleLine = true,
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    if (invalid) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(stringResource(R.string.lock_wrong), color = MaterialTheme.colorScheme.error)
+                    }
                 }
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = {
-                        pin = it.filter { ch -> ch.isDigit() }.take(6)
-                        invalid = false
-                    },
-                    label = { Text(stringResource(R.string.pin_new_hint)) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    singleLine = true,
-                )
-                if (invalid) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(stringResource(R.string.lock_wrong), color = MaterialTheme.colorScheme.error)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (pin.length !in 4..6) {
-                    invalid = true
-                } else if (requireCurrent && !onCheckCurrent(currentPin)) {
-                    invalid = true
-                } else {
-                    onSave(pin)
-                }
-            }) { Text(stringResource(R.string.save_word)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_word)) }
-        },
-    )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (pin.length !in 4..6) {
+                        invalid = true
+                    } else if (requireCurrent && !onCheckCurrent(currentPin)) {
+                        invalid = true
+                    } else {
+                        close { onSave(pin) }
+                    }
+                }) { Text(stringResource(R.string.save_word)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { close(onDismiss) }) { Text(stringResource(R.string.cancel_word)) }
+            },
+        )
+    }
 }

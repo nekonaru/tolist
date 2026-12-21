@@ -85,6 +85,7 @@ fun FocusScreen(
     onConsumeInitial: () -> Unit,
 ) {
     val context = LocalContext.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val tasks by repo.tasks.collectAsState(initial = emptyList())
     val sessions by repo.focusSessions.collectAsState(initial = emptyList())
@@ -366,6 +367,9 @@ fun FocusScreen(
                 if (!started) {
                     Button(
                         onClick = {
+                            haptic.performHapticFeedback(
+                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
+                            )
                             plannedMinutes = durationMinutes
                             startedAtMs = System.currentTimeMillis()
                             endAtMs = startedAtMs + durationMinutes.toLong() * 60_000L
@@ -385,6 +389,9 @@ fun FocusScreen(
                 } else {
                     Button(
                         onClick = {
+                            haptic.performHapticFeedback(
+                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
+                            )
                             if (paused) {
                                 endAtMs = System.currentTimeMillis() + remainingMs
                                 paused = false
@@ -397,18 +404,31 @@ fun FocusScreen(
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) {
-                        Icon(
-                            imageVector = if (paused) ToIcons.Play else ToIcons.Pause,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(if (paused) R.string.focus_resume else R.string.focus_pause))
+                        androidx.compose.animation.AnimatedContent(
+                            targetState = paused,
+                            transitionSpec = { swapThrough() },
+                            label = "focusControl",
+                        ) { isPaused ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = if (isPaused) ToIcons.Play else ToIcons.Pause,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stringResource(if (isPaused) R.string.focus_resume else R.string.focus_pause))
+                            }
+                        }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(
-                            onClick = { finishSession(auto = false) },
+                            onClick = {
+                                haptic.performHapticFeedback(
+                                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
+                                )
+                                finishSession(auto = false)
+                            },
                             modifier = Modifier.weight(1f).height(48.dp),
                         ) {
                             Icon(imageVector = ToIcons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -416,7 +436,12 @@ fun FocusScreen(
                             Text(stringResource(R.string.focus_finish))
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        TextButton(onClick = { cancelSession() }) {
+                        TextButton(onClick = {
+                            haptic.performHapticFeedback(
+                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
+                            )
+                            cancelSession()
+                        }) {
                             Text(stringResource(R.string.focus_cancel_session), color = MaterialTheme.colorScheme.error)
                         }
                     }

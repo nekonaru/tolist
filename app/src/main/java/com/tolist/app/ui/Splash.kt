@@ -34,6 +34,7 @@ import com.tolist.app.R
 fun SplashScreen() {
     var appeared by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appeared = true }
+    val motionEnabled = rememberMotionEnabled()
     val scale by animateFloatAsState(
         targetValue = if (appeared) 1f else 0.82f,
         animationSpec = Motion.BouncySpring,
@@ -44,6 +45,23 @@ fun SplashScreen() {
         animationSpec = tween(Motion.Slow),
         label = "splashAlpha",
     )
+    // The wordmark and the tagline follow the mark, so the splash reads as one
+    // settled beat instead of three elements landing at once.
+    var wordsIn by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (motionEnabled) kotlinx.coroutines.delay(90)
+        wordsIn = true
+    }
+    val wordsAlpha by animateFloatAsState(
+        targetValue = if (wordsIn) 1f else 0f,
+        animationSpec = tween(Motion.Medium, easing = Motion.EmphasizedEasing),
+        label = "splashWordsAlpha",
+    )
+    val wordsRise by animateFloatAsState(
+        targetValue = if (wordsIn) 0f else 10f,
+        animationSpec = tween(Motion.Medium, easing = Motion.EmphasizedEasing),
+        label = "splashWordsRise",
+    )
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -52,15 +70,15 @@ fun SplashScreen() {
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                this.alpha = alpha
-            },
         ) {
             Box(
                 modifier = Modifier
                     .size(96.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        this.alpha = alpha
+                    }
                     .clip(RoundedCornerShape(28.dp))
                     .background(Color(0xFF2563EB)),
                 contentAlignment = Alignment.Center,
@@ -72,18 +90,26 @@ fun SplashScreen() {
                 )
             }
             Spacer(modifier = Modifier.height(18.dp))
-            Text(
-                text = "tolist",
-                color = Color(0xFF111827),
-                fontWeight = FontWeight.Bold,
-                fontSize = 30.sp,
-            )
-            Text(
-                text = "plan calmly, offline",
-                color = Color(0xFF64748B),
-                fontSize = 13.sp,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.graphicsLayer {
+                    this.alpha = wordsAlpha
+                    translationY = wordsRise
+                },
+            ) {
+                Text(
+                    text = "tolist",
+                    color = Color(0xFF111827),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 30.sp,
+                )
+                Text(
+                    text = "plan calmly, offline",
+                    color = Color(0xFF64748B),
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
         }
     }
 }

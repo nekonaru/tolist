@@ -346,77 +346,82 @@ private fun CustomThemeDialog(repo: ToListRepository, settings: AppSettings, onD
     }
     var background by remember { mutableLongStateOf(settings.customBackgroundHex) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.custom_theme)) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.custom_theme_name_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(stringResource(R.string.custom_primary_label), style = MaterialTheme.typography.labelLarge)
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    paletteColors.forEach { colorValue ->
-                        ColorSwatch(
-                            color = colorValue.toComposeColor(),
-                            selected = primary == colorValue,
-                            onClick = { primary = colorValue },
+    AnimatedDialog { dialogModifier, close ->
+        AlertDialog(
+            modifier = dialogModifier,
+            onDismissRequest = { close(onDismiss) },
+            title = { Text(stringResource(R.string.custom_theme)) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(stringResource(R.string.custom_theme_name_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(stringResource(R.string.custom_primary_label), style = MaterialTheme.typography.labelLarge)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        paletteColors.forEach { colorValue ->
+                            ColorSwatch(
+                                color = colorValue.toComposeColor(),
+                                selected = primary == colorValue,
+                                onClick = { primary = colorValue },
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(stringResource(R.string.custom_background_label), style = MaterialTheme.typography.labelLarge)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppChip(
+                            text = stringResource(R.string.custom_bg_auto),
+                            selected = background == 0L,
+                            onClick = { background = 0L },
+                        )
+                        paletteColors.forEach { colorValue ->
+                            ColorSwatch(
+                                color = colorValue.toComposeColor(),
+                                selected = background == colorValue,
+                                onClick = { background = colorValue },
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(primary)),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = name.ifBlank { stringResource(R.string.custom_theme) },
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp),
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(stringResource(R.string.custom_background_label), style = MaterialTheme.typography.labelLarge)
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AppChip(
-                        text = stringResource(R.string.custom_bg_auto),
-                        selected = background == 0L,
-                        onClick = { background = 0L },
-                    )
-                    paletteColors.forEach { colorValue ->
-                        ColorSwatch(
-                            color = colorValue.toComposeColor(),
-                            selected = background == colorValue,
-                            onClick = { background = colorValue },
-                        )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    close {
+                        scope.launch {
+                            repo.prefs.setCustomTheme(name.trim().ifBlank { "Custom" }, primary, background)
+                            onDismiss()
+                        }
                     }
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(primary)),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    Text(
-                        text = name.ifBlank { stringResource(R.string.custom_theme) },
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                scope.launch {
-                    repo.prefs.setCustomTheme(name.trim().ifBlank { "Custom" }, primary, background)
-                    onDismiss()
-                }
-            }) { Text(stringResource(R.string.save_word)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_word)) }
-        },
-    )
+                }) { Text(stringResource(R.string.save_word)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { close(onDismiss) }) { Text(stringResource(R.string.cancel_word)) }
+            },
+        )
+    }
 }

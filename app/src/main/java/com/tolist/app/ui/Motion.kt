@@ -1,18 +1,34 @@
 package com.tolist.app.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * One motion language for the whole app: quick and quiet for everyday
@@ -45,6 +61,95 @@ object Motion {
 
     /** Rows settling into a new place after an insert, removal or reorder. */
     val ListPlacement = spring<IntOffset>(dampingRatio = 0.9f, stiffness = 340f)
+}
+
+/**
+ * Direction-aware push for AnimatedContent: the incoming screen fades in from
+ * the side it came from, the outgoing one leaves the other way with the
+ * shorter exit spec.
+ */
+fun <S> AnimatedContentTransitionScope<S>.pushThrough(forward: Boolean): ContentTransform {
+    val enter = slideInHorizontally(animationSpec = Motion.enter()) { width ->
+        if (forward) width / 7 else -width / 7
+    } + fadeIn(animationSpec = Motion.enter())
+    val exit = slideOutHorizontally(animationSpec = Motion.exit()) { width ->
+        if (forward) -width / 10 else width / 10
+    } + fadeOut(animationSpec = Motion.exit())
+    return enter togetherWith exit
+}
+
+/**
+ * Scale and fade swap for content that changes in place, such as a play icon
+ * becoming a pause icon.
+ */
+fun <S> AnimatedContentTransitionScope<S>.swapThrough(): ContentTransform {
+    val enter = fadeIn(animationSpec = Motion.enter()) +
+        scaleIn(initialScale = 0.9f, animationSpec = Motion.enter())
+    val exit = fadeOut(animationSpec = Motion.exit()) +
+        scaleOut(targetScale = 0.9f, animationSpec = Motion.exit())
+    return enter togetherWith exit
+}
+
+/**
+ * Runs the enter and exit of a dialog's content with the shared motion specs.
+ * [content] receives the animated modifier for the dialog surface and a
+ * [close] function that plays the exit before running its callback, so a
+ * dialog is never removed mid-animation.
+ */
+@Composable
+fun AnimatedDialog(
+    content: @Composable (modifier: Modifier, close: (after: () -> Unit) -> Unit) -> Unit,
+) {
+    val scale = remember { Animatable(0.92f) }
+    val alpha = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var closing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        coroutineScope {
+            launch { scale.animateTo(1f, Motion.enter()) }
+            launch { alpha.animateTo(1f, Motion.enter()) }
+        }
+    }
+    val close: (after: () -> Unit) -> Unit = { after ->
+        if (!closing) {
+            closing = true
+            scope.launch {
+                coroutineScope {
+                    launch { scale.animateTo(0.94f, Motion.exit()) }
+                    launch { alpha.animateTo(0f, Motion.exit()) }
+                }
+                after()
+            }
+        }
+    }
+    content(
+        Modifier.graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+            this.alpha = alpha.value
+        },
+        close,
+    )
+}
+
+/**
+ * Fades and lifts sheet content in as the sheet settles into place. The sheet
+ * itself already slides; this only softens the moment its content appears.
+ */
+@Composable
+fun Modifier.sheetEnter(): Modifier {
+    val alpha = remember { Animatable(0f) }
+    val lift = remember { Animatable(12f) }
+    LaunchedEffect(Unit) {
+        coroutineScope {
+            launch { alpha.animateTo(1f, Motion.enter()) }
+            launch { lift.animateTo(0f, Motion.enter()) }
+        }
+    }
+    return graphicsLayer {
+        this.alpha = alpha.value
+        translationY = lift.value
+    }
 }
 
 /**

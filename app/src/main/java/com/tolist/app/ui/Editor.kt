@@ -80,6 +80,7 @@ fun TaskEditorScreen(
     onOpenFocus: (Long, String) -> Unit,
 ) {
     val context = LocalContext.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val categories by repo.categories.collectAsState(initial = emptyList())
 
@@ -291,13 +292,17 @@ fun TaskEditorScreen(
                             )
                         }
                     }
-                    TextButton(onClick = { starred = !starred }) {
-                        androidx.compose.material3.Icon(
-                            imageVector = if (starred) ToIcons.StarFilled else ToIcons.Star,
+                    TextButton(onClick = {
+                        starred = !starred
+                        haptic.performHapticFeedback(
+                            androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                        )
+                    }) {
+                        AnimatedStar(
+                            starred = starred,
                             contentDescription = stringResource(
                                 if (starred) R.string.content_unstar_task else R.string.content_star_task,
                             ),
-                            tint = if (starred) priorityColor(2) else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -457,40 +462,56 @@ fun TaskEditorScreen(
                         )
                     }
                 }
-                if (repeatType != "NONE" && repeatType != "CUSTOM") {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    ) {
-                        Text(stringResource(R.string.field_every))
-                        Spacer(modifier = Modifier.width(10.dp))
-                        OutlinedButton(onClick = { repeatInterval = (repeatInterval - 1).coerceAtLeast(1) }) { Text("-") }
-                        Text(
-                            text = repeatInterval.toString(),
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        OutlinedButton(onClick = { repeatInterval = (repeatInterval + 1).coerceAtMost(30) }) { Text("+") }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = repeatType != "NONE" && repeatType != "CUSTOM",
+                    enter = androidx.compose.animation.expandVertically(animationSpec = Motion.enter()) +
+                        androidx.compose.animation.fadeIn(animationSpec = Motion.enter()),
+                    exit = androidx.compose.animation.shrinkVertically(animationSpec = Motion.exit()) +
+                        androidx.compose.animation.fadeOut(animationSpec = Motion.exit()),
+                ) {
+                    Column {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        ) {
+                            Text(stringResource(R.string.field_every))
+                            Spacer(modifier = Modifier.width(10.dp))
+                            OutlinedButton(onClick = { repeatInterval = (repeatInterval - 1).coerceAtLeast(1) }) { Text("-") }
+                            Text(
+                                text = repeatInterval.toString(),
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            OutlinedButton(onClick = { repeatInterval = (repeatInterval + 1).coerceAtMost(30) }) { Text("+") }
+                        }
                     }
                 }
-                if (repeatType == "CUSTOM") {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                        DayOfWeek.entries.forEachIndexed { index, day ->
-                            if (index > 0) Spacer(modifier = Modifier.width(8.dp))
-                            val bit = weekdayBit(day)
-                            AppChip(
-                                text = weekdayShort(day),
-                                selected = repeatWeekdays and bit != 0,
-                                onClick = {
-                                    repeatWeekdays = if (repeatWeekdays and bit != 0) {
-                                        repeatWeekdays and bit.inv()
-                                    } else {
-                                        repeatWeekdays or bit
-                                    }
-                                },
-                            )
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = repeatType == "CUSTOM",
+                    enter = androidx.compose.animation.expandVertically(animationSpec = Motion.enter()) +
+                        androidx.compose.animation.fadeIn(animationSpec = Motion.enter()),
+                    exit = androidx.compose.animation.shrinkVertically(animationSpec = Motion.exit()) +
+                        androidx.compose.animation.fadeOut(animationSpec = Motion.exit()),
+                ) {
+                    Column {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            DayOfWeek.entries.forEachIndexed { index, day ->
+                                if (index > 0) Spacer(modifier = Modifier.width(8.dp))
+                                val bit = weekdayBit(day)
+                                AppChip(
+                                    text = weekdayShort(day),
+                                    selected = repeatWeekdays and bit != 0,
+                                    onClick = {
+                                        repeatWeekdays = if (repeatWeekdays and bit != 0) {
+                                            repeatWeekdays and bit.inv()
+                                        } else {
+                                            repeatWeekdays or bit
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 }
