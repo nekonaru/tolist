@@ -375,12 +375,16 @@ private fun HabitWeekRow(
                 animationSpec = Motion.BouncySpring,
                 label = "habitDayCheck",
             )
+            val interaction = remember { MutableInteractionSource() }
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(12.dp))
+                    .pressScale(interaction, pressedScale = 0.9f)
                     .toggleable(
                         value = done,
+                        interactionSource = interaction,
+                        indication = null,
                         role = Role.Checkbox,
                         onValueChange = {
                             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
@@ -826,97 +830,102 @@ private fun HabitEditDialog(repo: ToListRepository, habit: HabitEntity?, onDismi
     var color by remember(habit?.id) { mutableLongStateOf(habit?.colorHex ?: paletteColors[0]) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (habit == null) R.string.new_habit else R.string.edit_habit)) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.habit_name_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                Text(stringResource(R.string.habit_target), style = MaterialTheme.typography.labelLarge)
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    (1..7).forEachIndexed { index, value ->
-                        if (index > 0) Spacer(modifier = Modifier.width(8.dp))
-                        AppChip(
-                            text = value.toString(),
-                            selected = target == value,
-                            onClick = { target = value },
-                        )
+    AnimatedDialog { dialogModifier, close ->
+        AlertDialog(
+            modifier = dialogModifier,
+            onDismissRequest = { close(onDismiss) },
+            title = { Text(stringResource(if (habit == null) R.string.new_habit else R.string.edit_habit)) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(stringResource(R.string.habit_name_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(stringResource(R.string.habit_target), style = MaterialTheme.typography.labelLarge)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        (1..7).forEachIndexed { index, value ->
+                            if (index > 0) Spacer(modifier = Modifier.width(8.dp))
+                            AppChip(
+                                text = value.toString(),
+                                selected = target == value,
+                                onClick = { target = value },
+                            )
+                        }
                     }
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-                Text(stringResource(R.string.category_color_label), style = MaterialTheme.typography.labelLarge)
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    paletteColors.forEachIndexed { index, colorValue ->
-                        if (index > 0) Spacer(modifier = Modifier.width(4.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .clickable { color = colorValue },
-                            contentAlignment = Alignment.Center,
-                        ) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(stringResource(R.string.category_color_label), style = MaterialTheme.typography.labelLarge)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        paletteColors.forEachIndexed { index, colorValue ->
+                            if (index > 0) Spacer(modifier = Modifier.width(4.dp))
                             Box(
                                 modifier = Modifier
-                                    .size(30.dp)
+                                    .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(colorValue.toComposeColor()),
+                                    .clickable { color = colorValue },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (color == colorValue) {
-                                    Icon(
-                                        imageVector = ToIcons.Check,
-                                        contentDescription = null,
-                                        tint = contentOn(colorValue.toComposeColor()),
-                                        modifier = Modifier.size(16.dp),
-                                    )
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .background(colorValue.toComposeColor()),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (color == colorValue) {
+                                        Icon(
+                                            imageVector = ToIcons.Check,
+                                            contentDescription = null,
+                                            tint = contentOn(colorValue.toComposeColor()),
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val clean = name.trim()
-                    if (clean.isNotEmpty()) {
-                        scope.launch {
-                            repo.saveHabit(
-                                HabitEntity(
-                                    id = habit?.id ?: 0,
-                                    name = clean,
-                                    colorHex = color,
-                                    targetPerWeek = target,
-                                    createdAtEpochMs = habit?.createdAtEpochMs ?: 0,
-                                ),
-                            )
-                            onDismiss()
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val clean = name.trim()
+                        if (clean.isNotEmpty()) {
+                            close {
+                                scope.launch {
+                                    repo.saveHabit(
+                                        HabitEntity(
+                                            id = habit?.id ?: 0,
+                                            name = clean,
+                                            colorHex = color,
+                                            targetPerWeek = target,
+                                            createdAtEpochMs = habit?.createdAtEpochMs ?: 0,
+                                        ),
+                                    )
+                                    onDismiss()
+                                }
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.save_word)) }
+            },
+            dismissButton = {
+                Row {
+                    if (habit != null) {
+                        TextButton(onClick = { confirmDelete = true }) {
+                            Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
                         }
                     }
-                },
-            ) { Text(stringResource(R.string.save_word)) }
-        },
-        dismissButton = {
-            Row {
-                if (habit != null) {
-                    TextButton(onClick = { confirmDelete = true }) {
-                        Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
-                    }
+                    TextButton(onClick = { close(onDismiss) }) { Text(stringResource(R.string.cancel_word)) }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_word)) }
-            }
-        },
-    )
+            },
+        )
+    }
     if (confirmDelete && habit != null) {
         ConfirmDialog(
             title = stringResource(R.string.delete_habit_confirm_title),

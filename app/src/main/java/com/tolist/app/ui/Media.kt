@@ -120,29 +120,31 @@ fun saveCroppedBitmap(context: Context, bitmap: Bitmap): String? {
 
 @Composable
 fun VideoPlayerDialog(path: String, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(16.dp)) {
-            Column {
-                AndroidView(
-                    factory = { context ->
-                        VideoView(context).apply {
-                            setVideoPath(path)
-                            setOnPreparedListener { prepared ->
-                                prepared.isLooping = false
-                                start()
+    AnimatedDialog { dialogModifier, close ->
+        Dialog(onDismissRequest = { close(onDismiss) }) {
+            Surface(modifier = dialogModifier, shape = RoundedCornerShape(16.dp)) {
+                Column {
+                    AndroidView(
+                        factory = { context ->
+                            VideoView(context).apply {
+                                setVideoPath(path)
+                                setOnPreparedListener { prepared ->
+                                    prepared.isLooping = false
+                                    start()
+                                }
                             }
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(260.dp),
-                )
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .align(Alignment.End)
-                        .padding(8.dp),
-                ) { Text(stringResource(R.string.done_word)) }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(260.dp),
+                    )
+                    TextButton(
+                        onClick = { close(onDismiss) },
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .padding(8.dp),
+                    ) { Text(stringResource(R.string.done_word)) }
+                }
             }
         }
     }
@@ -173,86 +175,91 @@ fun CropDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                Text(text = stringResource(R.string.crop_title), style = MaterialTheme.typography.titleLarge)
-                Spacer(modifier = Modifier.height(12.dp))
-                val loaded = bitmap
-                if (loaded == null) {
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                        Text(
-                            text = stringResource(if (failed) R.string.crop_failed else R.string.app_name),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+    AnimatedDialog { dialogModifier, close ->
+        Dialog(
+            onDismissRequest = { close(onDismiss) },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxSize().padding(16.dp).then(dialogModifier)) {
+                    Text(text = stringResource(R.string.crop_title), style = MaterialTheme.typography.titleLarge)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    val loaded = bitmap
+                    if (loaded == null) {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            Text(
+                                text = stringResource(if (failed) R.string.crop_failed else R.string.app_name),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                        ) {
+                            CropCanvas(
+                                bitmap = loaded,
+                                crop = crop ?: Rect(0f, 0f, loaded.width.toFloat(), loaded.height.toFloat()),
+                                aspect = aspect,
+                                onCropChange = { updated, aspectValue ->
+                                    if (aspectValue > 0f) {
+                                        crop = constrainAspect(updated, aspectValue, loaded.width.toFloat(), loaded.height.toFloat())
+                                    } else {
+                                        crop = updated
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                    ) {
-                        CropCanvas(
-                            bitmap = loaded,
-                            crop = crop ?: Rect(0f, 0f, loaded.width.toFloat(), loaded.height.toFloat()),
-                            aspect = aspect,
-                            onCropChange = { updated, aspectValue ->
-                                if (aspectValue > 0f) {
-                                    crop = constrainAspect(updated, aspectValue, loaded.width.toFloat(), loaded.height.toFloat())
-                                } else {
-                                    crop = updated
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        listOf(
+                            0f to R.string.crop_free,
+                            1f to R.string.crop_square,
+                            4f / 3f to R.string.crop_landscape,
+                            16f / 9f to R.string.crop_wide,
+                        ).forEachIndexed { index, (value, labelRes) ->
+                            if (index > 0) Spacer(modifier = Modifier.width(8.dp))
+                            AppChip(
+                                text = stringResource(labelRes),
+                                selected = aspect == value,
+                                onClick = {
+                                    aspect = value
+                                    val current = bitmap
+                                    if (current != null) {
+                                        crop = centeredRect(current.width.toFloat(), current.height.toFloat(), value)
+                                    }
+                                },
+                            )
+                        }
                     }
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    listOf(
-                        0f to R.string.crop_free,
-                        1f to R.string.crop_square,
-                        4f / 3f to R.string.crop_landscape,
-                        16f / 9f to R.string.crop_wide,
-                    ).forEachIndexed { index, (value, labelRes) ->
-                        if (index > 0) Spacer(modifier = Modifier.width(8.dp))
-                        AppChip(
-                            text = stringResource(labelRes),
-                            selected = aspect == value,
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { close(onDismiss) }) { Text(stringResource(R.string.cancel_word)) }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        OutlinedButton(onClick = { close(onUseOriginal) }) { Text(stringResource(R.string.crop_use_original)) }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Button(
+                            enabled = bitmap != null && crop != null,
                             onClick = {
-                                aspect = value
-                                val current = bitmap
-                                if (current != null) {
-                                    crop = centeredRect(current.width.toFloat(), current.height.toFloat(), value)
+                                val current = bitmap ?: return@Button
+                                val rect = crop ?: return@Button
+                                val left = rect.left.roundToInt().coerceIn(0, current.width - 1)
+                                val top = rect.top.roundToInt().coerceIn(0, current.height - 1)
+                                val right = rect.right.roundToInt().coerceIn(left + 1, current.width)
+                                val bottom = rect.bottom.roundToInt().coerceIn(top + 1, current.height)
+                                val cropped = Bitmap.createBitmap(current, left, top, right - left, bottom - top)
+                                val saved = saveCroppedBitmap(context, cropped)
+                                if (saved != null) {
+                                    close { onCropped(saved) }
+                                } else {
+                                    failed = true
                                 }
                             },
-                        )
+                        ) { Text(stringResource(R.string.crop_apply)) }
                     }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_word)) }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    OutlinedButton(onClick = onUseOriginal) { Text(stringResource(R.string.crop_use_original)) }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Button(
-                        enabled = bitmap != null && crop != null,
-                        onClick = {
-                            val current = bitmap ?: return@Button
-                            val rect = crop ?: return@Button
-                            val left = rect.left.roundToInt().coerceIn(0, current.width - 1)
-                            val top = rect.top.roundToInt().coerceIn(0, current.height - 1)
-                            val right = rect.right.roundToInt().coerceIn(left + 1, current.width)
-                            val bottom = rect.bottom.roundToInt().coerceIn(top + 1, current.height)
-                            val cropped = Bitmap.createBitmap(current, left, top, right - left, bottom - top)
-                            val saved = saveCroppedBitmap(context, cropped)
-                            if (saved != null) {
-                                onCropped(saved)
-                            } else {
-                                failed = true
-                            }
-                        },
-                    ) { Text(stringResource(R.string.crop_apply)) }
                 }
             }
         }

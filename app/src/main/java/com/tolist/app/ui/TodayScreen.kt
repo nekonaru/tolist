@@ -136,6 +136,7 @@ private fun TaskContextSheet(
     ) {
         Column(
             modifier = Modifier
+                .sheetEnter()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
         ) {
@@ -783,6 +784,7 @@ private fun QuickAddSheet(
     ) {
         Column(
             modifier = Modifier
+                .sheetEnter()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
         ) {
@@ -817,10 +819,10 @@ private fun QuickAddSheet(
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
                     ) {
-                        AppChip(formatDate(LocalDate.ofEpochDay(preview.dateEpochDay)), false, {})
+                        AppChip(formatDate(LocalDate.ofEpochDay(preview.dateEpochDay)), false, {}, withHaptic = false)
                         if (preview.timeMinutes >= 0) {
                             Spacer(modifier = Modifier.width(8.dp))
-                            AppChip(formatTimeMinutes(preview.timeMinutes), false, {})
+                            AppChip(formatTimeMinutes(preview.timeMinutes), false, {}, withHaptic = false)
                         }
                         if (preview.categoryName.isNotBlank()) {
                             Spacer(modifier = Modifier.width(8.dp))
@@ -829,15 +831,16 @@ private fun QuickAddSheet(
                                 selected = false,
                                 onClick = {},
                                 dotColor = matchedCategory?.colorHex?.toComposeColor() ?: MaterialTheme.colorScheme.primary,
+                                withHaptic = false,
                             )
                         }
                         if (preview.priority > 1) {
                             Spacer(modifier = Modifier.width(8.dp))
-                            AppChip(priorityLabel(preview.priority), false, {}, dotColor = priorityColor(preview.priority))
+                            AppChip(priorityLabel(preview.priority), false, {}, dotColor = priorityColor(preview.priority), withHaptic = false)
                         }
                         if (preview.repeatType != "NONE") {
                             Spacer(modifier = Modifier.width(8.dp))
-                            AppChip(repeatLabel(preview.repeatType, preview.repeatWeekdays), false, {})
+                            AppChip(repeatLabel(preview.repeatType, preview.repeatWeekdays), false, {}, withHaptic = false)
                         }
                     }
                     if (reminderInPast) {

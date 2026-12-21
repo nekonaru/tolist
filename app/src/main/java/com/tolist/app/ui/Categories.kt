@@ -122,71 +122,76 @@ private fun CategoryEditDialog(
     var color by remember(category?.id) { mutableLongStateOf(category?.colorHex ?: paletteColors[0]) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (category == null) R.string.new_category else R.string.edit_category)) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.category_name_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                Text(stringResource(R.string.category_color_label), style = MaterialTheme.typography.labelLarge)
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    paletteColors.forEachIndexed { index, colorValue ->
-                        if (index > 0) Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(colorValue.toComposeColor())
-                                .border(
-                                    if (color == colorValue) 3.dp else 0.dp,
-                                    MaterialTheme.colorScheme.onSurface,
-                                    CircleShape,
-                                )
-                                .clickable { color = colorValue },
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val clean = name.trim()
-                    if (clean.isNotEmpty()) {
-                        scope.launch {
-                            repo.saveCategory(
-                                CategoryEntity(
-                                    id = category?.id ?: 0,
-                                    name = clean,
-                                    colorHex = color,
-                                    sortOrder = category?.sortOrder ?: sortOrder,
-                                ),
+    AnimatedDialog { dialogModifier, close ->
+        AlertDialog(
+            modifier = dialogModifier,
+            onDismissRequest = { close(onDismiss) },
+            title = { Text(stringResource(if (category == null) R.string.new_category else R.string.edit_category)) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(stringResource(R.string.category_name_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(stringResource(R.string.category_color_label), style = MaterialTheme.typography.labelLarge)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        paletteColors.forEachIndexed { index, colorValue ->
+                            if (index > 0) Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(colorValue.toComposeColor())
+                                    .border(
+                                        if (color == colorValue) 3.dp else 0.dp,
+                                        MaterialTheme.colorScheme.onSurface,
+                                        CircleShape,
+                                    )
+                                    .clickable { color = colorValue },
                             )
-                            onDismiss()
                         }
                     }
-                },
-            ) { Text(stringResource(R.string.save_word)) }
-        },
-        dismissButton = {
-            Row {
-                if (category != null) {
-                    TextButton(onClick = { confirmDelete = true }) {
-                        Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
-                    }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_word)) }
-            }
-        },
-    )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val clean = name.trim()
+                        if (clean.isNotEmpty()) {
+                            close {
+                                scope.launch {
+                                    repo.saveCategory(
+                                        CategoryEntity(
+                                            id = category?.id ?: 0,
+                                            name = clean,
+                                            colorHex = color,
+                                            sortOrder = category?.sortOrder ?: sortOrder,
+                                        ),
+                                    )
+                                    onDismiss()
+                                }
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.save_word)) }
+            },
+            dismissButton = {
+                Row {
+                    if (category != null) {
+                        TextButton(onClick = { confirmDelete = true }) {
+                            Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    TextButton(onClick = { close(onDismiss) }) { Text(stringResource(R.string.cancel_word)) }
+                }
+            },
+        )
+    }
     if (confirmDelete && category != null) {
         ConfirmDialog(
             title = stringResource(R.string.delete_category_confirm_title),

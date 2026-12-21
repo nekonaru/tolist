@@ -70,7 +70,20 @@ private const val RELOCK_GRACE_MS = 60_000L
 
 enum class MainTab { TODAY, CALENDAR, HABITS, FOCUS, MORE }
 
-private enum class MoreDest { ROOT, SEARCH, TEMPLATES, TEMPLATE_EDIT, NOTES, NOTE_EDIT, PERFECT_DAY, CATEGORIES, THEMES, SETTINGS, GALLERY, TODAY_REVIEW }
+private enum class MoreDest(val depth: Int) {
+    ROOT(0),
+    SEARCH(1),
+    TEMPLATES(1),
+    TEMPLATE_EDIT(2),
+    NOTES(1),
+    NOTE_EDIT(2),
+    PERFECT_DAY(1),
+    CATEGORIES(1),
+    THEMES(1),
+    SETTINGS(1),
+    GALLERY(1),
+    TODAY_REVIEW(1),
+}
 
 @Composable
 fun ToListApp(
@@ -380,85 +393,93 @@ private fun ToListAppContent(
                     enabled = moreDest != MoreDest.ROOT,
                     onBack = closeTop,
                 ) {
-                    when (moreDest) {
-                        MoreDest.ROOT -> MoreScreen(
-                            onOpenSearch = { moreDest = MoreDest.SEARCH },
-                            onOpenTemplates = { moreDest = MoreDest.TEMPLATES },
-                            onOpenNotes = { moreDest = MoreDest.NOTES },
-                            onOpenPerfectDay = { moreDest = MoreDest.PERFECT_DAY },
-                            onOpenCategories = { moreDest = MoreDest.CATEGORIES },
-                            onOpenThemes = { moreDest = MoreDest.THEMES },
-                            onOpenSettings = { moreDest = MoreDest.SETTINGS },
-                            onOpenSmart = { smartOpen = true },
-                            onOpenGallery = { moreDest = MoreDest.GALLERY },
-                            onOpenTodayReview = { moreDest = MoreDest.TODAY_REVIEW },
-                        )
-                        MoreDest.SEARCH -> GlobalSearchScreen(
-                            repo = repo,
-                            onOpenTask = ::openTask,
-                            onOpenNote = { noteId ->
-                                moreNoteId = noteId
-                                moreDest = MoreDest.NOTE_EDIT
-                            },
-                            onOpenTemplate = { templateId ->
-                                moreTemplateId = templateId
-                                moreDest = MoreDest.TEMPLATE_EDIT
-                            },
-                            onBack = { moreDest = MoreDest.ROOT },
-                        )
-                        MoreDest.GALLERY -> GalleryScreen(
-                            repo = repo,
-                            onBack = { moreDest = MoreDest.ROOT },
-                        )
-                        MoreDest.TODAY_REVIEW -> TodayReviewScreen(
-                            repo = repo,
-                            onOpenTask = ::openTask,
-                            onBack = { moreDest = MoreDest.ROOT },
-                        )
-                        MoreDest.TEMPLATES -> TemplatesScreen(
-                            repo = repo,
-                            onOpenEditor = { templateId ->
-                                moreTemplateId = templateId
-                                moreDest = MoreDest.TEMPLATE_EDIT
-                            },
-                            onApply = { template ->
-                                appScope.launch {
-                                    val newId = repo.taskFromTemplate(template, LocalDate.now())
-                                    openTask(newId)
-                                }
-                            },
-                        )
-                        MoreDest.TEMPLATE_EDIT -> TemplateEditorScreen(
-                            repo = repo,
-                            templateId = moreTemplateId,
-                            onBack = { moreDest = MoreDest.TEMPLATES },
-                        )
-                        MoreDest.NOTES -> NotesScreen(
-                            repo = repo,
-                            onOpenNote = { noteId ->
-                                moreNoteId = noteId
-                                moreDest = MoreDest.NOTE_EDIT
-                            },
-                        )
-                        MoreDest.NOTE_EDIT -> NoteEditorScreen(
-                            repo = repo,
-                            noteId = moreNoteId,
-                            onBack = { moreDest = MoreDest.NOTES },
-                        )
-                        MoreDest.PERFECT_DAY -> PerfectDayScreen(repo = repo)
-                        MoreDest.CATEGORIES -> CategoriesScreen(repo = repo)
-                        MoreDest.THEMES -> ThemesScreen(
-                            repo = repo,
-                            settings = settings,
-                            onBack = { moreDest = MoreDest.ROOT },
-                        )
-                        MoreDest.SETTINGS -> SettingsScreen(
-                            repo = repo,
-                            settings = settings,
-                            onBack = { moreDest = MoreDest.ROOT },
-                            onOpenThemes = { moreDest = MoreDest.THEMES },
-                            onPinChanged = { unlocked = true },
-                        )
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = moreDest,
+                        transitionSpec = {
+                            pushThrough(forward = targetState.depth >= initialState.depth)
+                        },
+                        label = "moreDest",
+                    ) { dest ->
+                        when (dest) {
+                            MoreDest.ROOT -> MoreScreen(
+                                onOpenSearch = { moreDest = MoreDest.SEARCH },
+                                onOpenTemplates = { moreDest = MoreDest.TEMPLATES },
+                                onOpenNotes = { moreDest = MoreDest.NOTES },
+                                onOpenPerfectDay = { moreDest = MoreDest.PERFECT_DAY },
+                                onOpenCategories = { moreDest = MoreDest.CATEGORIES },
+                                onOpenThemes = { moreDest = MoreDest.THEMES },
+                                onOpenSettings = { moreDest = MoreDest.SETTINGS },
+                                onOpenSmart = { smartOpen = true },
+                                onOpenGallery = { moreDest = MoreDest.GALLERY },
+                                onOpenTodayReview = { moreDest = MoreDest.TODAY_REVIEW },
+                            )
+                            MoreDest.SEARCH -> GlobalSearchScreen(
+                                repo = repo,
+                                onOpenTask = ::openTask,
+                                onOpenNote = { noteId ->
+                                    moreNoteId = noteId
+                                    moreDest = MoreDest.NOTE_EDIT
+                                },
+                                onOpenTemplate = { templateId ->
+                                    moreTemplateId = templateId
+                                    moreDest = MoreDest.TEMPLATE_EDIT
+                                },
+                                onBack = { moreDest = MoreDest.ROOT },
+                            )
+                            MoreDest.GALLERY -> GalleryScreen(
+                                repo = repo,
+                                onBack = { moreDest = MoreDest.ROOT },
+                            )
+                            MoreDest.TODAY_REVIEW -> TodayReviewScreen(
+                                repo = repo,
+                                onOpenTask = ::openTask,
+                                onBack = { moreDest = MoreDest.ROOT },
+                            )
+                            MoreDest.TEMPLATES -> TemplatesScreen(
+                                repo = repo,
+                                onOpenEditor = { templateId ->
+                                    moreTemplateId = templateId
+                                    moreDest = MoreDest.TEMPLATE_EDIT
+                                },
+                                onApply = { template ->
+                                    appScope.launch {
+                                        val newId = repo.taskFromTemplate(template, LocalDate.now())
+                                        openTask(newId)
+                                    }
+                                },
+                            )
+                            MoreDest.TEMPLATE_EDIT -> TemplateEditorScreen(
+                                repo = repo,
+                                templateId = moreTemplateId,
+                                onBack = { moreDest = MoreDest.TEMPLATES },
+                            )
+                            MoreDest.NOTES -> NotesScreen(
+                                repo = repo,
+                                onOpenNote = { noteId ->
+                                    moreNoteId = noteId
+                                    moreDest = MoreDest.NOTE_EDIT
+                                },
+                            )
+                            MoreDest.NOTE_EDIT -> NoteEditorScreen(
+                                repo = repo,
+                                noteId = moreNoteId,
+                                onBack = { moreDest = MoreDest.NOTES },
+                            )
+                            MoreDest.PERFECT_DAY -> PerfectDayScreen(repo = repo)
+                            MoreDest.CATEGORIES -> CategoriesScreen(repo = repo)
+                            MoreDest.THEMES -> ThemesScreen(
+                                repo = repo,
+                                settings = settings,
+                                onBack = { moreDest = MoreDest.ROOT },
+                            )
+                            MoreDest.SETTINGS -> SettingsScreen(
+                                repo = repo,
+                                settings = settings,
+                                onBack = { moreDest = MoreDest.ROOT },
+                                onOpenThemes = { moreDest = MoreDest.THEMES },
+                                onPinChanged = { unlocked = true },
+                            )
+                        }
                     }
                 }
             }

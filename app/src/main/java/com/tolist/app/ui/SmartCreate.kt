@@ -228,76 +228,81 @@ private fun SmartScanDialog(onDismiss: () -> Unit, onText: (String) -> Unit) {
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.smart_scan_title)) },
-        text = {
-            Column {
-                val path = imagePath
-                if (path != null) {
-                    var bitmap by remember(path) { mutableStateOf<Bitmap?>(null) }
-                    LaunchedEffect(path) {
-                        bitmap = withContext(Dispatchers.IO) { decodeSampledFile(path, 900) }
+    AnimatedDialog { dialogModifier, close ->
+        AlertDialog(
+            modifier = dialogModifier,
+            onDismissRequest = { close(onDismiss) },
+            title = { Text(stringResource(R.string.smart_scan_title)) },
+            text = {
+                Column {
+                    val path = imagePath
+                    if (path != null) {
+                        var bitmap by remember(path) { mutableStateOf<Bitmap?>(null) }
+                        LaunchedEffect(path) {
+                            bitmap = withContext(Dispatchers.IO) { decodeSampledFile(path, 900) }
+                        }
+                        val shown = bitmap
+                        if (shown != null) {
+                            Image(
+                                bitmap = shown.asImageBitmap(),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(160.dp)
+                                    .clip(RoundedCornerShape(12.dp)),
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
                     }
-                    val shown = bitmap
-                    if (shown != null) {
-                        Image(
-                            bitmap = shown.asImageBitmap(),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(160.dp)
-                                .clip(RoundedCornerShape(12.dp)),
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                    Row {
+                        OutlinedButton(onClick = { pickLauncher.launch(arrayOf("image/*")) }) {
+                            Text(stringResource(R.string.scan_pick_image))
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        OutlinedButton(onClick = {
+                            val dir = File(context.cacheDir, "scans").apply { mkdirs() }
+                            val file = File(dir, "scan-${System.currentTimeMillis()}.jpg")
+                            cameraTarget = file.absolutePath
+                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                context,
+                                "com.tolist.app.fileprovider",
+                                file,
+                            )
+                            cameraLauncher.launch(uri)
+                        }) { Text(stringResource(R.string.scan_camera)) }
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { runOcr() },
+                        enabled = imagePath != null && !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(if (busy) R.string.scan_reading else R.string.scan_read_text)) }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = recognized,
+                        onValueChange = { recognized = it },
+                        placeholder = { Text(stringResource(R.string.scan_result_hint)) },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
-                Row {
-                    OutlinedButton(onClick = { pickLauncher.launch(arrayOf("image/*")) }) {
-                        Text(stringResource(R.string.scan_pick_image))
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    OutlinedButton(onClick = {
-                        val dir = File(context.cacheDir, "scans").apply { mkdirs() }
-                        val file = File(dir, "scan-${System.currentTimeMillis()}.jpg")
-                        cameraTarget = file.absolutePath
-                        val uri = androidx.core.content.FileProvider.getUriForFile(
-                            context,
-                            "com.tolist.app.fileprovider",
-                            file,
-                        )
-                        cameraLauncher.launch(uri)
-                    }) { Text(stringResource(R.string.scan_camera)) }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = { runOcr() },
-                    enabled = imagePath != null && !busy,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(if (busy) R.string.scan_reading else R.string.scan_read_text)) }
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = recognized,
-                    onValueChange = { recognized = it },
-                    placeholder = { Text(stringResource(R.string.scan_result_hint)) },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onText(recognized)
-                    onDismiss()
-                },
-                enabled = recognized.isNotBlank(),
-            ) { Text(stringResource(R.string.scan_use)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_word)) }
-        },
-    )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        close {
+                            onText(recognized)
+                            onDismiss()
+                        }
+                    },
+                    enabled = recognized.isNotBlank(),
+                ) { Text(stringResource(R.string.scan_use)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { close(onDismiss) }) { Text(stringResource(R.string.cancel_word)) }
+            },
+        )
+    }
 }
 
 @Composable

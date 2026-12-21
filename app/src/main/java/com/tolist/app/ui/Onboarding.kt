@@ -50,12 +50,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
         Triple(R.string.onboard_title_2, R.string.onboard_body_2, "type"),
         Triple(R.string.onboard_title_3, R.string.onboard_body_3, "lock"),
     )
-    val current = pages[page]
-    val animatedPage by animateFloatAsState(
-        targetValue = page.toFloat(),
-        animationSpec = tween(Motion.Medium, easing = Motion.StandardEasing),
-        label = "onboardPage",
-    )
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     Column(
         modifier = Modifier
@@ -68,33 +63,48 @@ fun OnboardingScreen(onDone: () -> Unit) {
             TextButton(onClick = onDone) { Text(stringResource(R.string.onboard_skip)) }
         }
         Spacer(modifier = Modifier.height(24.dp))
-        Box(
+        androidx.compose.animation.AnimatedContent(
+            targetState = page,
+            transitionSpec = { pushThrough(forward = targetState >= initialState) },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            when (current.third) {
-                "check" -> CheckIllustration()
-                "type" -> TypeIllustration()
-                else -> LockIllustration()
+            label = "onboardPage",
+        ) { index ->
+            val shown = pages[index]
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when (shown.third) {
+                        "check" -> CheckIllustration()
+                        "type" -> TypeIllustration()
+                        else -> LockIllustration()
+                    }
+                }
+                Text(
+                    text = stringResource(shown.first),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = stringResource(shown.second),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
-        Text(
-            text = stringResource(current.first),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = stringResource(current.second),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
         Spacer(modifier = Modifier.height(24.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -125,6 +135,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
         Spacer(modifier = Modifier.height(20.dp))
         Button(
             onClick = {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                 if (page == pages.lastIndex) onDone() else page++
             },
             modifier = Modifier.fillMaxWidth(),
@@ -139,9 +150,6 @@ fun OnboardingScreen(onDone: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
         )
-        // Keeps the animated page value referenced so the transition ticks.
-        @Suppress("UNUSED_EXPRESSION")
-        animatedPage
     }
 }
 

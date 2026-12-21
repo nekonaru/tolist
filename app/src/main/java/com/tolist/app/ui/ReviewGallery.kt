@@ -220,30 +220,34 @@ fun GalleryScreen(repo: ToListRepository, onBack: () -> Unit) {
         }
     }
     selectedImage?.let { item ->
-        Dialog(
-            onDismissRequest = { selectedImage = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            Surface(modifier = Modifier.fillMaxSize()) {
-                Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(R.string.gallery_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = { selectedImage = null }) { Text(stringResource(R.string.done_word)) }
-                    }
-                    val bitmap = rememberBitmap(item.path, 1600)
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        if (bitmap != null) {
-                            Image(
-                                bitmap = bitmap.asImageBitmap(),
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
+        AnimatedDialog { dialogModifier, close ->
+            Dialog(
+                onDismissRequest = { close { selectedImage = null } },
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+            ) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.fillMaxSize().padding(12.dp).then(dialogModifier)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(R.string.gallery_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.weight(1f),
                             )
-                        } else {
-                            Text(stringResource(R.string.crop_failed))
+                            TextButton(onClick = { close { selectedImage = null } }) {
+                                Text(stringResource(R.string.done_word))
+                            }
+                        }
+                        val bitmap = rememberBitmap(item.path, 1600)
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (bitmap != null) {
+                                Image(
+                                    bitmap = bitmap.asImageBitmap(),
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
+                                )
+                            } else {
+                                Text(stringResource(R.string.crop_failed))
+                            }
                         }
                     }
                 }

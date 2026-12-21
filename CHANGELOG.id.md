@@ -2,6 +2,22 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.21.0
+
+Polesan gerak dan detail kecil: dialog dan layar bergerak dengan satu ritme, dan aksi kecil memberi balasan.
+
+### Peningkatan
+
+- **Gerak dialog.** Setiap dialog (konfirmasi, pemilih, editor, penampil foto, video dan potong) masuk dengan skala dan pudar bersama lalu keluar lebih singkat, jadi penutupan tidak pernah menyentak.
+- **Gerak lembar.** Tambah cepat dan lembar konteks tugas memudar dan terangkat saat lembar menetap.
+- **Layar Lainnya.** Membuka tujuan di menu Lainnya menggeser dan memudarkan layar baru sesuai arah, dan kembali membaliknya.
+- **Bagian editor.** Baris interval ulang dan hari khusus mengembang dan mengempis alih-alih muncul sekaligus.
+- **Interaksi kecil.** Chip terpilih menetap sedikit ke depan, bintang memantul saat diubah, sel hari kebiasaan menekan, dan kontrol putar dan jeda fokus berganti dengan skala dan pudar.
+- **Onboarding.** Halaman bergeser dan memudar ke satu arah saat berpindah intro, dan tanda splash mendahului tulisan namanya.
+- **Getaran.** Chip, bintang, onboarding dan kontrol fokus kini memberi ketukan ringan yang sama dengan bilah tab, di samping ketukan centang dan geser yang sudah ada.
+- **Pratinjau widget.** Setiap entri widget di pemilih menampilkan tata letak aslinya di Android 12 ke atas, bukan hanya ikon aplikasi.
+- **Gerak dikurangi.** Setiap transisi baru mengikuti skala animasi sistem, jadi Hapus animasi tetap memotongnya menjadi perubahan instan.
+
 ## v2.20.1
 
 Tiga perbaikan kecil: pengingat yang tidak lagi hilang, cara menghapus tugas selesai, dan satu tangkapan layar tambahan.
