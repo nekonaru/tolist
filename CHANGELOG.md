@@ -2,6 +2,19 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.20.1
+
+Three small fixes: a reminder that no longer disappears, a way to clear finished tasks, and one more screenshot.
+
+### Bug fixes
+
+- **Quick add reminder.** A reminder parsed from typed text whose trigger time is already in the past now shows a warning in the sheet and is not saved, so the task is added without a silently dropped alarm.
+
+### Improvements
+
+- **Clear completed.** The Completed segment has a Delete completed tasks action with a confirmation, and its own empty state.
+- **README.** The More screen joins the screenshot gallery.
+
 ## v2.20.0
 
 The polish from the Today screen now reaches habits, focus, calendar, settings and themes.

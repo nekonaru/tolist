@@ -59,6 +59,10 @@
 |--------|-------|
 | ![Habit tracker](assets/screenshots/habits.png) | ![Focus timer](assets/screenshots/focus.png) |
 
+| More | |
+|------|---|
+| ![More destinations](assets/screenshots/more.png) | |
+
 ---
 
 ## Features

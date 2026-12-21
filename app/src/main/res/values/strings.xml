@@ -89,6 +89,8 @@
     <string name="empty_today_body">Add your first task, or try Smart create and type naturally, like "Dentist tomorrow 9 am".</string>
     <string name="empty_segment_title">Nothing here yet</string>
     <string name="empty_segment_body">Tasks you add will show up in this list.</string>
+    <string name="empty_completed_title">Nothing completed yet</string>
+    <string name="empty_completed_body">Finished tasks land here, ready to review or clear all at once.</string>
     <string name="selected_count">%1$d selected</string>
     <string name="delete_selected_confirm_title">Delete selected tasks?</string>
     <string name="delete_selected_confirm_body">The selected tasks will be removed. You can undo right after.</string>

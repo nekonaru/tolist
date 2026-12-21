@@ -2,6 +2,19 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.20.1
+
+Tiga perbaikan kecil: pengingat yang tidak lagi hilang, cara menghapus tugas selesai, dan satu tangkapan layar tambahan.
+
+### Perbaikan bug
+
+- **Pengingat tambah cepat.** Pengingat hasil baca teks yang waktu picunya sudah lewat kini menampilkan peringatan di lembar dan tidak disimpan, jadi tugas tetap ditambahkan tanpa alarm yang diam-diam hilang.
+
+### Peningkatan
+
+- **Hapus selesai.** Segmen Selesai punya aksi Hapus tugas selesai dengan konfirmasi, dan keadaan kosongnya sendiri.
+- **README.** Layar Lainnya bergabung di galeri tangkapan layar.
+
 ## v2.20.0
 
 Polesan dari layar Today kini sampai ke kebiasaan, fokus, kalender, pengaturan dan tema.
