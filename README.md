@@ -158,7 +158,7 @@
 | **Snooze and complete** | Act on a reminder straight from its notification |
 | **Survives reboot** | Alarms are rescheduled after boot, time change or app update, and reminders missed while the device was off are delivered late |
 | **Your sounds** | Pick the alarm and notification ringtone, including silence, record your own alarm sound, and set the snooze duration |
-| **Calendar sync (optional)** | Timed tasks can also be written to your device calendar, off by default |
+| **Calendar sync (optional)** | Tasks can also be written to your device calendar, untimed ones as all-day events, with an optional calendar alert, off by default |
 
 ### Privacy, Look and Language
 
@@ -167,7 +167,7 @@
 | **Fully offline** | No internet permission at all |
 | **No account** | No login, no ads, no billing. Every feature and theme is free |
 | **PIN lock** | Optional 4 to 6 digit lock, hashed with PBKDF2, with attempt backoff, a confirmed reset path, and hidden previews while locked |
-| **Backup and restore** | Export everything as one ZIP file (JSON plus attachments), import it with full validation |
+| **Backup and restore** | Export your tasks, habits, notes and attachments as one ZIP file (JSON plus attachments), import it with full validation. Settings and the PIN stay out of a backup |
 | **8 themes plus custom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee and Mono, each in light and dark, or follow the system, plus a custom accent color, a fully custom theme you design yourself, and an AMOLED pure-black mode |
 | **English and Indonesian UI** | Switch language inside the app, English is the source language |
 | **Onboarding** | Three short intro pages on first launch, shown once |

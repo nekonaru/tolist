@@ -27,7 +27,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,7 +67,7 @@ fun TaskCard(
     modifier: Modifier = Modifier,
     dragHandle: Modifier? = null,
 ) {
-    val subtasks by repo.subtasksOf(task.id).collectAsState(initial = emptyList())
+    val subtasks by repo.subtasksOf(task.id).collectAsStateWithLifecycle(initialValue = emptyList())
     val doneSubs = subtasks.count { it.done }
     var expanded by remember { mutableStateOf(false) }
     val cardScope = rememberCoroutineScope()

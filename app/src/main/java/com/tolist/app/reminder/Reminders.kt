@@ -342,7 +342,7 @@ object NotifHelper {
         }
     }
 
-    fun showFocusFinished(context: Context, label: String, soundUris: Pair<String, String>) {
+    fun showFocusFinished(context: Context, label: String, soundUris: Pair<String, String>, pinSet: Boolean = false) {
         ensureChannels(context, soundUris.first, soundUris.second)
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -355,13 +355,17 @@ object NotifHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val title = context.getString(R.string.notif_focus_title)
+        // While a PIN is set the session label may be a task title, so the
+        // notification shows generic text and hides its content.
+        val body = if (pinSet) context.getString(R.string.notif_focus_hidden) else label.ifBlank { title }
         val notification = NotificationCompat.Builder(context, focusChannelId(soundUris.second))
             .setSmallIcon(R.drawable.ic_stat_tolist)
             .setContentTitle(title)
-            .setContentText(label.ifBlank { title })
-            .setStyle(NotificationCompat.BigTextStyle().bigText(label.ifBlank { title }))
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(if (pinSet) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(openPending)
             .setAutoCancel(true)
             .build()
@@ -407,7 +411,7 @@ class AlarmReceiver : BroadcastReceiver() {
                             completed = true,
                         )
                     }
-                    NotifHelper.showFocusFinished(context, label, sounds)
+                    NotifHelper.showFocusFinished(context, label, sounds, settings.pinHash.isNotBlank())
                 } else {
                     val taskId = intent.getLongExtra(ReminderIntents.EXTRA_TASK_ID, 0)
                     val task = repo.getTask(taskId)

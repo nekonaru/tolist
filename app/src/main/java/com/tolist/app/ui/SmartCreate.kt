@@ -26,7 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,8 +63,8 @@ fun SmartCreateScreen(
     var text by remember { mutableStateOf("") }
     var parsed by remember { mutableStateOf<ParsedTask?>(null) }
     var showScan by remember { mutableStateOf(false) }
-    val categories by repo.categories.collectAsState(initial = emptyList())
-    val settings by repo.settings.collectAsState(initial = AppSettings())
+    val categories by repo.categories.collectAsStateWithLifecycle(initialValue = emptyList())
+    val settings by repo.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     val smartOptions = SmartOptions(
         dates = settings.smartDates,
         times = settings.smartTimes,

@@ -2,6 +2,30 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.22.0
+
+Widgets that keep up with the day, a Today screen that never shows yesterday, and PIN dialogs that share the lock screen's backoff.
+
+### New features
+
+- **Calendar reminders.** The device calendar alert is now its own switch, off by default, because tolist already sends its own reminder.
+
+### Improvements
+
+- **One widget refresh per burst.** A save, a completion and a calendar write that happen together now produce one widget update instead of several, each reading the task table once.
+- **Lifecycle aware screens.** The main screens collect their data only while visible, and the widget, completed-task, reminder and restore paths use narrower queries instead of the whole task table.
+- **Repeat reminder help.** When a task repeats, the editor explains that the reminder fires once per occurrence and is scheduled again when the task is completed.
+- **Backup text.** The export row now says that settings and the PIN are not part of a backup.
+
+### Bug fixes
+
+- **Widgets after midnight.** Every widget reloads just after midnight through its own inexact alarm, which re-arms itself, instead of waiting for a date broadcast that modern Android no longer delivers to the app.
+- **Stale Today date.** The Today screen, its header and its counts follow the real date at midnight and when the app resumes.
+- **Week and month widget counts.** They count open tasks only, like the count widget, instead of including completed ones.
+- **Calendar events.** A task without a time becomes an all-day event instead of a 09:00 to 10:00 event, and the device calendar alert is only added when you turn it on.
+- **PIN dialog backoff.** Changing or removing a PIN now registers wrong attempts and waits through the same lock as the lock screen.
+- **Focus notification privacy.** With a PIN set, the focus notification hides its session label behind generic text.
+
 ## v2.21.2
 
 Data stability: the database upgrades to schema 3 with a checked migration, repeat schedules stop drifting, and the editor keeps its draft.

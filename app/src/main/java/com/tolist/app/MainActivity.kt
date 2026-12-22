@@ -17,7 +17,6 @@ import com.tolist.app.reminder.ReminderIntents
 import com.tolist.app.ui.ToListApp
 import com.tolist.app.ui.isDarkTheme
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -66,7 +65,7 @@ class MainActivity : ComponentActivity() {
                         lifecycleScope.launch(Dispatchers.IO) {
                             com.tolist.app.widget.WidgetUpdater.refreshFromTasks(
                                 applicationContext,
-                                repo.tasks.first(),
+                                repo.openTasksOnce(),
                                 pinSet,
                             )
                             com.tolist.app.widget.WidgetUpdater.updateAll(applicationContext)
@@ -83,7 +82,7 @@ class MainActivity : ComponentActivity() {
             val pinSet = repo.prefs.current().pinHash.isNotBlank()
             com.tolist.app.widget.WidgetUpdater.refreshFromTasks(
                 applicationContext,
-                repo.tasks.first(),
+                repo.openTasksOnce(),
                 pinSet,
             )
             com.tolist.app.widget.WidgetUpdater.updateAll(applicationContext)

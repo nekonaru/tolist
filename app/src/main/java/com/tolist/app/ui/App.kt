@@ -41,7 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -102,7 +102,7 @@ fun ToListApp(
     // No default value: the first frame must never assume "no PIN". The
     // splash stays on screen until the real settings have arrived, so the
     // lock screen is shown from the first frame that shows anything.
-    val settingsState by repo.settings.collectAsState(initial = null)
+    val settingsState by repo.settings.collectAsStateWithLifecycle(initialValue = null)
     val settings = settingsState
     if (settings == null) {
         ToListTheme(settings = AppSettings()) { SplashScreen() }

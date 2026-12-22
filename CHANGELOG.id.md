@@ -2,6 +2,30 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.22.0
+
+Widget yang mengikuti pergantian hari, layar Hari ini yang tidak pernah menampilkan kemarin, dan dialog PIN yang memakai jeda yang sama dengan layar kunci.
+
+### Fitur baru
+
+- **Pengingat kalender.** Alarm di kalender perangkat kini punya saklar sendiri, mati secara bawaan, karena tolist sudah mengirim pengingatnya sendiri.
+
+### Peningkatan
+
+- **Satu penyegaran widget per gelombang.** Simpan, selesai, dan tulis kalender yang terjadi bersamaan kini menghasilkan satu pembaruan widget, bukan beberapa, masing-masing membaca tabel tugas sekali.
+- **Layar sadar siklus hidup.** Layar utama mengumpulkan data hanya saat terlihat, dan jalur widget, tugas selesai, pengingat, serta pemulihan memakai kueri yang lebih sempit alih-alih seluruh tabel tugas.
+- **Bantuan pengingat berulang.** Saat tugas berulang, editor menjelaskan bahwa pengingat berbunyi sekali per kemunculan dan dijadwalkan lagi ketika tugas diselesaikan.
+- **Teks cadangan.** Baris ekspor kini menyebut bahwa pengaturan dan PIN tidak ikut tercadang.
+
+### Perbaikan bug
+
+- **Widget setelah tengah malam.** Semua widget dimuat ulang tepat setelah tengah malam lewat alarm tidak eksak miliknya sendiri yang menjadwalkan ulang dirinya, bukan menunggu siaran tanggal yang tidak lagi diterima aplikasi di Android modern.
+- **Tanggal Hari ini basi.** Layar Hari ini, header, dan hitungannya mengikuti tanggal sebenarnya saat tengah malam dan saat aplikasi kembali aktif.
+- **Hitungan widget minggu dan bulan.** Hanya menghitung tugas terbuka, sama seperti widget hitungan, bukan tugas selesai.
+- **Acara kalender.** Tugas tanpa jam menjadi acara sepanjang hari, bukan acara 09.00 sampai 10.00, dan alarm kalender perangkat hanya ditambahkan jika kamu mengaktifkannya.
+- **Jeda dialog PIN.** Mengganti atau menghapus PIN kini mencatat percobaan salah dan menunggu jeda yang sama dengan layar kunci.
+- **Privasi notifikasi fokus.** Saat PIN aktif, notifikasi fokus menyembunyikan label sesinya di balik teks umum.
+
 ## v2.21.2
 
 Stabilitas data: database naik ke skema 3 dengan migrasi yang teruji, jadwal pengulangan tidak lagi bergeser, dan editor menjaga drafnya.

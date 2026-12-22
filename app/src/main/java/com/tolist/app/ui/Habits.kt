@@ -46,7 +46,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -85,8 +85,8 @@ import java.time.temporal.TemporalAdjusters
 @Composable
 fun HabitsScreen(repo: ToListRepository) {
     val scope = rememberCoroutineScope()
-    val habits by repo.habits.collectAsState(initial = emptyList())
-    val logs by repo.habitLogs.collectAsState(initial = emptyList())
+    val habits by repo.habits.collectAsStateWithLifecycle(initialValue = emptyList())
+    val logs by repo.habitLogs.collectAsStateWithLifecycle(initialValue = emptyList())
     var showDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<HabitEntity?>(null) }
     var detailHabitId by remember { mutableStateOf<Long?>(null) }

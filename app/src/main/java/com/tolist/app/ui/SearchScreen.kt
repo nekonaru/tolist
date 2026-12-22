@@ -18,7 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,9 +57,9 @@ fun GlobalSearchScreen(
     val taskFlow = remember(trimmed) {
         if (active) repo.searchTasks(trimmed) else flowOf(emptyList<TaskEntity>())
     }
-    val tasks by taskFlow.collectAsState(initial = emptyList())
-    val notes by repo.notes.collectAsState(initial = emptyList())
-    val templates by repo.templates.collectAsState(initial = emptyList())
+    val tasks by taskFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val notes by repo.notes.collectAsStateWithLifecycle(initialValue = emptyList())
+    val templates by repo.templates.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val matchedNotes = remember(notes, trimmed) {
         if (active) {

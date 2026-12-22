@@ -31,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tolist.app.R
 import com.tolist.app.data.AppSettings
 import com.tolist.app.data.CategoryEntity
@@ -299,8 +299,8 @@ fun TodayScreen(
 ) {
     val scope = rememberCoroutineScope()
     var quickAdd by remember { mutableStateOf(false) }
-    val allTasks by repo.tasks.collectAsState(initial = emptyList())
-    val categories by repo.categories.collectAsState(initial = emptyList())
+    val allTasks by repo.tasks.collectAsStateWithLifecycle(initialValue = emptyList())
+    val categories by repo.categories.collectAsStateWithLifecycle(initialValue = emptyList())
     val categoryById = remember(categories) { categories.associateBy { it.id } }
     var filter by remember { mutableStateOf(TaskFilter.TODAY) }
     var filterCategoryId by remember { mutableStateOf(0L) }
@@ -311,7 +311,7 @@ fun TodayScreen(
     var confirmDeleteCompleted by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<TaskEntity?>(null) }
     var contextTask by remember { mutableStateOf<TaskEntity?>(null) }
-    val today = LocalDate.now()
+    val today = rememberToday()
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val undoLabel = stringResource(R.string.undo_word)
@@ -412,7 +412,7 @@ fun TodayScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        HeroHeader(openCount = todayOpen, doneCount = todayDone)
+        HeroHeader(openCount = todayOpen, doneCount = todayDone, date = today)
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             Spacer(modifier = Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {

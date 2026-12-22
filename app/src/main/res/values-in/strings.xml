@@ -44,6 +44,7 @@
     <string name="notif_channel_reminders">Pengingat tugas</string>
     <string name="notif_channel_focus">Timer fokus</string>
     <string name="notif_focus_title">Sesi fokus selesai</string>
+    <string name="notif_focus_hidden">Sesi selesai. Buka tolist untuk melihatnya.</string>
     <string name="notif_complete">Selesai</string>
     <string name="notif_snooze">Tunda</string>
     <string name="shortcut_create_short">Tugas baru</string>
@@ -389,10 +390,12 @@
     <string name="pin_new_hint">PIN baru (4 sampai 6 digit)</string>
     <string name="pin_saved">PIN tersimpan</string>
     <string name="calendar_sync_label">Sinkron ke kalender perangkat</string>
-    <string name="calendar_sync_body">Tugas berjam juga ditambahkan ke kalender perangkatmu.</string>
+    <string name="calendar_sync_body">Tugas juga ditambahkan ke kalender perangkatmu, dengan jam atau sepanjang hari.</string>
+    <string name="calendar_reminders_label">Pengingat kalender</string>
+    <string name="calendar_reminders_body">Tambahkan juga alarm di kalender perangkat. tolist sudah mengirim pengingatnya sendiri.</string>
     <string name="show_completed_label">Tampilkan selesai di Hari ini</string>
     <string name="export_backup">Ekspor cadangan</string>
-    <string name="export_backup_body">Bagikan satu file ZIP berisi semua tugas, kebiasaan, catatan, dan file lampiran.</string>
+    <string name="export_backup_body">Bagikan satu file ZIP berisi semua tugas, kebiasaan, catatan, dan file lampiran. Pengaturan dan PIN tidak disertakan.</string>
     <string name="import_backup">Impor cadangan</string>
     <string name="import_backup_body">Pulihkan dari file cadangan. Data saat ini akan diganti.</string>
     <string name="import_success">Cadangan berhasil diimpor</string>
@@ -418,6 +421,7 @@
     <string name="faq_q4">Bagaimana cara memakai Buat pintar?</string>
     <string name="faq_a4">Ketik tugas seperti kamu mengatakannya, misalnya "Ke dokter gigi besok jam 9 pagi @Kesehatan". tolist membaca tanggal, jam, kategori, dan prioritas, lalu membuka editor biasa untuk pemeriksaan akhir.</string>
     <string name="editor_reminder_past">Waktu pengingat ini sudah lewat. Pilih waktu lebih nanti atau tanpa pengingat.</string>
+    <string name="editor_repeat_reminder_helper">Pengingat berulang berbunyi sekali per kemunculan, dan menyelesaikan tugas menjadwalkan pengingat berikutnya.</string>
     <string name="editor_custom_days_required">Pilih minimal satu hari untuk pengulangan khusus.</string>
     <string name="editor_save_failed">Tugas gagal disimpan. Coba lagi.</string>
     <string name="editor_discard_title">Buang perubahan?</string>

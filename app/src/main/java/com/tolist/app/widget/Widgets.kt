@@ -12,10 +12,10 @@ import com.tolist.app.MainActivity
 import com.tolist.app.R
 import com.tolist.app.data.RepositoryProvider
 import com.tolist.app.data.TaskEntity
+import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.domain.WidgetMask
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -73,6 +73,31 @@ private fun RemoteViews.applyLook(
     mutedIds.forEach { setTextColor(it, look.muted) }
 }
 
+/**
+ * How many open tasks fall on each day of [from]..[to], repeating tasks
+ * expanded. Completed tasks are skipped, so the week and month widgets agree
+ * with the count widget.
+ */
+internal fun openOccurrenceCounts(
+    tasks: List<TaskEntity>,
+    from: LocalDate,
+    to: LocalDate,
+): Map<LocalDate, Int> {
+    val counts = mutableMapOf<LocalDate, Int>()
+    tasks.filter { !it.completed }.forEach { task ->
+        RepeatLogic.expand(
+            start = LocalDate.ofEpochDay(task.dateEpochDay),
+            repeatType = task.repeatType,
+            interval = task.repeatInterval,
+            weekdaysBitmask = task.repeatWeekdays,
+            fromInclusive = from,
+            toInclusive = to,
+            anchorDay = task.repeatAnchorDay,
+        ).forEach { day -> counts[day] = (counts[day] ?: 0) + 1 }
+    }
+    return counts
+}
+
 object WidgetUpdater {
     private const val PREFS = "widget_cache"
     private const val KEY_BODY = "today_body"
@@ -118,38 +143,13 @@ object WidgetUpdater {
         val overdueCount = openTasks.count { it.dateEpochDay < today.toEpochDay() }
         val weekStart = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
         val weekEnd = weekStart.plusDays(6)
-        val weekCounts = IntArray(7)
-        tasks.forEach { task ->
-            val dates = com.tolist.app.domain.RepeatLogic.expand(
-                start = LocalDate.ofEpochDay(task.dateEpochDay),
-                repeatType = task.repeatType,
-                interval = task.repeatInterval,
-                weekdaysBitmask = task.repeatWeekdays,
-                fromInclusive = weekStart,
-                toInclusive = weekEnd,
-                anchorDay = task.repeatAnchorDay,
-            )
-            dates.forEach { day ->
-                val index = (day.toEpochDay() - weekStart.toEpochDay()).toInt()
-                if (index in 0..6) weekCounts[index]++
-            }
-        }
+        val weekOccurrences = openOccurrenceCounts(tasks, weekStart, weekEnd)
+        val weekCounts = IntArray(7) { weekOccurrences[weekStart.plusDays(it.toLong())] ?: 0 }
         val month = java.time.YearMonth.now()
         val monthStart = month.atDay(1)
         val monthEnd = month.atEndOfMonth()
-        val monthCounts = IntArray(month.lengthOfMonth())
-        tasks.forEach { task ->
-            val dates = com.tolist.app.domain.RepeatLogic.expand(
-                start = LocalDate.ofEpochDay(task.dateEpochDay),
-                repeatType = task.repeatType,
-                interval = task.repeatInterval,
-                weekdaysBitmask = task.repeatWeekdays,
-                fromInclusive = monthStart,
-                toInclusive = monthEnd,
-                anchorDay = task.repeatAnchorDay,
-            )
-            dates.forEach { day -> monthCounts[day.dayOfMonth - 1]++ }
-        }
+        val monthOccurrences = openOccurrenceCounts(tasks, monthStart, monthEnd)
+        val monthCounts = IntArray(month.lengthOfMonth()) { monthOccurrences[month.atDay(it + 1)] ?: 0 }
         val upcomingLines = tasks
             .filter { !it.completed && it.dateEpochDay > today.toEpochDay() }
             .sortedWith(compareBy({ it.dateEpochDay }, { if (it.timeMinutes < 0) Int.MAX_VALUE else it.timeMinutes }, { it.id }))
@@ -190,6 +190,9 @@ object WidgetUpdater {
     }
 
     fun updateAll(context: Context) {
+        // Keep the midnight reload armed on every path that updates widgets:
+        // app start, boot, a task change and the midnight alarm itself.
+        WidgetMidnight.schedule(context)
         val manager = AppWidgetManager.getInstance(context)
         val todayIds = manager.getAppWidgetIds(ComponentName(context, TodayWidgetProvider::class.java))
         todayIds.forEach { updateTodayWidget(context, manager, it) }
@@ -462,7 +465,7 @@ class TodayWidgetProvider : AppearanceAwareWidgetProvider() {
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     val repo = RepositoryProvider.get(context)
-                    val tasks = repo.tasks.first()
+                    val tasks = repo.openTasksOnce()
                     val currentSettings = repo.prefs.current()
                     WidgetUpdater.refreshFromTasks(context, tasks, currentSettings.pinHash.isNotBlank())
                     WidgetUpdater.updateAll(context)

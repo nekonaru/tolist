@@ -40,6 +40,18 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun getById(id: Long): TaskEntity?
 
+    @Query("SELECT * FROM tasks WHERE completed = 0")
+    suspend fun getOpen(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE completed = 1")
+    suspend fun getCompleted(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE calendarEventId > 0")
+    suspend fun getWithCalendarEvent(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE completed = 0 AND reminderMinutesBefore >= 0")
+    suspend fun getOpenWithReminder(): List<TaskEntity>
+
     @Query("SELECT COUNT(*) FROM tasks WHERE completed = 0 AND dateEpochDay <= :day")
     fun observeOpenCountUpTo(day: Long): Flow<Int>
 

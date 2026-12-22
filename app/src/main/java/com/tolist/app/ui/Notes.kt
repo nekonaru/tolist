@@ -30,7 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun NotesScreen(repo: ToListRepository, onOpenNote: (Long) -> Unit) {
-    val notes by repo.notes.collectAsState(initial = emptyList())
+    val notes by repo.notes.collectAsStateWithLifecycle(initialValue = emptyList())
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(title = stringResource(R.string.notes_title))
         LazyColumn(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {

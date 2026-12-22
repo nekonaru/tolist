@@ -34,7 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,7 +73,7 @@ private fun rememberBitmap(path: String, maxSize: Int): Bitmap? {
 
 @Composable
 fun GalleryScreen(repo: ToListRepository, onBack: () -> Unit) {
-    val attachments by repo.galleryAttachments.collectAsState(initial = emptyList())
+    val attachments by repo.galleryAttachments.collectAsStateWithLifecycle(initialValue = emptyList())
     var tab by rememberSaveable { mutableStateOf(GalleryTab.PHOTOS) }
     var selectedImage by remember { mutableStateOf<TaskAttachmentEntity?>(null) }
     var videoPath by remember { mutableStateOf<String?>(null) }
@@ -330,7 +330,7 @@ private fun VideoAttachmentRow(path: String, onOpen: () -> Unit) {
 @Composable
 fun TodayReviewScreen(repo: ToListRepository, onOpenTask: (Long) -> Unit, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val tasks by repo.tasks.collectAsState(initial = emptyList())
+    val tasks by repo.tasks.collectAsStateWithLifecycle(initialValue = emptyList())
     val today = LocalDate.now()
     val todayStartMs = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     val completedToday = tasks.filter { it.completed && it.completedAtEpochMs >= todayStartMs }

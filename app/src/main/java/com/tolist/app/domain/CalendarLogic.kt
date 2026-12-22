@@ -4,6 +4,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 /**
  * Pure calendar decisions, kept apart from the ContentResolver code so they
@@ -24,16 +25,27 @@ object CalendarLogic {
     fun writableCalendarId(rows: List<CalendarRow>): Long =
         rows.firstOrNull { it.id > 0L && it.accessLevel >= ACCESS_CONTRIBUTOR }?.id ?: 0L
 
-    /** Start and end in epoch millis for a one hour event. */
-    fun eventWindow(dateEpochDay: Long, timeMinutes: Int, zone: ZoneId): Pair<Long, Long> {
+    /**
+     * One calendar event: a one hour event at the task time, or a whole day
+     * event when the task has no time. All-day events must be stored at
+     * midnight UTC with the UTC time zone, as CalendarContract requires.
+     */
+    data class EventWindow(
+        val startMs: Long,
+        val endMs: Long,
+        val allDay: Boolean,
+        val timeZone: String,
+    )
+
+    fun eventWindow(dateEpochDay: Long, timeMinutes: Int, zone: ZoneId): EventWindow {
         val date = LocalDate.ofEpochDay(dateEpochDay)
-        val time = if (timeMinutes in 0..1439) {
-            LocalTime.of(timeMinutes / 60, timeMinutes % 60)
-        } else {
-            LocalTime.of(9, 0)
+        if (timeMinutes !in 0..1439) {
+            val start = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            return EventWindow(start, start + 24L * 60L * 60_000L, allDay = true, timeZone = "UTC")
         }
+        val time = LocalTime.of(timeMinutes / 60, timeMinutes % 60)
         val start = LocalDateTime.of(date, time).atZone(zone).toInstant().toEpochMilli()
-        return start to start + 60L * 60_000L
+        return EventWindow(start, start + 60L * 60_000L, allDay = false, timeZone = zone.id)
     }
 
     /**

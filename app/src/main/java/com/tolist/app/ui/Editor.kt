@@ -37,7 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -134,7 +134,7 @@ fun TaskEditorScreen(
     val context = LocalContext.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val categories by repo.categories.collectAsState(initial = emptyList())
+    val categories by repo.categories.collectAsStateWithLifecycle(initialValue = emptyList())
 
     var existingState by remember(taskId) { mutableStateOf<TaskEntity?>(null) }
     LaunchedEffect(taskId) {
@@ -626,6 +626,14 @@ fun TaskEditorScreen(
                             }
                         }
                     }
+                }
+                if (repeatType != "NONE") {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.editor_repeat_reminder_helper),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 Spacer(modifier = Modifier.height(18.dp))
             }
