@@ -2,6 +2,20 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.25.0
+
+Enkripsi frasa sandi opsional untuk cadangan, jadi file cadangan bisa keluar dari perangkat tanpa membuka isinya.
+
+### Fitur baru
+
+- **Cadangan terenkripsi.** Ekspor kini menawarkan frasa sandi dengan konfirmasi dan menyimpan cadangan sebagai file .tlst terenkripsi, sementara ekspor ZIP biasa tetap satu ketuk.
+- **Impor terenkripsi.** Memilih file terenkripsi akan meminta frasa sandinya, mendekripsi ke file sementara, lalu menjalankan validasi penuh yang sama seperti cadangan biasa. Frasa sandi salah menampilkan pesan jelas dan tidak mengubah apa pun.
+- **Detail enkripsi.** AES-256-GCM dengan kunci turunan PBKDF2-HMAC-SHA256 sebanyak 600.000 iterasi, salt dan IV acak di setiap ekspor. Frasa sandi tidak pernah disimpan.
+
+### Peningkatan
+
+- **Teks cadangan.** Bagian cadangan kini menjelaskan bahwa cadangan terenkripsi membutuhkan frasa sandinya dan tidak bisa dipulihkan tanpanya, dalam bahasa Inggris dan Indonesia.
+
 ## v2.24.0
 
 Riwayat penyelesaian untuk tugas berulang, tersimpan di setiap pengulangan dan tampil di editor serta Review hari ini.
