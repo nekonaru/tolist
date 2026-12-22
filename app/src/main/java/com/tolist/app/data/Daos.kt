@@ -76,6 +76,9 @@ interface TaskDao {
     @Query("DELETE FROM tasks WHERE completed = 1")
     suspend fun deleteCompleted()
 
+    @Query("SELECT COUNT(*) FROM tasks WHERE attachmentPath = :path")
+    suspend fun countByAttachmentPath(path: String): Int
+
     @Query("DELETE FROM tasks")
     suspend fun deleteAll()
 }
@@ -126,6 +129,9 @@ interface AttachmentDao {
 
     @Query("DELETE FROM attachments WHERE taskId = :taskId")
     suspend fun deleteByTask(taskId: Long)
+
+    @Query("SELECT COUNT(*) FROM attachments WHERE path = :path")
+    suspend fun countByPath(path: String): Int
 
     @Query("DELETE FROM attachments")
     suspend fun deleteAll()

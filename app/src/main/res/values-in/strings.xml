@@ -186,6 +186,7 @@
     <string name="lock_pin_hint">Masukkan PIN kamu</string>
     <string name="lock_unlock">Buka kunci</string>
     <string name="lock_wrong">PIN salah. Coba lagi.</string>
+    <string name="progress_working">Memproses...</string>
 
     <string name="more_templates">Templat</string>
     <string name="more_gallery">Galeri</string>

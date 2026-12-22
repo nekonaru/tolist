@@ -42,6 +42,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -83,7 +84,9 @@ import com.tolist.app.data.AppSettings
 import com.tolist.app.data.LanguagePrefs
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.reminder.ReminderScheduler
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 private fun rememberResumeTick(): Int {
@@ -842,7 +845,8 @@ fun SettingsScreen(
             onDismiss = { showPinDialog = false },
             onSave = { pin ->
                 scope.launch {
-                    repo.prefs.setPinHash(repo.prefs.hashPin(pin))
+                    val hash = withContext(Dispatchers.Default) { repo.prefs.hashPin(pin) }
+                    repo.prefs.setPinHash(hash)
                     onPinChanged()
                     message = context.getString(R.string.pin_saved)
                 }
@@ -1077,10 +1081,12 @@ private fun PinCheckDialog(
 ) {
     var pin by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     AnimatedDialog { dialogModifier, close ->
         AlertDialog(
             modifier = dialogModifier,
-            onDismissRequest = { close(onDismiss) },
+            onDismissRequest = { if (!checking) close(onDismiss) },
             title = { Text(stringResource(titleRes)) },
             text = {
                 Column {
@@ -1104,12 +1110,30 @@ private fun PinCheckDialog(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    if (onCheck(pin)) close(onConfirm) else invalid = true
-                }) { Text(stringResource(R.string.lock_remove)) }
+                TextButton(
+                    enabled = !checking,
+                    onClick = {
+                        // PBKDF2 never runs on the main thread, and the
+                        // button shows progress while it checks.
+                        checking = true
+                        scope.launch {
+                            val matched = withContext(Dispatchers.Default) { onCheck(pin) }
+                            checking = false
+                            if (matched) close(onConfirm) else invalid = true
+                        }
+                    },
+                ) {
+                    if (checking) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(stringResource(R.string.lock_remove))
+                    }
+                }
             },
             dismissButton = {
-                TextButton(onClick = { close(onDismiss) }) { Text(stringResource(R.string.cancel_word)) }
+                TextButton(onClick = { close(onDismiss) }, enabled = !checking) {
+                    Text(stringResource(R.string.cancel_word))
+                }
             },
         )
     }
@@ -1125,10 +1149,12 @@ private fun PinSetDialog(
     var pin by remember { mutableStateOf("") }
     var currentPin by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     AnimatedDialog { dialogModifier, close ->
         AlertDialog(
             modifier = dialogModifier,
-            onDismissRequest = { close(onDismiss) },
+            onDismissRequest = { if (!checking) close(onDismiss) },
             title = { Text(stringResource(R.string.lock_set)) },
             text = {
                 Column {
@@ -1164,18 +1190,36 @@ private fun PinSetDialog(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    if (pin.length !in 4..6) {
-                        invalid = true
-                    } else if (requireCurrent && !onCheckCurrent(currentPin)) {
-                        invalid = true
+                TextButton(
+                    enabled = !checking,
+                    onClick = {
+                        when {
+                            pin.length !in 4..6 -> invalid = true
+                            !requireCurrent -> close { onSave(pin) }
+                            else -> {
+                                // PBKDF2 never runs on the main thread, and
+                                // the button shows progress while it checks.
+                                checking = true
+                                scope.launch {
+                                    val matched = withContext(Dispatchers.Default) { onCheckCurrent(currentPin) }
+                                    checking = false
+                                    if (matched) close { onSave(pin) } else invalid = true
+                                }
+                            }
+                        }
+                    },
+                ) {
+                    if (checking) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     } else {
-                        close { onSave(pin) }
+                        Text(stringResource(R.string.save_word))
                     }
-                }) { Text(stringResource(R.string.save_word)) }
+                }
             },
             dismissButton = {
-                TextButton(onClick = { close(onDismiss) }) { Text(stringResource(R.string.cancel_word)) }
+                TextButton(onClick = { close(onDismiss) }, enabled = !checking) {
+                    Text(stringResource(R.string.cancel_word))
+                }
             },
         )
     }

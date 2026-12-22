@@ -21,6 +21,27 @@ import javax.crypto.spec.PBEKeySpec
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
+/**
+ * A synchronous mirror of whether a PIN is set, kept in plain shared
+ * preferences. DataStore loads asynchronously, so this is what lets the
+ * window be secured on the very first frame instead of after the lock
+ * screen's settings arrive.
+ */
+object PinState {
+    private const val PREFS = "pin_state"
+    private const val KEY_PIN_SET = "pin_set"
+
+    fun isSet(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PIN_SET, false)
+
+    fun update(context: Context, pinSet: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_PIN_SET, false) != pinSet) {
+            prefs.edit().putBoolean(KEY_PIN_SET, pinSet).apply()
+        }
+    }
+}
+
 data class AppSettings(
     val skinId: String = "ocean",
     val accentHex: Long = 0,
@@ -139,14 +160,19 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setNotificationSoundUri(value: String) =
         context.dataStore.edit { it[notificationSoundKey] = value }
 
-    suspend fun setPinHash(value: String) = context.dataStore.edit {
-        it[pinHashKey] = value
-        if (value.isBlank()) {
-            it[pinFailuresKey] = 0
-            it[pinLockedUntilKey] = 0L
-            it[pinLockDeadlineElapsedKey] = 0L
-            it[pinLockAnchorElapsedKey] = 0L
-            it[pinLockAnchorWallKey] = 0L
+    suspend fun setPinHash(value: String) {
+        // Mirror first, so a window that starts while the write runs is
+        // already secure and a widget refresh sees the new state.
+        PinState.update(context, value.isNotBlank())
+        context.dataStore.edit {
+            it[pinHashKey] = value
+            if (value.isBlank()) {
+                it[pinFailuresKey] = 0
+                it[pinLockedUntilKey] = 0L
+                it[pinLockDeadlineElapsedKey] = 0L
+                it[pinLockAnchorElapsedKey] = 0L
+                it[pinLockAnchorWallKey] = 0L
+            }
         }
     }
 

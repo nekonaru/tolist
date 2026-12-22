@@ -34,6 +34,9 @@ class MainActivity : ComponentActivity() {
     private var pendingAction by mutableStateOf<String?>(null)
     private var pendingFocus by mutableStateOf(false)
 
+    /** Last PIN state seen here, so widgets refresh only when it changes. */
+    private var lastPinSet: Boolean? = null
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(com.tolist.app.data.LanguagePrefs.wrap(newBase))
     }
@@ -42,8 +45,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         handleIntent(intent)
-        // One lifecycle aware collector drives both the system bar style and
-        // the secure window flag, instead of two collectors on the same flow.
+        // The PIN mirror is plain preferences, readable synchronously, so the
+        // window is secure on the first frame instead of after DataStore loads.
+        applySecureWindow(com.tolist.app.data.PinState.isSet(applicationContext))
+        // One lifecycle aware collector drives the system bar style, the
+        // secure window flag and the widget refresh on a PIN change.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 repo.settings.collect { settings ->
@@ -51,24 +57,35 @@ class MainActivity : ComponentActivity() {
                         Configuration.UI_MODE_NIGHT_MASK ==
                         Configuration.UI_MODE_NIGHT_YES
                     applySystemBarStyle(isDarkTheme(settings.darkMode, systemDark))
-                    if (settings.pinHash.isNotBlank()) {
-                        window.setFlags(
-                            WindowManager.LayoutParams.FLAG_SECURE,
-                            WindowManager.LayoutParams.FLAG_SECURE,
-                        )
-                    } else {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    val pinSet = settings.pinHash.isNotBlank()
+                    com.tolist.app.data.PinState.update(applicationContext, pinSet)
+                    applySecureWindow(pinSet)
+                    if (lastPinSet != null && lastPinSet != pinSet) {
+                        // Setting or removing a PIN changes what widgets may
+                        // show, so they are refreshed right away.
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            com.tolist.app.widget.WidgetUpdater.refreshFromTasks(
+                                applicationContext,
+                                repo.tasks.first(),
+                                pinSet,
+                            )
+                            com.tolist.app.widget.WidgetUpdater.updateAll(applicationContext)
+                        }
                     }
+                    lastPinSet = pinSet
                 }
             }
         }
         lifecycleScope.launch(Dispatchers.IO) {
             repo.initSeed()
             repo.cleanupOrphanedAttachments()
+            val pinSet = repo.prefs.current().pinHash.isNotBlank()
             com.tolist.app.widget.WidgetUpdater.refreshFromTasks(
                 applicationContext,
                 repo.tasks.first(),
+                pinSet,
             )
+            com.tolist.app.widget.WidgetUpdater.updateAll(applicationContext)
         }
         setContent {
             var showSplash by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
@@ -118,6 +135,18 @@ class MainActivity : ComponentActivity() {
             androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         }
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
+
+    /** Blocks screenshots and the app switcher preview while a PIN is set. */
+    private fun applySecureWindow(secure: Boolean) {
+        if (secure) {
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE,
+            )
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

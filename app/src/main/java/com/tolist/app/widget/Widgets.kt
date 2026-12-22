@@ -12,6 +12,7 @@ import com.tolist.app.MainActivity
 import com.tolist.app.R
 import com.tolist.app.data.RepositoryProvider
 import com.tolist.app.data.TaskEntity
+import com.tolist.app.domain.WidgetMask
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -90,7 +91,7 @@ object WidgetUpdater {
         }
     }
 
-    fun refreshFromTasks(context: Context, tasks: List<TaskEntity>, pinSet: Boolean = false) {
+    fun refreshFromTasks(context: Context, tasks: List<TaskEntity>, pinSet: Boolean) {
         val today = LocalDate.now()
         val todayTasks = tasks
             .filter { !it.completed && it.dateEpochDay <= today.toEpochDay() }
@@ -109,11 +110,9 @@ object WidgetUpdater {
             }
             "$prefix ${task.title}$timeText"
         }
-        val body = when {
-            pinSet -> context.getString(R.string.widget_locked)
-            lines.isEmpty() -> context.getString(R.string.widget_empty)
-            else -> lines.joinToString("\n")
-        }
+        val lockedText = context.getString(R.string.widget_locked)
+        val todayContent = if (lines.isEmpty()) context.getString(R.string.widget_empty) else lines.joinToString("\n")
+        val body = WidgetMask.body(pinSet, todayContent, lockedText)
         val openTasks = tasks.filter { !it.completed }
         val todayCount = openTasks.count { it.dateEpochDay == today.toEpochDay() }
         val overdueCount = openTasks.count { it.dateEpochDay < today.toEpochDay() }
@@ -164,20 +163,21 @@ object WidgetUpdater {
                 }
                 "- ${task.title} ($dateText$timeText)"
             }
-        val nextBody = if (upcomingLines.isEmpty()) {
+        val nextContent = if (upcomingLines.isEmpty()) {
             context.getString(R.string.widget_next_empty)
         } else {
             upcomingLines.joinToString("\n")
         }
+        val nextBody = WidgetMask.body(pinSet, nextContent, lockedText)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_NEXT_BODY, nextBody)
             .putString(KEY_BODY, body)
             .putString(KEY_DATE, today.toString())
-            .putInt(KEY_TODAY_COUNT, todayCount)
-            .putInt(KEY_OVERDUE_COUNT, overdueCount)
-            .putString(KEY_WEEK_COUNTS, weekCounts.joinToString(","))
-            .putString(KEY_MONTH_COUNTS, monthCounts.joinToString(","))
+            .putInt(KEY_TODAY_COUNT, WidgetMask.count(pinSet, todayCount))
+            .putInt(KEY_OVERDUE_COUNT, WidgetMask.count(pinSet, overdueCount))
+            .putString(KEY_WEEK_COUNTS, WidgetMask.counts(pinSet, weekCounts.toList()).joinToString(","))
+            .putString(KEY_MONTH_COUNTS, WidgetMask.counts(pinSet, monthCounts.toList()).joinToString(","))
             .putString(KEY_MONTH_KEY, month.toString())
             .apply()
     }

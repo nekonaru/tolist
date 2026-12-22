@@ -2,6 +2,7 @@ package com.tolist.app.domain
 
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 object RepeatLogic {
     fun weekdayBit(day: DayOfWeek): Int = 1 shl (day.value - 1)
@@ -15,6 +16,84 @@ object RepeatLogic {
             "YEARLY" -> current.plusYears(step.toLong())
             else -> null
         }
+    }
+
+    /**
+     * The next date of a repeating task that was just completed on [current].
+     *
+     * The result is always at least one step after [current], and when the
+     * task is overdue it is also after [today]. The step is computed from the
+     * date distance instead of walking one day at a time, so an ancient task
+     * moves to the future no matter how far behind it is.
+     *
+     * Returns null only when there is nothing to reschedule: no repeat, or a
+     * custom repeat with no weekday selected.
+     */
+    fun nextAfterCompletion(
+        current: LocalDate,
+        today: LocalDate,
+        repeatType: String,
+        interval: Int,
+        weekdaysBitmask: Int = 0,
+    ): LocalDate? {
+        val step = interval.coerceAtLeast(1)
+        if (repeatType == "CUSTOM") {
+            if (weekdaysBitmask == 0) return null
+            var cursor = current.plusDays(1)
+            // An overdue task starts from after today, not from its old date.
+            if (current.isBefore(today)) cursor = maxOf(cursor, today.plusDays(1))
+            var guard = 0
+            while (weekdaysBitmask and weekdayBit(cursor.dayOfWeek) == 0) {
+                cursor = cursor.plusDays(1)
+                guard++
+                if (guard > 370) return null
+            }
+            return cursor
+        }
+        if (repeatType == "NONE") return null
+        val bound = if (current.isBefore(today)) today else current
+        var steps = (stepsBetween(current, bound, repeatType).coerceAtLeast(0L) / step) + 1L
+        var candidate = addSteps(current, repeatType, steps * step) ?: return null
+        // Month and year arithmetic clamps (Jan 31 plus one month is Feb 28),
+        // so adjust one step at a time until the date is really after the bound.
+        var guard = 0
+        while (!candidate.isAfter(bound) && guard < 100) {
+            steps++
+            candidate = addSteps(current, repeatType, steps * step) ?: return null
+            guard++
+        }
+        // And never skip an occurrence when the estimate landed too far.
+        guard = 0
+        while (steps > 1L && guard < 100) {
+            val previous = addSteps(current, repeatType, (steps - 1L) * step) ?: break
+            if (!previous.isAfter(bound)) break
+            steps--
+            candidate = previous
+            guard++
+        }
+        return candidate
+    }
+
+    private fun addSteps(start: LocalDate, repeatType: String, steps: Long): LocalDate? = try {
+        when (repeatType) {
+            "DAILY" -> start.plusDays(steps)
+            "WEEKLY" -> start.plusWeeks(steps)
+            "MONTHLY" -> start.plusMonths(steps)
+            "YEARLY" -> start.plusYears(steps)
+            else -> null
+        }
+    } catch (e: java.time.DateTimeException) {
+        // Only a date outside the representable range can fail, which no
+        // stored task can reach.
+        null
+    }
+
+    private fun stepsBetween(from: LocalDate, to: LocalDate, repeatType: String): Long = when (repeatType) {
+        "DAILY" -> ChronoUnit.DAYS.between(from, to)
+        "WEEKLY" -> ChronoUnit.WEEKS.between(from, to)
+        "MONTHLY" -> ChronoUnit.MONTHS.between(from, to)
+        "YEARLY" -> ChronoUnit.YEARS.between(from, to)
+        else -> 0L
     }
 
     fun expand(

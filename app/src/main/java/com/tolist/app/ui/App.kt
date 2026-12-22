@@ -21,11 +21,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -62,7 +65,9 @@ import com.tolist.app.data.AppSettings
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.domain.ParsedTask
 import com.tolist.app.domain.PinHashLogic
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /** How long the app may stay in the background before a PIN locks it again. */
@@ -93,7 +98,15 @@ fun ToListApp(
     pendingFocus: Boolean,
     onConsumePending: () -> Unit,
 ) {
-    val settings by repo.settings.collectAsState(initial = AppSettings())
+    // No default value: the first frame must never assume "no PIN". The
+    // splash stays on screen until the real settings have arrived, so the
+    // lock screen is shown from the first frame that shows anything.
+    val settingsState by repo.settings.collectAsState(initial = null)
+    val settings = settingsState
+    if (settings == null) {
+        ToListTheme(settings = AppSettings()) { SplashScreen() }
+        return
+    }
     ToListTheme(settings = settings) {
         ToListAppContent(
             repo = repo,
@@ -118,6 +131,7 @@ private fun ToListAppContent(
     val context = LocalContext.current
     var unlocked by remember { mutableStateOf(false) }
     var showForgotPin by remember { mutableStateOf(false) }
+    var clearingData by remember { mutableStateOf(false) }
     var backgroundedAtElapsed by remember { mutableLongStateOf(0L) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -264,9 +278,10 @@ private fun ToListAppContent(
             onSuccess = { enteredPin ->
                 appScope.launch {
                     // A PIN saved by an old version is upgraded the moment it
-                    // is known to be correct.
+                    // is known to be correct, off the main thread.
                     if (PinHashLogic.shouldUpgrade(settings.pinHash, matched = true)) {
-                        repo.prefs.setPinHash(repo.prefs.hashPin(enteredPin))
+                        val upgraded = withContext(Dispatchers.Default) { repo.prefs.hashPin(enteredPin) }
+                        repo.prefs.setPinHash(upgraded)
                     }
                     repo.prefs.resetPinFailures()
                 }
@@ -275,20 +290,48 @@ private fun ToListAppContent(
             onForgotPin = { showForgotPin = true },
         )
         if (showForgotPin) {
-            ConfirmDialog(
-                title = stringResource(R.string.lock_forgot),
-                body = stringResource(R.string.lock_forgot_body),
-                confirmLabel = stringResource(R.string.lock_forgot_confirm),
-                onConfirm = {
-                    appScope.launch {
-                        repo.clearAllData()
-                        repo.prefs.setPinHash("")
-                    }
-                    unlocked = true
-                    showForgotPin = false
-                },
-                onDismiss = { showForgotPin = false },
-            )
+            if (clearingData) {
+                // A blocking progress dialog: the app is not revealed until
+                // the wipe has finished.
+                AnimatedDialog { dialogModifier, _ ->
+                    AlertDialog(
+                        modifier = dialogModifier,
+                        onDismissRequest = { },
+                        title = { Text(stringResource(R.string.lock_forgot)) },
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(stringResource(R.string.progress_working))
+                            }
+                        },
+                        confirmButton = { },
+                    )
+                }
+            } else {
+                ConfirmDialog(
+                    title = stringResource(R.string.lock_forgot),
+                    body = stringResource(R.string.lock_forgot_body),
+                    confirmLabel = stringResource(R.string.lock_forgot_confirm),
+                    onConfirm = {
+                        // The app only opens once both the data and the PIN
+                        // are really gone, so a slow wipe never reveals the
+                        // old data.
+                        clearingData = true
+                        appScope.launch {
+                            repo.clearAllData()
+                            repo.prefs.setPinHash("")
+                            showForgotPin = false
+                            clearingData = false
+                            unlocked = true
+                        }
+                    },
+                    onDismiss = { showForgotPin = false },
+                )
+            }
         }
         return
     }
@@ -582,7 +625,9 @@ private fun LockScreen(
 ) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
     var tick by remember { mutableLongStateOf(0L) }
+    val scope = rememberCoroutineScope()
     val remainingMs = remember(settings, tick) { remainingLockMs() }
     val isLocked = remainingMs > 0L
     LaunchedEffect(isLocked) {
@@ -629,15 +674,32 @@ private fun LockScreen(
         Spacer(modifier = Modifier.height(18.dp))
         Button(
             onClick = {
-                if (onCheckPin(pin)) {
-                    onSuccess(pin)
-                } else {
-                    error = true
-                    onWrongPin()
+                // PBKDF2 is deliberately slow, so it never runs on the main
+                // thread, and the button shows progress while it checks.
+                checking = true
+                scope.launch {
+                    val matched = withContext(Dispatchers.Default) { onCheckPin(pin) }
+                    checking = false
+                    if (matched) {
+                        onSuccess(pin)
+                    } else {
+                        error = true
+                        onWrongPin()
+                    }
                 }
             },
-            enabled = pin.length >= 4 && !isLocked,
-        ) { Text(stringResource(R.string.lock_unlock)) }
+            enabled = pin.length >= 4 && !isLocked && !checking,
+        ) {
+            if (checking) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+            } else {
+                Text(stringResource(R.string.lock_unlock))
+            }
+        }
         Spacer(modifier = Modifier.height(10.dp))
         androidx.compose.material3.TextButton(onClick = onForgotPin) {
             Text(stringResource(R.string.lock_forgot))

@@ -268,7 +268,7 @@ fun TaskEditorScreen(
                         TextButton(onClick = {
                             val base = existing ?: return@TextButton
                             scope.launch {
-                                repo.saveTask(
+                                repo.duplicateTask(
                                     base.copy(
                                         id = 0,
                                         title = base.title + context.getString(R.string.copy_suffix),
@@ -586,7 +586,10 @@ fun TaskEditorScreen(
                         }
                         Spacer(modifier = Modifier.weight(1f))
                         TextButton(onClick = {
-                            scope.launch { withContext(Dispatchers.IO) { File(draft.path).delete() } }
+                            // The file is not deleted here: a cancelled edit
+                            // must keep it, and the save that drops the
+                            // attachment deletes it only when no other task
+                            // still references it.
                             attachments.removeAt(index)
                         }) {
                             androidx.compose.material3.Icon(

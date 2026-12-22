@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
 import com.tolist.app.domain.AttachmentCleanup
+import com.tolist.app.domain.AttachmentFiles
 import com.tolist.app.domain.BackupValidation
 import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.domain.RestoreFiles
@@ -69,6 +70,10 @@ class ToListRepository(context: Context) {
         if (path.isBlank()) return
         withContext(Dispatchers.IO) {
             try {
+                // A file shared by another attachment row or task is still in
+                // use, for example after a duplicate, so it is kept.
+                if (db.attachmentDao().countByPath(path) > 0) return@withContext
+                if (db.taskDao().countByAttachmentPath(path) > 0) return@withContext
                 File(path).delete()
             } catch (e: Exception) {
                 // Attachment file already gone.
@@ -304,6 +309,38 @@ class ToListRepository(context: Context) {
         )
     }
 
+    /**
+     * Saves [task] as a new task and copies its attachment files to fresh
+     * names first, so the duplicate and the original never share one file.
+     * Deleting either task then leaves the other's attachment intact.
+     */
+    suspend fun duplicateTask(
+        task: TaskEntity,
+        subtasks: List<SubTaskEntity>,
+        attachments: List<Pair<String, String>>,
+    ): Long = withContext(Dispatchers.IO) {
+        val attachmentDir = File(appContext.filesDir, "attachments").apply { mkdirs() }
+        val taken = attachmentDir.listFiles()?.map { it.name }?.toSet() ?: emptySet()
+        val names = AttachmentFiles.copyNames(attachments.map { File(it.first).name }, taken)
+        val copied = attachments.mapIndexed { index, (path, kind) ->
+            val source = File(path)
+            if (!source.isFile) {
+                path to kind
+            } else {
+                val target = File(attachmentDir, names[index])
+                try {
+                    if (!target.exists()) source.copyTo(target, overwrite = false)
+                    target.absolutePath to kind
+                } catch (e: Exception) {
+                    // A name taken in the meantime: keep the original rather
+                    // than lose the attachment.
+                    path to kind
+                }
+            }
+        }
+        saveTask(task.copy(id = 0), subtasks, copied)
+    }
+
     suspend fun moveTaskToDate(task: TaskEntity, date: LocalDate) {
         db.taskDao().update(task.copy(dateEpochDay = date.toEpochDay(), updatedAtEpochMs = System.currentTimeMillis()))
         rescheduleTask(task.id)
@@ -312,29 +349,13 @@ class ToListRepository(context: Context) {
 
     private suspend fun completeTaskInDb(task: TaskEntity, now: Long) {
         if (task.repeatType != "NONE") {
-            val currentDate = LocalDate.ofEpochDay(task.dateEpochDay)
-            val today = LocalDate.now()
-            val nextDate: LocalDate? = if (task.repeatType == "CUSTOM") {
-                if (task.repeatWeekdays == 0) {
-                    null
-                } else {
-                    var cursor = maxOf(currentDate, today)
-                    var guard = 0
-                    do {
-                        cursor = cursor.plusDays(1)
-                        guard++
-                    } while ((task.repeatWeekdays and RepeatLogic.weekdayBit(cursor.dayOfWeek)) == 0 && guard < 370)
-                    if (guard >= 370) null else cursor
-                }
-            } else {
-                var cursor = currentDate
-                var guard = 0
-                while (!cursor.isAfter(today) && guard < 1000) {
-                    cursor = RepeatLogic.nextOccurrence(cursor, task.repeatType, task.repeatInterval) ?: break
-                    guard++
-                }
-                if (cursor.isAfter(today)) cursor else null
-            }
+            val nextDate = RepeatLogic.nextAfterCompletion(
+                current = LocalDate.ofEpochDay(task.dateEpochDay),
+                today = LocalDate.now(),
+                repeatType = task.repeatType,
+                interval = task.repeatInterval,
+                weekdaysBitmask = task.repeatWeekdays,
+            )
             if (nextDate != null) {
                 db.withTransaction {
                     db.taskDao().update(
@@ -375,9 +396,11 @@ class ToListRepository(context: Context) {
         ReminderScheduler.cancelTask(appContext, task.id)
         NotifHelper.cancelTaskNotification(appContext, task.id)
         if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
-        db.attachmentDao().getByTask(task.id).forEach { deleteAttachmentFile(it.path) }
-        deleteAttachmentFile(task.attachmentPath)
+        val attachmentPaths = db.attachmentDao().getByTask(task.id).map { it.path } + task.attachmentPath
+        // Remove the rows first: a file still referenced by another task is
+        // then kept by deleteAttachmentFile instead of being deleted twice.
         db.taskDao().deleteById(task.id)
+        attachmentPaths.forEach { deleteAttachmentFile(it) }
         refreshWidgets()
     }
 
@@ -457,11 +480,14 @@ class ToListRepository(context: Context) {
     }
 
     suspend fun deleteCompletedTasks() {
-        tasksOnce().filter { it.completed }.forEach { task ->
-            db.attachmentDao().getByTask(task.id).forEach { deleteAttachmentFile(it.path) }
-            deleteAttachmentFile(task.attachmentPath)
+        val completed = tasksOnce().filter { it.completed }
+        val attachmentPaths = completed.flatMap { task ->
+            db.attachmentDao().getByTask(task.id).map { it.path } + task.attachmentPath
         }
+        // Remove the rows first so a shared file is only deleted when the
+        // last task that references it is gone.
         db.taskDao().deleteCompleted()
+        attachmentPaths.forEach { deleteAttachmentFile(it) }
         refreshWidgets()
     }
 
@@ -611,16 +637,37 @@ class ToListRepository(context: Context) {
         db.routineItemDao().deleteById(item.id)
     }
 
+    /** Removes the routine seeding flags so a routine is rebuilt from scratch. */
+    private fun clearRoutineSeedFlags() {
+        val editor = flags.edit()
+        flags.all.keys.filter { it.startsWith("routine_seeded_") }.forEach { editor.remove(it) }
+        editor.apply()
+    }
+
+    /**
+     * Drops transient state that would otherwise survive a wipe and point at
+     * data that no longer exists: routine flags, snoozed reminders, posted
+     * reminder markers and the widget cache.
+     */
+    private fun clearTransientState() {
+        clearRoutineSeedFlags()
+        listOf("snoozes", "reminder_notified", "widget_cache").forEach { name ->
+            appContext.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().apply()
+        }
+    }
+
     suspend fun clearAllData() {
-        tasksOnce().forEach { task ->
+        val allTasks = tasksOnce()
+        val attachmentPaths = db.attachmentDao().observeAll().first().map { it.path } +
+            allTasks.map { it.attachmentPath }
+        allTasks.forEach { task ->
             ReminderScheduler.cancelTask(appContext, task.id)
             NotifHelper.cancelTaskNotification(appContext, task.id)
             if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
-            deleteAttachmentFile(task.attachmentPath)
         }
-        db.attachmentDao().observeAll().first().forEach { deleteAttachmentFile(it.path) }
         ReminderScheduler.cancelFocus(appContext)
         NotifHelper.cancelAll(appContext)
+        clearTransientState()
         db.withTransaction {
             db.attachmentDao().deleteAll()
             db.subTaskDao().deleteAll()
@@ -635,6 +682,8 @@ class ToListRepository(context: Context) {
             flags.edit().remove("seeded_v1").apply()
             initSeed()
         }
+        // The rows are gone, so every file is now unreferenced and removed.
+        attachmentPaths.forEach { deleteAttachmentFile(it) }
         refreshWidgets()
     }
 
@@ -792,13 +841,15 @@ class ToListRepository(context: Context) {
             zip.putNextEntry(java.util.zip.ZipEntry("backup.json"))
             zip.write(root.toString(2).toByteArray(Charsets.UTF_8))
             zip.closeEntry()
-            db.attachmentDao().observeAll().first().forEach { attachment ->
-                val source = File(attachment.path)
-                if (source.exists()) {
-                    zip.putNextEntry(java.util.zip.ZipEntry("attachments/" + source.name))
-                    source.inputStream().use { it.copyTo(zip) }
-                    zip.closeEntry()
-                }
+            db.attachmentDao().observeAll().first().let { attachmentRows ->
+                // One entry per distinct file name: two rows that share a file
+                // would otherwise fail the archive with a duplicate entry.
+                AttachmentFiles.zipEntries(attachmentRows.map { it.path }) { File(it).exists() }
+                    .forEach { (path, name) ->
+                        zip.putNextEntry(java.util.zip.ZipEntry("attachments/$name"))
+                        File(path).inputStream().use { it.copyTo(zip) }
+                        zip.closeEntry()
+                    }
             }
         }
         return file
@@ -1006,6 +1057,10 @@ class ToListRepository(context: Context) {
                 prepared.routineItems.forEach { db.routineItemDao().insert(it) }
             }
             committed = true
+
+            // Routine items were just replaced, so their seeding flags no
+            // longer describe what is stored.
+            clearRoutineSeedFlags()
 
             // The database now holds the restored data. Remove what only the
             // old data used, then rebuild reminders and calendar entries.
