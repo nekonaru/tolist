@@ -114,7 +114,7 @@ private fun TaskContextSheet(
         scope.launch {
             val subs = repo.subtasksOf(task.id).first()
             val attachments = repo.attachments(task.id)
-            repo.saveTask(
+            repo.duplicateTask(
                 task.copy(
                     id = 0,
                     title = task.title + context.getString(R.string.copy_suffix),

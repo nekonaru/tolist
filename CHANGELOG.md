@@ -2,6 +2,23 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.21.1
+
+Six audit fixes: repeating tasks always move forward, duplicates keep their own attachment files, and the PIN lock no longer leaks or stalls the app.
+
+### Bug fixes
+
+- **Repeating tasks.** Completing a future or long overdue repeating task now always moves it to its next date after today instead of leaving it on the same day or marking it done for good, and custom weekdays are respected.
+- **Duplicated attachments.** Duplicating a task copies its photo, audio and video files to new names, so deleting one task never deletes the other's file, and a backup with two rows that share a file name exports it once instead of failing.
+- **Widget privacy.** While a PIN is set, every widget body and count is masked, including Next up, and widgets refresh as soon as the PIN is set or removed.
+- **Forgot PIN.** The app only opens after all data and the PIN are actually gone, with a progress dialog while it works.
+- **Lock screen timing.** The lock screen no longer appears late: the splash waits for settings, and screenshots are blocked from the first frame through a synchronous PIN mirror.
+- **Clearing data.** Delete all data now also clears routine flags, snoozes, reminder markers and the widget cache, and a restored backup drops stale routine flags.
+
+### Improvements
+
+- **PIN checks off the main thread.** Hashing and checking a PIN now runs on a background dispatcher with a progress indicator, so the lock screen and the PIN dialogs stay responsive.
+
 ## v2.21.0
 
 Motion and micro-detail polish: dialogs and screens move with one rhythm, and small actions answer back.

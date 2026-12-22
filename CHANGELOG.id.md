@@ -2,6 +2,23 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.21.1
+
+Enam perbaikan audit: tugas berulang selalu maju, duplikat punya file lampiran sendiri, dan kunci PIN tidak lagi bocor atau memperlambat aplikasi.
+
+### Perbaikan bug
+
+- **Tugas berulang.** Menyelesaikan tugas berulang yang masih di depan atau sudah lama terlewat kini selalu memindahkannya ke tanggal berikutnya setelah hari ini, bukan membiarkannya di hari yang sama atau menandainya selesai selamanya, dan hari khusus tetap dihormati.
+- **Lampiran duplikat.** Menduplikasi tugas menyalin file foto, audio dan videonya ke nama baru, jadi menghapus satu tugas tidak menghapus file tugas lain, dan cadangan dengan dua baris bernama file sama hanya mengekspornya sekali alih-alih gagal.
+- **Privasi widget.** Saat PIN aktif, setiap isi dan angka widget disamarkan, termasuk Berikutnya, dan widget diperbarui begitu PIN dipasang atau dihapus.
+- **Lupa PIN.** Aplikasi hanya terbuka setelah semua data dan PIN benar-benar hilang, dengan dialog progres selama prosesnya.
+- **Waktu layar kunci.** Layar kunci tidak lagi muncul terlambat: splash menunggu pengaturan, dan tangkapan layar diblokir sejak frame pertama lewat cermin PIN yang sinkron.
+- **Hapus data.** Hapus semua data kini juga membersihkan flag rutinitas, tunda pengingat, penanda pengingat dan cache widget, dan cadangan yang dipulihkan membuang flag rutinitas lama.
+
+### Peningkatan
+
+- **Pemeriksaan PIN di luar thread utama.** Hash dan pemeriksaan PIN kini berjalan di dispatcher latar dengan indikator progres, jadi layar kunci dan dialog PIN tetap responsif.
+
 ## v2.21.0
 
 Polesan gerak dan detail kecil: dialog dan layar bergerak dengan satu ritme, dan aksi kecil memberi balasan.
