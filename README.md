@@ -166,7 +166,7 @@
 |---------|-------------|
 | **Fully offline** | No internet permission at all |
 | **No account** | No login, no ads, no billing. Every feature and theme is free |
-| **PIN lock** | Optional 4 to 6 digit lock, hashed with PBKDF2, with attempt backoff, a confirmed reset path, and hidden previews while locked |
+| **PIN lock** | Optional 4 to 6 digit lock, hashed with PBKDF2, with attempt backoff, a confirmed reset path, hidden previews while locked, and optional fingerprint or face unlock when the device supports it |
 | **Backup and restore** | Export your tasks, habits, notes and attachments as one ZIP file (JSON plus attachments), import it with full validation. Settings and the PIN stay out of a backup |
 | **8 themes plus custom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee and Mono, each in light and dark, or follow the system, plus a custom accent color, a fully custom theme you design yourself, and an AMOLED pure-black mode |
 | **English and Indonesian UI** | Switch language inside the app, English is the source language |

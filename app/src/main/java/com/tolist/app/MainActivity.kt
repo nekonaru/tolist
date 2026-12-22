@@ -5,13 +5,13 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.fragment.app.FragmentActivity
 import com.tolist.app.data.RepositoryProvider
 import com.tolist.app.reminder.ReminderIntents
 import com.tolist.app.ui.ToListApp
@@ -26,7 +26,12 @@ import androidx.lifecycle.repeatOnLifecycle
 private const val SPLASH_HOLD_MS = 650L
 private const val SPLASH_EXIT_MS = 280
 
-class MainActivity : ComponentActivity() {
+/**
+ * Hosts the Compose app. It is a FragmentActivity because the biometric
+ * prompt on older Android versions shows its dialog through the support
+ * fragment manager.
+ */
+class MainActivity : FragmentActivity() {
     private val repo by lazy { RepositoryProvider.get(applicationContext) }
 
     private var pendingTaskId by mutableStateOf(0L)

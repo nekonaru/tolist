@@ -50,6 +50,7 @@ data class AppSettings(
     val alarmSoundUri: String = "",
     val notificationSoundUri: String = "",
     val pinHash: String = "",
+    val biometricUnlock: Boolean = true,
     val pinFailures: Int = 0,
     val pinLockedUntilMs: Long = 0,
     val pinLockDeadlineElapsed: Long = 0,
@@ -78,6 +79,7 @@ class PreferencesRepository(private val context: Context) {
     private val alarmSoundKey = stringPreferencesKey("alarm_sound_uri")
     private val notificationSoundKey = stringPreferencesKey("notification_sound_uri")
     private val pinHashKey = stringPreferencesKey("pin_hash")
+    private val biometricUnlockKey = booleanPreferencesKey("biometric_unlock")
     private val pinFailuresKey = intPreferencesKey("pin_failures")
     private val pinLockedUntilKey = longPreferencesKey("pin_locked_until_ms")
     private val pinLockDeadlineElapsedKey = longPreferencesKey("pin_lock_deadline_elapsed")
@@ -106,6 +108,7 @@ class PreferencesRepository(private val context: Context) {
             alarmSoundUri = prefs[alarmSoundKey] ?: "",
             notificationSoundUri = prefs[notificationSoundKey] ?: "",
             pinHash = prefs[pinHashKey] ?: "",
+            biometricUnlock = prefs[biometricUnlockKey] ?: true,
             pinFailures = prefs[pinFailuresKey] ?: 0,
             pinLockedUntilMs = prefs[pinLockedUntilKey] ?: 0L,
             pinLockDeadlineElapsed = prefs[pinLockDeadlineElapsedKey] ?: 0L,
@@ -162,6 +165,9 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setNotificationSoundUri(value: String) =
         context.dataStore.edit { it[notificationSoundKey] = value }
+
+    suspend fun setBiometricUnlock(value: Boolean) =
+        context.dataStore.edit { it[biometricUnlockKey] = value }
 
     suspend fun setPinHash(value: String) {
         // Mirror first, so a window that starts while the write runs is

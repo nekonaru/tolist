@@ -205,6 +205,7 @@ fun SettingsScreen(
     var searchQuery by remember { mutableStateOf("") }
 
     val exactAllowed = remember(resumeTick) { ReminderScheduler.canScheduleExact(context) }
+    val biometricAvailable = remember(resumeTick) { BiometricUnlock.isAvailable(context) }
     val notifGranted = remember(resumeTick) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
@@ -327,7 +328,9 @@ fun SettingsScreen(
             stringResource(R.string.lock_set),
             stringResource(R.string.lock_change),
             stringResource(R.string.lock_remove),
+            stringResource(R.string.biometric_settings_label),
             "pin", "lock", "kunci", "sandi", "password",
+            "biometric", "fingerprint", "face", "sidik jari", "wajah",
         ),
     )
     val calendarEntry = SettingsSearchEntry(
@@ -645,6 +648,21 @@ fun SettingsScreen(
                                 TextButton(onClick = { confirmRemovePin = true }) {
                                     Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
                                 }
+                            }
+                        }
+                        // Only meaningful with a PIN, since the PIN stays
+                        // the fallback, and only where biometrics exist.
+                        if (settings.pinHash.isNotBlank() && biometricAvailable) {
+                            SettingsRow(
+                                title = stringResource(R.string.biometric_settings_label),
+                                subtitle = stringResource(R.string.biometric_settings_body),
+                            ) {
+                                Switch(
+                                    checked = settings.biometricUnlock,
+                                    onCheckedChange = { enabled ->
+                                        scope.launch { repo.prefs.setBiometricUnlock(enabled) }
+                                    },
+                                )
                             }
                         }
                     }
