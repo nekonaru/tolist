@@ -158,7 +158,7 @@
 | **Tunda dan selesaikan** | Tangani pengingat langsung dari notifikasinya |
 | **Bertahan setelah restart** | Alarm dijadwalkan ulang setelah boot, perubahan waktu atau update aplikasi, dan pengingat yang terlewat saat perangkat mati tetap dikirim |
 | **Suara pilihanmu** | Pilih nada alarm dan notifikasi, termasuk senyap, rekam suara alarm sendiri, dan atur durasi tunda |
-| **Sinkron kalender (opsional)** | Tugas berjam bisa ditulis ke kalender perangkat, mati secara bawaan |
+| **Sinkron kalender (opsional)** | Tugas juga bisa ditulis ke kalender perangkat, yang tanpa jam sebagai acara sepanjang hari, dengan alarm kalender opsional, mati secara bawaan |
 
 ### Privasi, Tampilan dan Bahasa
 
@@ -167,7 +167,7 @@
 | **Sepenuhnya offline** | Tanpa izin internet sama sekali |
 | **Tanpa akun** | Tanpa login, iklan atau pembayaran. Semua fitur dan tema gratis |
 | **Kunci PIN** | Kunci opsional 4 sampai 6 digit, di-hash dengan PBKDF2, dengan jeda setelah salah, jalur reset yang dikonfirmasi, dan pratinjau tersembunyi saat terkunci |
-| **Cadangan dan pulihkan** | Ekspor semua data sebagai satu file ZIP (JSON plus lampiran), impor dengan validasi penuh |
+| **Cadangan dan pulihkan** | Ekspor tugas, kebiasaan, catatan, dan lampiran sebagai satu file ZIP (JSON plus lampiran), impor dengan validasi penuh. Pengaturan dan PIN tidak ikut tercadang |
 | **8 tema plus kustom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee dan Mono, masing-masing terang dan gelap, atau ikuti sistem, plus warna aksen kustom, tema kustom yang kamu rancang sendiri, dan mode hitam pekat AMOLED |
 | **UI Inggris dan Indonesia** | Ganti bahasa di dalam aplikasi, bahasa Inggris adalah bahasa sumber |
 | **Onboarding** | Tiga halaman pengenalan saat pertama dibuka, tampil sekali |

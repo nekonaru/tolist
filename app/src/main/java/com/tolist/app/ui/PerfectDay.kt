@@ -20,7 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,7 +44,7 @@ fun PerfectDayScreen(repo: ToListRepository) {
     var morningText by remember { mutableStateOf("") }
     var eveningText by remember { mutableStateOf("") }
     LaunchedEffect(today) { repo.ensureRoutineFor(today) }
-    val items by repo.routineFor(today.toEpochDay()).collectAsState(initial = emptyList())
+    val items by repo.routineFor(today.toEpochDay()).collectAsStateWithLifecycle(initialValue = emptyList())
     val morning = items.filter { it.phase == "MORNING" }
     val evening = items.filter { it.phase == "EVENING" }
 

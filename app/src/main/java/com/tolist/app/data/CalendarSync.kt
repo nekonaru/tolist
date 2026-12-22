@@ -6,7 +6,6 @@ import android.content.Context
 import android.provider.CalendarContract
 import com.tolist.app.domain.CalendarLogic
 import java.time.ZoneId
-import java.util.TimeZone
 
 object CalendarSync {
     /**
@@ -40,11 +39,14 @@ object CalendarSync {
 
     /**
      * Updates the task's event in place when it already exists, otherwise
-     * inserts one. Returns the event id, or 0 when nothing could be written.
+     * inserts one. A task without a time becomes an all-day event. The device
+     * reminder is only written when [withReminder] is true, because tolist
+     * already notifies on its own. Returns the event id, or 0 when nothing
+     * could be written.
      */
-    fun upsert(context: Context, task: TaskEntity): Long {
+    fun upsert(context: Context, task: TaskEntity, withReminder: Boolean = false): Long {
         val resolver = context.contentResolver
-        val (startMs, endMs) = CalendarLogic.eventWindow(
+        val window = CalendarLogic.eventWindow(
             task.dateEpochDay,
             task.timeMinutes,
             ZoneId.systemDefault(),
@@ -53,11 +55,11 @@ object CalendarSync {
             put(CalendarContract.Events.TITLE, task.title)
             // Always written so an in-place update clears old notes too.
             put(CalendarContract.Events.DESCRIPTION, task.notes)
-            put(CalendarContract.Events.DTSTART, startMs)
-            put(CalendarContract.Events.DTEND, endMs)
-            put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
-            put(CalendarContract.Events.ALL_DAY, 0)
-            put(CalendarContract.Events.HAS_ALARM, if (task.reminderMinutesBefore >= 0) 1 else 0)
+            put(CalendarContract.Events.DTSTART, window.startMs)
+            put(CalendarContract.Events.DTEND, window.endMs)
+            put(CalendarContract.Events.EVENT_TIMEZONE, window.timeZone)
+            put(CalendarContract.Events.ALL_DAY, if (window.allDay) 1 else 0)
+            put(CalendarContract.Events.HAS_ALARM, if (withReminder && task.reminderMinutesBefore >= 0) 1 else 0)
         }
 
         var eventId = task.calendarEventId
@@ -89,15 +91,16 @@ object CalendarSync {
             } ?: return 0L
             eventId = ContentUris.parseId(uri)
         }
-        replaceReminder(context, task, eventId)
+        replaceReminder(context, task, eventId, withReminder)
         return eventId
     }
 
     /**
-     * Keeps exactly one reminder for the event, so an update does not stack a
-     * second alert on top of the old one.
+     * Keeps at most one reminder for the event, so an update does not stack a
+     * second alert on top of the old one. With [withReminder] off, any old
+     * device reminder is removed instead.
      */
-    private fun replaceReminder(context: Context, task: TaskEntity, eventId: Long) {
+    private fun replaceReminder(context: Context, task: TaskEntity, eventId: Long, withReminder: Boolean) {
         if (eventId <= 0L) return
         try {
             val resolver = context.contentResolver
@@ -106,7 +109,7 @@ object CalendarSync {
                 "${CalendarContract.Reminders.EVENT_ID} = ?",
                 arrayOf(eventId.toString()),
             )
-            if (task.reminderMinutesBefore >= 0) {
+            if (withReminder && task.reminderMinutesBefore >= 0) {
                 val reminderValues = ContentValues().apply {
                     put(CalendarContract.Reminders.EVENT_ID, eventId)
                     put(CalendarContract.Reminders.MINUTES, task.reminderMinutesBefore)

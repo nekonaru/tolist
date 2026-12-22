@@ -22,7 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -48,8 +48,8 @@ fun TemplatesScreen(
     onOpenEditor: (Long) -> Unit,
     onApply: (TemplateEntity) -> Unit,
 ) {
-    val templates by repo.templates.collectAsState(initial = emptyList())
-    val categories by repo.categories.collectAsState(initial = emptyList())
+    val templates by repo.templates.collectAsStateWithLifecycle(initialValue = emptyList())
+    val categories by repo.categories.collectAsStateWithLifecycle(initialValue = emptyList())
     val categoryById = remember(categories) { categories.associateBy { it.id } }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -121,7 +121,7 @@ fun TemplatesScreen(
 fun TemplateEditorScreen(repo: ToListRepository, templateId: Long, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val categories by repo.categories.collectAsState(initial = emptyList())
+    val categories by repo.categories.collectAsStateWithLifecycle(initialValue = emptyList())
     var existingState by remember(templateId) { mutableStateOf<TemplateEntity?>(null) }
     LaunchedEffect(templateId) {
         existingState = if (templateId > 0) repo.database().templateDao().getById(templateId) else null

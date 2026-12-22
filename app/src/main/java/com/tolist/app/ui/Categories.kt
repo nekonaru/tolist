@@ -27,7 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,8 +48,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun CategoriesScreen(repo: ToListRepository) {
     val scope = rememberCoroutineScope()
-    val categories by repo.categories.collectAsState(initial = emptyList())
-    val tasks by repo.tasks.collectAsState(initial = emptyList())
+    val categories by repo.categories.collectAsStateWithLifecycle(initialValue = emptyList())
+    val tasks by repo.tasks.collectAsStateWithLifecycle(initialValue = emptyList())
     var showDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<CategoryEntity?>(null) }
 

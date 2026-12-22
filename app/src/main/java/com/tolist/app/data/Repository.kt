@@ -11,10 +11,12 @@ import com.tolist.app.domain.AttachmentFiles
 import com.tolist.app.domain.BackupValidation
 import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.domain.RestoreFiles
+import com.tolist.app.domain.WidgetRefreshGate
 import com.tolist.app.reminder.NotifHelper
 import com.tolist.app.reminder.ReminderScheduler
 import com.tolist.app.widget.WidgetUpdater
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -24,6 +26,9 @@ import java.io.File
 import java.nio.file.Files
 import java.time.LocalDate
 import java.util.Locale
+
+/** How long a widget update waits to merge a burst of data changes. */
+private const val WIDGET_REFRESH_DEBOUNCE_MS = 500L
 
 class ToListRepository(context: Context) {
     private val appContext = context.applicationContext
@@ -60,10 +65,34 @@ class ToListRepository(context: Context) {
 
     private suspend fun tasksOnce(): List<TaskEntity> = db.taskDao().observeAll().first()
 
+    /**
+     * Open tasks only, which is all the home screen widgets ever show, so a
+     * widget refresh does not read the completed rows too.
+     */
+    suspend fun openTasksOnce(): List<TaskEntity> = db.taskDao().getOpen()
+
+    private val widgetRefreshGate = WidgetRefreshGate()
+
+    /**
+     * Reloads the home screen widgets, at most once per burst of changes. A
+     * short wait first lets a save, a completion and a calendar write that
+     * happen together produce one widget update instead of several, each
+     * reading the task table again. A change that lands while the refresh runs
+     * gets one more pass.
+     */
     private suspend fun refreshWidgets() {
-        val all = tasksOnce()
-        WidgetUpdater.refreshFromTasks(appContext, all, prefs.current().pinHash.isNotBlank())
-        WidgetUpdater.updateAll(appContext)
+        if (!widgetRefreshGate.begin()) return
+        var another = true
+        while (another) {
+            try {
+                delay(WIDGET_REFRESH_DEBOUNCE_MS)
+                val all = openTasksOnce()
+                WidgetUpdater.refreshFromTasks(appContext, all, prefs.current().pinHash.isNotBlank())
+                WidgetUpdater.updateAll(appContext)
+            } finally {
+                another = widgetRefreshGate.end()
+            }
+        }
     }
 
     private suspend fun deleteAttachmentFile(path: String) {
@@ -82,12 +111,12 @@ class ToListRepository(context: Context) {
     }
 
     suspend fun backfillCalendarEvents() {
-        tasksOnce().filter { !it.completed }.forEach { syncCalendarFor(it.id) }
+        db.taskDao().getOpen().forEach { syncCalendarFor(it.id) }
     }
 
     suspend fun removeAllCalendarEvents() {
         withContext(Dispatchers.IO) {
-            tasksOnce().filter { it.calendarEventId > 0L }.forEach { task ->
+            db.taskDao().getWithCalendarEvent().forEach { task ->
                 CalendarSync.delete(appContext, task.calendarEventId)
                 db.taskDao().setCalendarEventId(task.id, 0L)
             }
@@ -111,7 +140,7 @@ class ToListRepository(context: Context) {
                         db.taskDao().setCalendarEventId(task.id, 0L)
                     }
                 } else {
-                    val eventId = CalendarSync.upsert(appContext, task)
+                    val eventId = CalendarSync.upsert(appContext, task, currentSettings.calendarReminders)
                     if (eventId > 0L) db.taskDao().setCalendarEventId(task.id, eventId)
                 }
             } catch (e: Exception) {
@@ -485,7 +514,7 @@ class ToListRepository(context: Context) {
     }
 
     suspend fun deleteCompletedTasks() {
-        val completed = tasksOnce().filter { it.completed }
+        val completed = db.taskDao().getCompleted()
         val attachmentPaths = completed.flatMap { task ->
             db.attachmentDao().getByTask(task.id).map { it.path } + task.attachmentPath
         }
@@ -1141,7 +1170,7 @@ class ToListRepository(context: Context) {
                 }
                 ReminderScheduler.cancelFocus(appContext)
                 NotifHelper.cancelAll(appContext)
-                tasksOnce().filter { !it.completed && it.reminderMinutesBefore >= 0 }.forEach { task ->
+                db.taskDao().getOpenWithReminder().forEach { task ->
                     ReminderScheduler.scheduleTask(appContext, task)
                 }
                 refreshWidgets()

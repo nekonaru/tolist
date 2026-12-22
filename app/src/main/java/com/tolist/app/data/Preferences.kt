@@ -56,6 +56,7 @@ data class AppSettings(
     val pinLockAnchorElapsed: Long = 0,
     val pinLockAnchorWall: Long = 0,
     val calendarSync: Boolean = false,
+    val calendarReminders: Boolean = false,
     val showCompletedOnToday: Boolean = true,
     val smartDates: Boolean = true,
     val smartTimes: Boolean = true,
@@ -83,6 +84,7 @@ class PreferencesRepository(private val context: Context) {
     private val pinLockAnchorElapsedKey = longPreferencesKey("pin_lock_anchor_elapsed")
     private val pinLockAnchorWallKey = longPreferencesKey("pin_lock_anchor_wall")
     private val calendarSyncKey = booleanPreferencesKey("calendar_sync")
+    private val calendarRemindersKey = booleanPreferencesKey("calendar_reminders")
     private val showCompletedKey = booleanPreferencesKey("show_completed_on_today")
     private val smartDatesKey = booleanPreferencesKey("smart_dates")
     private val smartTimesKey = booleanPreferencesKey("smart_times")
@@ -110,6 +112,7 @@ class PreferencesRepository(private val context: Context) {
             pinLockAnchorElapsed = prefs[pinLockAnchorElapsedKey] ?: 0L,
             pinLockAnchorWall = prefs[pinLockAnchorWallKey] ?: 0L,
             calendarSync = prefs[calendarSyncKey] ?: false,
+            calendarReminders = prefs[calendarRemindersKey] ?: false,
             showCompletedOnToday = prefs[showCompletedKey] ?: true,
             smartDates = prefs[smartDatesKey] ?: true,
             smartTimes = prefs[smartTimesKey] ?: true,
@@ -216,6 +219,8 @@ class PreferencesRepository(private val context: Context) {
     }
 
     suspend fun setCalendarSync(value: Boolean) = context.dataStore.edit { it[calendarSyncKey] = value }
+
+    suspend fun setCalendarReminders(value: Boolean) = context.dataStore.edit { it[calendarRemindersKey] = value }
 
     suspend fun setShowCompletedOnToday(value: Boolean) =
         context.dataStore.edit { it[showCompletedKey] = value }

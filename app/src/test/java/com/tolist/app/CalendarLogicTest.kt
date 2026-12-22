@@ -45,21 +45,26 @@ class CalendarLogicTest {
     fun eventWindowUsesTaskTimeInGivenZone() {
         val zone = ZoneId.of("Asia/Jakarta")
         val day = LocalDate.of(2026, 1, 5).toEpochDay()
-        val (start, end) = CalendarLogic.eventWindow(day, 540, zone)
+        val window = CalendarLogic.eventWindow(day, 540, zone)
         val expected = LocalDateTime.of(LocalDate.of(2026, 1, 5), LocalTime.of(9, 0))
             .atZone(zone).toInstant().toEpochMilli()
-        assertEquals(expected, start)
-        assertEquals(expected + 60L * 60_000L, end)
+        assertEquals(expected, window.startMs)
+        assertEquals(expected + 60L * 60_000L, window.endMs)
+        assertFalse(window.allDay)
+        assertEquals(zone.id, window.timeZone)
     }
 
     @Test
-    fun eventWindowFallsBackToNineForInvalidTime() {
-        val zone = ZoneId.of("UTC")
+    fun eventWindowWithoutTimeIsAnAllDayUtcEvent() {
+        val zone = ZoneId.of("Asia/Jakarta")
         val day = LocalDate.of(2026, 1, 5).toEpochDay()
-        val (start, _) = CalendarLogic.eventWindow(day, -1, zone)
-        val expected = LocalDateTime.of(LocalDate.of(2026, 1, 5), LocalTime.of(9, 0))
-            .atZone(zone).toInstant().toEpochMilli()
-        assertEquals(expected, start)
+        val window = CalendarLogic.eventWindow(day, -1, zone)
+        val expected = LocalDate.of(2026, 1, 5).atStartOfDay(java.time.ZoneOffset.UTC)
+            .toInstant().toEpochMilli()
+        assertTrue(window.allDay)
+        assertEquals(expected, window.startMs)
+        assertEquals(expected + 24L * 60L * 60_000L, window.endMs)
+        assertEquals("UTC", window.timeZone)
     }
 
     @Test

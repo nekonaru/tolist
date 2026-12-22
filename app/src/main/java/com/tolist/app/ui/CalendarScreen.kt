@@ -40,7 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -235,8 +235,8 @@ fun CalendarScreen(
     onAddTask: (LocalDate) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val allTasks by repo.tasks.collectAsState(initial = emptyList())
-    val categories by repo.categories.collectAsState(initial = emptyList())
+    val allTasks by repo.tasks.collectAsStateWithLifecycle(initialValue = emptyList())
+    val categories by repo.categories.collectAsStateWithLifecycle(initialValue = emptyList())
     val categoryById = remember(categories) { categories.associateBy { it.id } }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selected by remember { mutableStateOf(LocalDate.now()) }

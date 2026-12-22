@@ -158,5 +158,13 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_quick_info" />
         </receiver>
+
+        <receiver
+            android:name=".widget.WidgetMidnightReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.tolist.app.WIDGET_MIDNIGHT" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

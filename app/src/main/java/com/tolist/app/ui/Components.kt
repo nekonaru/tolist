@@ -32,7 +32,10 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,9 +53,14 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.tolist.app.R
 import com.tolist.app.data.TaskEntity
+import kotlinx.coroutines.delay
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -286,8 +294,35 @@ fun DayProgressRing(done: Int, total: Int, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Today's date, refreshed when the app resumes and again just after midnight,
+ * so a screen left open overnight never keeps showing yesterday.
+ */
 @Composable
-fun HeroHeader(openCount: Int, doneCount: Int, modifier: Modifier = Modifier) {
+fun rememberToday(): LocalDate {
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) today = LocalDate.now()
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(today) {
+        while (true) {
+            val now = LocalDateTime.now()
+            val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay()
+            val waitMs = Duration.between(now, nextMidnight).toMillis().coerceAtLeast(1_000L) + 1_000L
+            delay(waitMs)
+            today = LocalDate.now()
+        }
+    }
+    return today
+}
+
+@Composable
+fun HeroHeader(openCount: Int, doneCount: Int, date: LocalDate = LocalDate.now(), modifier: Modifier = Modifier) {
     val hour = java.time.LocalTime.now().hour
     val greetingRes = when (hour) {
         in 5..11 -> R.string.greet_morning
@@ -345,7 +380,7 @@ fun HeroHeader(openCount: Int, doneCount: Int, modifier: Modifier = Modifier) {
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = formatDate(LocalDate.now()),
+                    text = formatDate(date),
                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
                     style = MaterialTheme.typography.bodyMedium,
                 )

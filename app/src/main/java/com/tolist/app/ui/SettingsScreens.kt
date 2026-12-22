@@ -55,12 +55,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +87,7 @@ import com.tolist.app.data.LanguagePrefs
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.reminder.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -332,7 +335,9 @@ fun SettingsScreen(
         keywords = listOf(
             stringResource(R.string.calendar_sync_label),
             stringResource(R.string.calendar_sync_body),
-            "calendar", "kalender", "sync", "sinkron", "agenda",
+            stringResource(R.string.calendar_reminders_label),
+            stringResource(R.string.calendar_reminders_body),
+            "calendar", "kalender", "sync", "sinkron", "agenda", "reminder", "pengingat",
         ),
     )
     val backupEntry = SettingsSearchEntry(
@@ -678,6 +683,24 @@ fun SettingsScreen(
                                 },
                             )
                         }
+                        // tolist already sends its own reminder, so the device
+                        // calendar alert is a separate choice and off by default.
+                        if (settings.calendarSync) {
+                            SettingsRow(
+                                title = stringResource(R.string.calendar_reminders_label),
+                                subtitle = stringResource(R.string.calendar_reminders_body),
+                            ) {
+                                Switch(
+                                    checked = settings.calendarReminders,
+                                    onCheckedChange = { enabled ->
+                                        scope.launch {
+                                            repo.prefs.setCalendarReminders(enabled)
+                                            repo.backfillCalendarEvents()
+                                        }
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -842,7 +865,10 @@ fun SettingsScreen(
     if (showPinDialog) {
         PinSetDialog(
             requireCurrent = settings.pinHash.isNotBlank(),
+            remainingLockMs = { repo.prefs.pinLockRemainingMs(settings) },
             onCheckCurrent = { candidate -> repo.prefs.checkPin(candidate, settings.pinHash) },
+            onWrongPin = { scope.launch { repo.prefs.registerPinFailure() } },
+            onVerified = { scope.launch { repo.prefs.resetPinFailures() } },
             onDismiss = { showPinDialog = false },
             onSave = { pin ->
                 scope.launch {
@@ -858,7 +884,10 @@ fun SettingsScreen(
     if (confirmRemovePin) {
         PinCheckDialog(
             titleRes = R.string.lock_remove_confirm_title,
+            remainingLockMs = { repo.prefs.pinLockRemainingMs(settings) },
             onCheck = { candidate -> repo.prefs.checkPin(candidate, settings.pinHash) },
+            onWrongPin = { scope.launch { repo.prefs.registerPinFailure() } },
+            onVerified = { scope.launch { repo.prefs.resetPinFailures() } },
             onConfirm = {
                 scope.launch { repo.prefs.setPinHash("") }
                 confirmRemovePin = false
@@ -1085,10 +1114,31 @@ private fun RecordSoundDialog(onDismiss: () -> Unit, onSaved: (String) -> Unit) 
     }
 }
 
+/**
+ * Milliseconds left on the PIN lock, re-read twice a second while a dialog is
+ * open. A wrong attempt written to settings starts the countdown without the
+ * dialog needing a recomposition key.
+ */
+@Composable
+private fun rememberPinLockRemaining(remainingLockMs: () -> Long): Long {
+    val current = rememberUpdatedState(remainingLockMs)
+    var remaining by remember { mutableLongStateOf(remainingLockMs()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            remaining = current.value()
+            delay(500L)
+        }
+    }
+    return remaining
+}
+
 @Composable
 private fun PinCheckDialog(
     titleRes: Int,
+    remainingLockMs: () -> Long,
     onCheck: (String) -> Boolean,
+    onWrongPin: () -> Unit,
+    onVerified: () -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1096,6 +1146,9 @@ private fun PinCheckDialog(
     var invalid by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val remainingMs = rememberPinLockRemaining(remainingLockMs)
+    val isLocked = remainingMs > 0L
+    val remainingSeconds = ((remainingMs + 999L) / 1000L).coerceAtLeast(1L)
     AnimatedDialog { dialogModifier, close ->
         AlertDialog(
             modifier = dialogModifier,
@@ -1116,7 +1169,13 @@ private fun PinCheckDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         singleLine = true,
                     )
-                    if (invalid) {
+                    if (isLocked) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.lock_wrong) + " (" + remainingSeconds + "s)",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else if (invalid) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(stringResource(R.string.lock_wrong), color = MaterialTheme.colorScheme.error)
                     }
@@ -1124,7 +1183,7 @@ private fun PinCheckDialog(
             },
             confirmButton = {
                 TextButton(
-                    enabled = !checking,
+                    enabled = !checking && !isLocked,
                     onClick = {
                         // PBKDF2 never runs on the main thread, and the
                         // button shows progress while it checks.
@@ -1132,7 +1191,13 @@ private fun PinCheckDialog(
                         scope.launch {
                             val matched = withContext(Dispatchers.Default) { onCheck(pin) }
                             checking = false
-                            if (matched) close(onConfirm) else invalid = true
+                            if (matched) {
+                                onVerified()
+                                close(onConfirm)
+                            } else {
+                                invalid = true
+                                onWrongPin()
+                            }
                         }
                     },
                 ) {
@@ -1155,7 +1220,10 @@ private fun PinCheckDialog(
 @Composable
 private fun PinSetDialog(
     requireCurrent: Boolean,
+    remainingLockMs: () -> Long,
     onCheckCurrent: (String) -> Boolean,
+    onWrongPin: () -> Unit,
+    onVerified: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
 ) {
@@ -1164,6 +1232,9 @@ private fun PinSetDialog(
     var invalid by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val remainingMs = rememberPinLockRemaining(remainingLockMs)
+    val isLocked = requireCurrent && remainingMs > 0L
+    val remainingSeconds = ((remainingMs + 999L) / 1000L).coerceAtLeast(1L)
     AnimatedDialog { dialogModifier, close ->
         AlertDialog(
             modifier = dialogModifier,
@@ -1196,7 +1267,13 @@ private fun PinSetDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         singleLine = true,
                     )
-                    if (invalid) {
+                    if (isLocked) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.lock_wrong) + " (" + remainingSeconds + "s)",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else if (invalid) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(stringResource(R.string.lock_wrong), color = MaterialTheme.colorScheme.error)
                     }
@@ -1204,7 +1281,7 @@ private fun PinSetDialog(
             },
             confirmButton = {
                 TextButton(
-                    enabled = !checking,
+                    enabled = !checking && !isLocked,
                     onClick = {
                         when {
                             pin.length !in 4..6 -> invalid = true
@@ -1216,7 +1293,13 @@ private fun PinSetDialog(
                                 scope.launch {
                                     val matched = withContext(Dispatchers.Default) { onCheckCurrent(currentPin) }
                                     checking = false
-                                    if (matched) close { onSave(pin) } else invalid = true
+                                    if (matched) {
+                                        onVerified()
+                                        close { onSave(pin) }
+                                    } else {
+                                        invalid = true
+                                        onWrongPin()
+                                    }
                                 }
                             }
                         }

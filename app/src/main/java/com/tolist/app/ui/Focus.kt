@@ -41,7 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -87,8 +87,8 @@ fun FocusScreen(
     val context = LocalContext.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val tasks by repo.tasks.collectAsState(initial = emptyList())
-    val sessions by repo.focusSessions.collectAsState(initial = emptyList())
+    val tasks by repo.tasks.collectAsStateWithLifecycle(initialValue = emptyList())
+    val sessions by repo.focusSessions.collectAsStateWithLifecycle(initialValue = emptyList())
     val openTasks = tasks.filter { !it.completed }
 
     var selectedTaskId by rememberSaveable { mutableLongStateOf(0L) }

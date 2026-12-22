@@ -44,6 +44,7 @@
     <string name="notif_channel_reminders">Task reminders</string>
     <string name="notif_channel_focus">Focus timer</string>
     <string name="notif_focus_title">Focus session finished</string>
+    <string name="notif_focus_hidden">Session finished. Open tolist to see it.</string>
     <string name="notif_complete">Complete</string>
     <string name="notif_snooze">Snooze</string>
     <string name="shortcut_create_short">New task</string>
@@ -389,10 +390,12 @@
     <string name="pin_new_hint">New PIN (4 to 6 digits)</string>
     <string name="pin_saved">PIN saved</string>
     <string name="calendar_sync_label">Sync to device calendar</string>
-    <string name="calendar_sync_body">Timed tasks are also added to your device calendar.</string>
+    <string name="calendar_sync_body">Tasks are also added to your device calendar, timed or all day.</string>
+    <string name="calendar_reminders_label">Calendar reminders</string>
+    <string name="calendar_reminders_body">Also add the device calendar alert. tolist already sends its own reminder.</string>
     <string name="show_completed_label">Show completed on Today</string>
     <string name="export_backup">Export backup</string>
-    <string name="export_backup_body">Share one ZIP file with all tasks, habits, notes, and attachment files.</string>
+    <string name="export_backup_body">Share one ZIP file with all tasks, habits, notes, and attachment files. Settings and the PIN are not included.</string>
     <string name="import_backup">Import backup</string>
     <string name="import_backup_body">Restore from a backup file. Current data will be replaced.</string>
     <string name="import_success">Backup imported</string>
@@ -418,6 +421,7 @@
     <string name="faq_q4">How do I use Smart create?</string>
     <string name="faq_a4">Type a task the way you would say it, like "Dentist tomorrow 9 am @Health". tolist reads the date, time, category, and priority, then opens the normal editor for a final check.</string>
     <string name="editor_reminder_past">This reminder time is already in the past. Pick a later time or no reminder.</string>
+    <string name="editor_repeat_reminder_helper">A repeating reminder fires once per occurrence, and completing the task schedules the next one.</string>
     <string name="editor_custom_days_required">Pick at least one day for custom repeat.</string>
     <string name="editor_save_failed">Could not save the task. Please try again.</string>
     <string name="editor_discard_title">Discard changes?</string>
