@@ -76,6 +76,7 @@
 | **Potong foto dan galeri** | Potong foto dengan preset bebas, 1:1, 4:3 atau 16:9, dan jelajahi semua lampiran foto, audio atau video di Galeri |
 | **Subtugas** | Tambah, centang dan hapus subtugas di dalam tugas |
 | **Pengulangan khusus** | Harian, mingguan, bulanan, tahunan, atau kombinasi hari apa pun, dengan interval seperti setiap 2 minggu |
+| **Riwayat penyelesaian** | Setiap kemunculan tugas berulang yang selesai tersimpan, dengan tanggalnya di editor dan rangkaian di Review hari ini |
 | **Tenggat** | Tenggat yang terlewat ditandai merah |
 | **Multi-pilih** | Tekan lama untuk memilih banyak tugas, lalu selesaikan atau hapus sekaligus |
 | **Pencarian** | Pencarian langsung pada judul, catatan dan judul subtugas |
@@ -92,7 +93,7 @@
 | **Hari ini** | Jumlah tugas terbuka dan selesai, bagian terlewat, serta tugas selesai tetap tampil |
 | **Segmen** | Hari ini, Mendatang, Selesai, Berbintang, dan satu tab per kategori |
 | **Kalender bulanan** | Titik per hari untuk setiap tugas dan kemunculan, ketuk hari untuk melihat daftarnya, dengan strip minggu untuk minggu yang dipilih |
-| **Review hari ini** | Hitungan selesai, dikerjakan dan terlewat, dengan satu ketukan untuk memindahkan yang belum selesai ke besok |
+| **Review hari ini** | Hitungan selesai, dikerjakan dan terlewat, selesai minggu ini dan rangkaian tugas berulang, dengan satu ketukan untuk memindahkan yang belum selesai ke besok |
 | **Pencarian global** | Satu kolom dari Lainnya yang mencari tugas (termasuk judul subtugas), catatan dan templat, dengan hasil dikelompokkan per jenis |
 
 ### Buat Pintar
@@ -419,7 +420,7 @@ Ketik tugas seperti kamu mengatakannya, misalnya "Ke dokter gigi besok jam 9 pag
 <details>
 <summary><b>Apa yang terjadi pada tugas berulang saat diselesaikan?</b></summary>
 
-Tugas pindah ke kemunculan berikutnya setelah hari ini. Subtugas direset dan pengingat baru dijadwalkan.
+Tugas pindah ke kemunculan berikutnya setelah hari ini. Subtugas direset, pengingat baru dijadwalkan, dan kemunculan yang selesai tetap tersimpan di riwayat penyelesaian tugas.
 
 </details>
 

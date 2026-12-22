@@ -2,6 +2,21 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.24.0
+
+Riwayat penyelesaian untuk tugas berulang, tersimpan di setiap pengulangan dan tampil di editor serta Review hari ini.
+
+### Fitur baru
+
+- **Riwayat penyelesaian.** Menyelesaikan tugas, termasuk tugas berulang yang pindah ke tanggal berikutnya atau pilihan banyak tugas, kini menyimpan tanggal kemunculan dan waktu dicentang ke tabel riwayat baru, dan membuka kembali tugas menghapus entri terakhir lagi.
+- **Riwayat di editor.** Tugas yang punya riwayat menampilkan sepuluh kemunculan terakhir beserta tanggalnya dan jumlah totalnya, dan tugas berulang merangkumnya sebagai berapa kali sudah dikerjakan.
+- **Rangkaian dan hitungan mingguan.** Review hari ini menampilkan berapa tugas yang selesai minggu ini dan rangkaian saat ini untuk setiap tugas berulang, diperkirakan dari tanggal yang tersimpan.
+- **Riwayat di backup.** Riwayat penyelesaian ikut dalam backup JSON dan divalidasi saat impor, jadi restore menyimpannya dan penyelesaian yang menunjuk tugas tidak ada menolak file.
+
+### Peningkatan
+
+- **Pembaruan database.** Database naik ke skema 4 dengan migrasi 3 ke 4 yang diuji, menambah tabel riwayat dan indeksnya.
+
 ## v2.23.0
 
 Buka dengan sidik jari atau wajah di layar kunci, dengan PIN yang selalu tersedia sebagai cadangan.

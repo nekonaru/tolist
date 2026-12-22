@@ -135,6 +135,8 @@ fun TaskEditorScreen(
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val categories by repo.categories.collectAsStateWithLifecycle(initialValue = emptyList())
+    val completionsFlow = remember(taskId) { repo.completionsOf(taskId) }
+    val completions by completionsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     var existingState by remember(taskId) { mutableStateOf<TaskEntity?>(null) }
     LaunchedEffect(taskId) {
@@ -634,6 +636,59 @@ fun TaskEditorScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (existing != null && completions.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(18.dp))
+                    SectionTitle(stringResource(R.string.completion_history_title))
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (repeatType != "NONE") {
+                            stringResource(R.string.completion_history_repeat_summary, completions.size)
+                        } else {
+                            stringResource(R.string.completion_history_summary, completions.size)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    completions.take(10).forEach { completion ->
+                        val occurredOn = LocalDate.ofEpochDay(completion.dateEpochDay)
+                        val finishedOn = java.time.Instant.ofEpochMilli(completion.completedAtEpochMs)
+                            .atZone(java.time.ZoneId.systemDefault())
+                            .toLocalDate()
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.Icon(
+                                imageVector = ToIcons.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = formatDate(occurredOn),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (finishedOn != occurredOn) {
+                                // Completed late: the day it was really done.
+                                Text(
+                                    text = formatDateShort(finishedOn),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    if (completions.size > 10) {
+                        Text(
+                            text = stringResource(R.string.completion_history_more, completions.size - 10),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(18.dp))
             }

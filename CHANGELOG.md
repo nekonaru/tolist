@@ -2,6 +2,21 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.24.0
+
+Completion history for repeating tasks, kept across repeats and shown in the editor and the Today review.
+
+### New features
+
+- **Completion history.** Completing a task, including a repeating one that moves to its next date or a bulk selection, now saves the occurrence date and the moment it was checked off to a new history table, and reopening a task removes the latest entry again.
+- **History in the editor.** A task with history shows its last ten occurrences with their dates and the total count, and a repeating task sums it up as how many times it was done.
+- **Streaks and the weekly count.** The Today review shows how many tasks were completed this week and the current streak of each repeating task, estimated from the saved dates.
+- **History in backups.** Completion history is part of the JSON backup and is validated on import, so a restore keeps it and a completion that points at a missing task rejects the file.
+
+### Improvements
+
+- **Database upgrade.** The database moves to schema 4 with a tested 3 to 4 migration that adds the history table and its indexes.
+
 ## v2.23.0
 
 Fingerprint or face unlock on the lock screen, with the PIN always there as the fallback.

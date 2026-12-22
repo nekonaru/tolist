@@ -9,6 +9,7 @@ import com.tolist.app.data.HabitLogEntity
 import com.tolist.app.data.NoteEntity
 import com.tolist.app.data.SubTaskEntity
 import com.tolist.app.data.TaskAttachmentEntity
+import com.tolist.app.data.TaskCompletionEntity
 import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.TemplateEntity
 import com.tolist.app.data.ToListDatabase
@@ -19,6 +20,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -88,6 +90,9 @@ class BackupRoundtripTest {
             ),
         )
         db.subTaskDao().insert(SubTaskEntity(taskId = taskId, title = "Outline", done = true, sortOrder = 1))
+        db.taskCompletionDao().insert(
+            TaskCompletionEntity(taskId = taskId, dateEpochDay = day, completedAtEpochMs = 4_000L),
+        )
         db.attachmentDao().insert(
             TaskAttachmentEntity(taskId = taskId, path = attachmentFile.absolutePath, kind = "image", sortOrder = 0),
         )
@@ -105,6 +110,7 @@ class BackupRoundtripTest {
         // Wipe every table so the import has to restore the data itself.
         db.subTaskDao().deleteAll()
         db.attachmentDao().deleteAll()
+        db.taskCompletionDao().deleteAll()
         db.habitLogDao().deleteAll()
         db.taskDao().deleteAll()
         db.habitDao().deleteAll()
@@ -129,6 +135,10 @@ class BackupRoundtripTest {
         val restoredSubtask = db.subTaskDao().getByTask(taskId).single()
         assertEquals("Outline", restoredSubtask.title)
         assertTrue(restoredSubtask.done)
+
+        val restoredCompletion = db.taskCompletionDao().getByTask(taskId).single()
+        assertEquals(day, restoredCompletion.dateEpochDay)
+        assertEquals(4_000L, restoredCompletion.completedAtEpochMs)
 
         val restoredCategory = db.categoryDao().getById(categoryId)
         assertNotNull(restoredCategory)
@@ -169,5 +179,24 @@ class BackupRoundtripTest {
 
         assertFalse(repository.importBackup(uri))
         assertNotNull(db.taskDao().getById(taskId))
+    }
+
+    @Test
+    fun importRejectsACompletionForAMissingTask() = runTest {
+        val db = repository.database()
+        val file = File(context.cacheDir, "orphan-completion.json")
+        file.writeText(
+            """{"app":"tolist","version":1,"tasks":[{"id":1,"title":"Real","categoryId":0,""" +
+                """"priority":1,"dateEpochDay":20000,"timeMinutes":-1,"deadlineEpochDay":-1,""" +
+                """"reminderMinutesBefore":-1,"repeatType":"NONE","repeatInterval":1,"repeatWeekdays":0}],""" +
+                """"taskCompletions":[{"taskId":99,"dateEpochDay":20000,"completedAtEpochMs":1}]}""",
+        )
+        val uri = Uri.parse("content://com.tolist.app.test/orphan-completion")
+        shadowOf(context.contentResolver).registerInputStream(uri, file.inputStream())
+
+        assertFalse(repository.importBackup(uri))
+        // The whole file is rejected before the database is touched.
+        assertNull(db.taskDao().getById(1L))
+        assertTrue(db.taskCompletionDao().observeAll().first().isEmpty())
     }
 }

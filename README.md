@@ -76,6 +76,7 @@
 | **Photo crop and gallery** | Crop a picked photo with free, 1:1, 4:3 or 16:9 presets, and browse every photo, audio or video attachment in the Gallery |
 | **Subtasks** | Add, check off and remove subtasks inside a task |
 | **Custom repeat** | Daily, weekly, monthly, yearly, or any set of weekdays, with an interval such as every 2 weeks |
+| **Completion history** | Every finished occurrence of a repeating task is kept, with its dates in the editor and a streak in the Today review |
 | **Deadlines** | Overdue deadlines are highlighted in red |
 | **Multi-select** | Long press to select many tasks, then complete or delete them in bulk |
 | **Search** | Real-time search over titles, notes and subtask titles |
@@ -92,7 +93,7 @@
 | **Today** | Open and finished counts, overdue section, and completed tasks shown inline |
 | **Segments** | Today, Upcoming, Completed, Starred, and one tab per category |
 | **Month calendar** | Per-day dots for every task and occurrence, tap a day to see its list, with a week strip for the selected week |
-| **Today review** | Done, to do and overdue counts, with one tap to move unfinished tasks to tomorrow |
+| **Today review** | Done, to do and overdue counts, completed this week and repeat streaks, with one tap to move unfinished tasks to tomorrow |
 | **Global search** | One field from More that searches tasks (including subtask titles), notes and templates, with results grouped by type |
 
 ### Smart Create
@@ -419,7 +420,7 @@ Type a task the way you would say it, like "Dentist tomorrow 9 am @Health". toli
 <details>
 <summary><b>What happens to a repeating task when I complete it?</b></summary>
 
-It moves to its next occurrence after today. Subtasks are reset and a new reminder is scheduled.
+It moves to its next occurrence after today. Subtasks are reset, a new reminder is scheduled, and the finished occurrence stays in the task's completion history.
 
 </details>
 

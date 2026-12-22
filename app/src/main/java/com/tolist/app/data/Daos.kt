@@ -150,6 +150,39 @@ interface AttachmentDao {
 }
 
 @Dao
+interface TaskCompletionDao {
+    @Query("SELECT * FROM task_completions ORDER BY dateEpochDay ASC, id ASC")
+    fun observeAll(): Flow<List<TaskCompletionEntity>>
+
+    @Query("SELECT * FROM task_completions WHERE taskId = :taskId ORDER BY dateEpochDay DESC, id DESC")
+    fun observeByTask(taskId: Long): Flow<List<TaskCompletionEntity>>
+
+    @Query("SELECT * FROM task_completions WHERE taskId = :taskId ORDER BY dateEpochDay ASC, id ASC")
+    suspend fun getByTask(taskId: Long): List<TaskCompletionEntity>
+
+    @Query("SELECT COUNT(*) FROM task_completions WHERE taskId = :taskId AND dateEpochDay = :day")
+    suspend fun countFor(taskId: Long, day: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(completion: TaskCompletionEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(completions: List<TaskCompletionEntity>)
+
+    @Query(
+        "DELETE FROM task_completions WHERE id = " +
+            "(SELECT id FROM task_completions WHERE taskId = :taskId ORDER BY completedAtEpochMs DESC, id DESC LIMIT 1)",
+    )
+    suspend fun deleteLatestForTask(taskId: Long)
+
+    @Query("DELETE FROM task_completions WHERE taskId = :taskId")
+    suspend fun deleteByTask(taskId: Long)
+
+    @Query("DELETE FROM task_completions")
+    suspend fun deleteAll()
+}
+
+@Dao
 interface CategoryDao {
     @Query("SELECT * FROM categories ORDER BY sortOrder ASC, id ASC")
     fun observeAll(): Flow<List<CategoryEntity>>
