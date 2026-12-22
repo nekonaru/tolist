@@ -45,8 +45,12 @@ class ToListRepository(context: Context) {
     val focusSessions: Flow<List<FocusSessionEntity>> = db.focusSessionDao().observeRecent()
     val templates: Flow<List<TemplateEntity>> = db.templateDao().observeAll()
     val galleryAttachments: Flow<List<TaskAttachmentEntity>> = db.attachmentDao().observeAllWithTask()
+    val taskCompletions: Flow<List<TaskCompletionEntity>> = db.taskCompletionDao().observeAll()
 
     fun attachmentsOf(taskId: Long): Flow<List<TaskAttachmentEntity>> = db.attachmentDao().observeByTask(taskId)
+
+    /** Finished occurrences of [taskId], newest first. */
+    fun completionsOf(taskId: Long): Flow<List<TaskCompletionEntity>> = db.taskCompletionDao().observeByTask(taskId)
 
     suspend fun attachments(taskId: Long): List<TaskAttachmentEntity> = db.attachmentDao().getByTask(taskId)
 
@@ -379,6 +383,23 @@ class ToListRepository(context: Context) {
         syncCalendarFor(task.id)
     }
 
+    /**
+     * Writes the completion history row for one finished occurrence. The
+     * same occurrence is recorded once, so a double tap never inflates the
+     * history, and an already completed task has nothing new to record.
+     */
+    private suspend fun recordCompletion(task: TaskEntity, now: Long) {
+        if (task.completed) return
+        if (db.taskCompletionDao().countFor(task.id, task.dateEpochDay) > 0) return
+        db.taskCompletionDao().insert(
+            TaskCompletionEntity(
+                taskId = task.id,
+                dateEpochDay = task.dateEpochDay,
+                completedAtEpochMs = now,
+            ),
+        )
+    }
+
     private suspend fun completeTaskInDb(task: TaskEntity, now: Long) {
         if (task.repeatType != "NONE") {
             val nextDate = RepeatLogic.nextAfterCompletion(
@@ -391,6 +412,7 @@ class ToListRepository(context: Context) {
             )
             if (nextDate != null) {
                 db.withTransaction {
+                    recordCompletion(task, now)
                     db.taskDao().update(
                         task.copy(
                             dateEpochDay = nextDate.toEpochDay(),
@@ -406,7 +428,10 @@ class ToListRepository(context: Context) {
                 return
             }
         }
-        db.taskDao().setCompleted(task.id, true, now)
+        db.withTransaction {
+            db.taskDao().setCompleted(task.id, true, now)
+            recordCompletion(task, now)
+        }
     }
 
     suspend fun setTaskCompleted(task: TaskEntity, completed: Boolean) {
@@ -414,7 +439,12 @@ class ToListRepository(context: Context) {
         if (completed) {
             completeTaskInDb(task, now)
         } else {
-            db.taskDao().setCompleted(task.id, false, 0)
+            db.withTransaction {
+                db.taskDao().setCompleted(task.id, false, 0)
+                // Reopening undoes the latest completion, so its history row
+                // goes away with it.
+                db.taskCompletionDao().deleteLatestForTask(task.id)
+            }
         }
         rescheduleTask(task.id)
         refreshWidgets()
@@ -455,11 +485,17 @@ class ToListRepository(context: Context) {
         val task: TaskEntity,
         val subtasks: List<SubTaskEntity>,
         val attachments: List<TaskAttachmentEntity>,
+        val completions: List<TaskCompletionEntity>,
     )
 
     suspend fun deleteTasksForUndo(tasks: List<TaskEntity>): List<DeletedTask> {
         val deleted = tasks.map { task ->
-            DeletedTask(task, db.subTaskDao().getByTask(task.id), db.attachmentDao().getByTask(task.id))
+            DeletedTask(
+                task,
+                db.subTaskDao().getByTask(task.id),
+                db.attachmentDao().getByTask(task.id),
+                db.taskCompletionDao().getByTask(task.id),
+            )
         }
         tasks.forEach { task ->
             ReminderScheduler.cancelTask(appContext, task.id)
@@ -486,6 +522,7 @@ class ToListRepository(context: Context) {
                 }
                 item.subtasks.forEach { db.subTaskDao().insert(it.copy(id = 0, taskId = targetId)) }
                 item.attachments.forEach { db.attachmentDao().insert(it.copy(id = 0, taskId = targetId)) }
+                item.completions.forEach { db.taskCompletionDao().insert(it.copy(id = 0, taskId = targetId)) }
                 restoredIds.add(targetId)
             }
         }
@@ -746,6 +783,7 @@ class ToListRepository(context: Context) {
         db.withTransaction {
             db.attachmentDao().deleteAll()
             db.subTaskDao().deleteAll()
+            db.taskCompletionDao().deleteAll()
             db.habitLogDao().deleteAll()
             db.taskDao().deleteAll()
             db.habitDao().deleteAll()
@@ -809,6 +847,16 @@ class ToListRepository(context: Context) {
             }
         }
         root.put("subtasks", subtasksJson)
+
+        val completionsJson = JSONArray()
+        db.taskCompletionDao().observeAll().first().forEach { completion ->
+            completionsJson.put(JSONObject().apply {
+                put("taskId", completion.taskId)
+                put("dateEpochDay", completion.dateEpochDay)
+                put("completedAtEpochMs", completion.completedAtEpochMs)
+            })
+        }
+        root.put("taskCompletions", completionsJson)
 
         val attachmentsJson = JSONArray()
         db.attachmentDao().observeAll().first().forEach { attachment ->
@@ -941,6 +989,7 @@ class ToListRepository(context: Context) {
         val habits: List<HabitEntity>,
         val tasks: List<TaskEntity>,
         val subtasks: List<SubTaskEntity>,
+        val taskCompletions: List<TaskCompletionEntity>,
         val habitLogs: List<HabitLogEntity>,
         val notes: List<NoteEntity>,
         val focusSessions: List<FocusSessionEntity>,
@@ -1116,6 +1165,7 @@ class ToListRepository(context: Context) {
 
             db.withTransaction {
                 db.subTaskDao().deleteAll()
+                db.taskCompletionDao().deleteAll()
                 db.habitLogDao().deleteAll()
                 db.taskDao().deleteAll()
                 db.habitDao().deleteAll()
@@ -1128,6 +1178,7 @@ class ToListRepository(context: Context) {
                 prepared.habits.forEach { db.habitDao().insert(it) }
                 prepared.tasks.forEach { db.taskDao().insert(it) }
                 prepared.subtasks.forEach { db.subTaskDao().insert(it) }
+                prepared.taskCompletions.forEach { db.taskCompletionDao().insert(it) }
                 prepared.attachments.forEach { db.attachmentDao().insert(it) }
                 prepared.habitLogs.forEach { db.habitLogDao().insert(it) }
                 prepared.notes.forEach { db.noteDao().insert(it) }
@@ -1309,6 +1360,23 @@ class ToListRepository(context: Context) {
                 )
             }
 
+            val taskCompletions = mutableListOf<TaskCompletionEntity>()
+            val completionsJson = root.optJSONArray("taskCompletions") ?: JSONArray()
+            for (i in 0 until completionsJson.length()) {
+                val item = completionsJson.getJSONObject(i)
+                val taskId = item.getLong("taskId")
+                val day = item.getLong("dateEpochDay")
+                if (taskId !in taskIds) throw IllegalArgumentException("completion parent")
+                requireDay(day)
+                taskCompletions.add(
+                    TaskCompletionEntity(
+                        taskId = taskId,
+                        dateEpochDay = day,
+                        completedAtEpochMs = item.optLong("completedAtEpochMs"),
+                    ),
+                )
+            }
+
             val habitLogs = mutableListOf<HabitLogEntity>()
             val seenLogs = mutableSetOf<Pair<Long, Long>>()
             val habitLogsJson = root.optJSONArray("habitLogs") ?: JSONArray()
@@ -1448,6 +1516,7 @@ class ToListRepository(context: Context) {
                 habits = habits,
                 tasks = tasks,
                 subtasks = subtasks,
+                taskCompletions = taskCompletions,
                 habitLogs = habitLogs,
                 notes = notes,
                 focusSessions = focusSessions,

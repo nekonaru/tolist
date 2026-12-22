@@ -55,6 +55,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.tolist.app.R
 import com.tolist.app.data.TaskAttachmentEntity
 import com.tolist.app.data.ToListRepository
+import com.tolist.app.domain.CompletionStats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -331,11 +332,35 @@ private fun VideoAttachmentRow(path: String, onOpen: () -> Unit) {
 fun TodayReviewScreen(repo: ToListRepository, onOpenTask: (Long) -> Unit, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val tasks by repo.tasks.collectAsStateWithLifecycle(initialValue = emptyList())
+    val completions by repo.taskCompletions.collectAsStateWithLifecycle(initialValue = emptyList())
     val today = LocalDate.now()
     val todayStartMs = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     val completedToday = tasks.filter { it.completed && it.completedAtEpochMs >= todayStartMs }
     val pendingToday = tasks.filter { !it.completed && it.dateEpochDay == today.toEpochDay() }
     val overdue = tasks.filter { !it.completed && it.dateEpochDay < today.toEpochDay() }
+    // Monday starts the week, and a completion counts by the moment it was
+    // checked off, not by the occurrence date it belongs to.
+    val weekStartMs = today.minusDays((today.dayOfWeek.value - 1).toLong())
+        .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val weekEndMs = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - 1
+    val completedThisWeek = remember(completions, weekStartMs, weekEndMs) {
+        CompletionStats.countBetween(completions.map { it.completedAtEpochMs }, weekStartMs, weekEndMs)
+    }
+    val repeatStreaks = remember(tasks, completions) {
+        val byTask = completions.groupBy { it.taskId }
+        tasks.filter { it.repeatType != "NONE" }
+            .map { task ->
+                task to CompletionStats.currentStreak(
+                    byTask[task.id]?.map { it.dateEpochDay } ?: emptyList(),
+                    task.repeatType,
+                    task.repeatInterval,
+                    task.repeatWeekdays,
+                )
+            }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+            .take(5)
+    }
     var confirmMove by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -361,6 +386,12 @@ fun TodayReviewScreen(repo: ToListRepository, onOpenTask: (Long) -> Unit, onBack
                         modifier = Modifier.weight(1f),
                     )
                 }
+                Text(
+                    text = stringResource(R.string.review_completed_this_week, completedThisWeek),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
                 Spacer(modifier = Modifier.height(6.dp))
                 SectionTitle(stringResource(R.string.review_pending))
                 Spacer(modifier = Modifier.height(4.dp))
@@ -435,6 +466,32 @@ fun TodayReviewScreen(repo: ToListRepository, onOpenTask: (Long) -> Unit, onBack
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+            }
+            if (repeatStreaks.isNotEmpty()) {
+                item {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    SectionTitle(stringResource(R.string.review_streaks_title))
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+                items(repeatStreaks, key = { "streak-${it.first.id}" }) { (task, streak) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = task.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = stringResource(R.string.review_streak_count, streak),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
             item { Spacer(modifier = Modifier.height(24.dp)) }

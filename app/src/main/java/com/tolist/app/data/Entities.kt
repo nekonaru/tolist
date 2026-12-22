@@ -65,6 +65,24 @@ data class TaskAttachmentEntity(
     val sortOrder: Int = 0,
 )
 
+/**
+ * One finished occurrence of a task. A repeating task advances instead of
+ * staying completed, so this table is the only record that the occurrence
+ * happened. [dateEpochDay] is the occurrence date, [completedAtEpochMs] the
+ * moment it was checked off.
+ */
+@Entity(
+    tableName = "task_completions",
+    foreignKeys = [ForeignKey(entity = TaskEntity::class, parentColumns = arrayOf("id"), childColumns = arrayOf("taskId"), onDelete = ForeignKey.CASCADE)],
+    indices = [Index("taskId"), Index("dateEpochDay")],
+)
+data class TaskCompletionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val taskId: Long,
+    val dateEpochDay: Long,
+    val completedAtEpochMs: Long = 0,
+)
+
 @Entity(tableName = "categories")
 data class CategoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

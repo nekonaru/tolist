@@ -215,6 +215,13 @@
     <string name="review_move_confirm_title">Pindahkan tugas yang belum selesai?</string>
     <string name="review_move_confirm_body">Tugas yang belum selesai dari hari ini dan sebelumnya akan dipindah ke besok.</string>
     <string name="review_all_clear">Semua tugas hari ini sudah selesai.</string>
+    <string name="review_completed_this_week">Selesai minggu ini: %1$d</string>
+    <string name="review_streaks_title">Rangkaian tugas berulang</string>
+    <string name="review_streak_count">%1$d berturut-turut</string>
+    <string name="completion_history_title">Riwayat penyelesaian</string>
+    <string name="completion_history_summary">%1$d kali selesai</string>
+    <string name="completion_history_repeat_summary">Selesai %1$d kali</string>
+    <string name="completion_history_more">+%1$d sebelumnya</string>
     <string name="crop_title">Potong foto</string>
     <string name="crop_free">Bebas</string>
     <string name="crop_square">1:1</string>

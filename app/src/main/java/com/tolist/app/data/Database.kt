@@ -19,8 +19,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TemplateEntity::class,
         RoutineItemEntity::class,
         TaskAttachmentEntity::class,
+        TaskCompletionEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class ToListDatabase : RoomDatabase() {
@@ -34,6 +35,7 @@ abstract class ToListDatabase : RoomDatabase() {
     abstract fun focusSessionDao(): FocusSessionDao
     abstract fun templateDao(): TemplateDao
     abstract fun routineItemDao(): RoutineItemDao
+    abstract fun taskCompletionDao(): TaskCompletionDao
 
     companion object {
         @Volatile
@@ -78,13 +80,34 @@ abstract class ToListDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `task_completions` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`taskId` INTEGER NOT NULL, " +
+                        "`dateEpochDay` INTEGER NOT NULL, " +
+                        "`completedAtEpochMs` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_task_completions_taskId` " +
+                        "ON `task_completions` (`taskId`)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_task_completions_dateEpochDay` " +
+                        "ON `task_completions` (`dateEpochDay`)",
+                )
+            }
+        }
+
         fun get(context: Context): ToListDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     ToListDatabase::class.java,
                     "tolist.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
             }
         }
     }

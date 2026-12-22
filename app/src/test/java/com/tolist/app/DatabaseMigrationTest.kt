@@ -88,33 +88,6 @@ class DatabaseMigrationTest {
     }
 
     @Test
-    fun migrate1To3ThroughBothMigrations() {
-        helper.createDatabase(databaseName, 1).apply {
-            insertLegacyTask(this, 1, "/data/user/0/com.tolist.app/files/attachments/legacy.jpg", "image")
-            close()
-        }
-
-        val db = helper.runMigrationsAndValidate(
-            databaseName,
-            3,
-            true,
-            ToListDatabase.MIGRATION_1_2,
-            ToListDatabase.MIGRATION_2_3,
-        )
-
-        db.query("SELECT COUNT(*) FROM attachments").use { cursor ->
-            assertTrue(cursor.moveToFirst())
-            assertEquals(1, cursor.getInt(0))
-        }
-        // The new column exists on migrated rows with its default.
-        db.query("SELECT repeatAnchorDay FROM tasks WHERE id = 1").use { cursor ->
-            assertTrue(cursor.moveToFirst())
-            assertEquals(0, cursor.getInt(0))
-        }
-        db.close()
-    }
-
-    @Test
     fun migrate2To3KeepsTheOldestFocusSessionPerStart() {
         helper.createDatabase(databaseName, 2).apply {
             execSQL(
@@ -154,6 +127,77 @@ class DatabaseMigrationTest {
             fail("a duplicate startedAtEpochMs was accepted")
         } catch (e: SQLiteConstraintException) {
             // Expected: the unique index is in place.
+        }
+        db.close()
+    }
+
+    @Test
+    fun migrate1To4ThroughAllMigrations() {
+        helper.createDatabase(databaseName, 1).apply {
+            insertLegacyTask(this, 1, "/data/user/0/com.tolist.app/files/attachments/legacy.jpg", "image")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(
+            databaseName,
+            4,
+            true,
+            ToListDatabase.MIGRATION_1_2,
+            ToListDatabase.MIGRATION_2_3,
+            ToListDatabase.MIGRATION_3_4,
+        )
+
+        db.query("SELECT COUNT(*) FROM attachments").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(1, cursor.getInt(0))
+        }
+        // The column from 2 to 3 exists on migrated rows with its default.
+        db.query("SELECT repeatAnchorDay FROM tasks WHERE id = 1").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(0, cursor.getInt(0))
+        }
+        // The completion table from 3 to 4 starts empty and keeps a row for
+        // an existing task.
+        db.query("SELECT COUNT(*) FROM task_completions").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(0, cursor.getInt(0))
+        }
+        db.execSQL("INSERT INTO task_completions (taskId, dateEpochDay, completedAtEpochMs) VALUES (1, 20000, 1234)")
+        db.query("SELECT taskId, dateEpochDay, completedAtEpochMs FROM task_completions").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(1L, cursor.getLong(0))
+            assertEquals(20000L, cursor.getLong(1))
+            assertEquals(1234L, cursor.getLong(2))
+        }
+        db.close()
+    }
+
+    @Test
+    fun migrate3To4KeepsTasksAndCreatesTheCompletionTable() {
+        helper.createDatabase(databaseName, 3).apply {
+            execSQL(
+                "INSERT INTO tasks (id, title, notes, categoryId, priority, starred, dateEpochDay, " +
+                    "timeMinutes, deadlineEpochDay, reminderMinutesBefore, repeatType, repeatInterval, " +
+                    "repeatWeekdays, repeatAnchorDay, attachmentPath, attachmentKind, calendarEventId, " +
+                    "completed, completedAtEpochMs, createdAtEpochMs, updatedAtEpochMs, sortOrder) VALUES " +
+                    "(5, 'Kept', '', 0, 1, 0, 20000, -1, -1, -1, 'NONE', 1, 0, 0, '', '', 0, 0, 0, 0, 0, 0)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(databaseName, 4, true, ToListDatabase.MIGRATION_3_4)
+
+        db.query("SELECT title FROM tasks WHERE id = 5").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Kept", cursor.getString(0))
+        }
+        db.execSQL("INSERT INTO task_completions (taskId, dateEpochDay, completedAtEpochMs) VALUES (5, 20000, 99)")
+        db.execSQL("PRAGMA foreign_keys = ON")
+        try {
+            db.execSQL("INSERT INTO task_completions (taskId, dateEpochDay, completedAtEpochMs) VALUES (99, 20000, 1)")
+            fail("a completion for a missing task was accepted")
+        } catch (e: SQLiteConstraintException) {
+            // Expected: the foreign key keeps history tied to a real task.
         }
         db.close()
     }
