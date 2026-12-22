@@ -187,6 +187,13 @@
     <string name="lock_pin_hint">Masukkan PIN kamu</string>
     <string name="lock_unlock">Buka kunci</string>
     <string name="lock_wrong">PIN salah. Coba lagi.</string>
+    <string name="biometric_unlock">Buka dengan sidik jari atau wajah</string>
+    <string name="biometric_title">Buka tolist</string>
+    <string name="biometric_subtitle">Pastikan ini kamu</string>
+    <string name="biometric_use_pin">Pakai PIN</string>
+    <string name="biometric_locked">Buka dengan biometrik terkunci sementara. Pakai PIN atau coba lagi nanti.</string>
+    <string name="biometric_locked_permanent">Buka dengan biometrik dimatikan sampai kamu mengaturnya lagi. Pakai PIN.</string>
+    <string name="biometric_failed">Buka dengan biometrik gagal. Pakai PIN.</string>
     <string name="progress_working">Memproses...</string>
 
     <string name="more_templates">Templat</string>
@@ -385,6 +392,8 @@
     <string name="lock_set">Atur PIN</string>
     <string name="lock_change">Ganti PIN</string>
     <string name="lock_remove">Hapus PIN</string>
+    <string name="biometric_settings_label">Buka dengan biometrik</string>
+    <string name="biometric_settings_body">Gunakan sidik jari atau wajah di layar kunci. PIN tetap bisa dipakai.</string>
     <string name="lock_remove_confirm_title">Hapus PIN?</string>
     <string name="lock_remove_confirm_body">Aplikasi akan terbuka tanpa meminta PIN.</string>
     <string name="pin_new_hint">PIN baru (4 sampai 6 digit)</string>

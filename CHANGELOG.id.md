@@ -2,6 +2,19 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.23.0
+
+Buka dengan sidik jari atau wajah di layar kunci, dengan PIN yang selalu tersedia sebagai cadangan.
+
+### Fitur baru
+
+- **Buka dengan biometrik.** Saat PIN aktif dan perangkat punya sidik jari atau wajah terdaftar, layar kunci menawarkan buka dengan biometrik, mencobanya sekali saat muncul, dan kolom PIN tetap bisa dipakai setelah batal atau gagal.
+- **Tombol biometrik.** Sakelar di Pengaturan, Kunci aplikasi, aktif secara default, mematikan tawaran biometrik tanpa menghilangkan PIN.
+
+### Peningkatan
+
+- **Penanganan terkunci.** Setelah terlalu banyak percobaan biometrik, layar kunci menjelaskan bahwa biometrik terkunci atau dimatikan dan mengarahkan ke PIN, dan tawaran biometrik disembunyikan saat jeda PIN berjalan.
+
 ## v2.22.0
 
 Widget yang mengikuti pergantian hari, layar Hari ini yang tidak pernah menampilkan kemarin, dan dialog PIN yang memakai jeda yang sama dengan layar kunci.

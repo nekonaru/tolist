@@ -2,6 +2,19 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.23.0
+
+Fingerprint or face unlock on the lock screen, with the PIN always there as the fallback.
+
+### New features
+
+- **Biometric unlock.** When a PIN is set and the device has an enrolled fingerprint or face, the lock screen offers biometric unlock, tries it once when it appears, and keeps the PIN field usable after a cancel or a failure.
+- **Biometric toggle.** A switch in Settings, App lock, on by default, turns the biometric offer off while the PIN stays.
+
+### Improvements
+
+- **Lockout handling.** After too many biometric attempts the lock screen says that biometrics is locked or turned off and points to the PIN, and the biometric offer is hidden while the PIN backoff is running.
+
 ## v2.22.0
 
 Widgets that keep up with the day, a Today screen that never shows yesterday, and PIN dialogs that share the lock screen's backoff.

@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +33,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -58,12 +60,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.tolist.app.R
 import com.tolist.app.data.AppSettings
 import com.tolist.app.data.ToListRepository
+import com.tolist.app.domain.BiometricUnlockLogic
 import com.tolist.app.domain.ParsedTask
 import com.tolist.app.domain.PinHashLogic
 import kotlinx.coroutines.Dispatchers
@@ -289,6 +293,12 @@ private fun ToListAppContent(
                     }
                     repo.prefs.resetPinFailures()
                 }
+                unlocked = true
+            },
+            onBiometricSuccess = {
+                // The PIN is unknown here, so there is nothing to upgrade,
+                // but a successful unlock clears earlier wrong attempts.
+                appScope.launch { repo.prefs.resetPinFailures() }
                 unlocked = true
             },
             onForgotPin = { showForgotPin = true },
@@ -625,6 +635,7 @@ private fun LockScreen(
     onCheckPin: (String) -> Boolean,
     onWrongPin: () -> Unit,
     onSuccess: (String) -> Unit,
+    onBiometricSuccess: () -> Unit,
     onForgotPin: () -> Unit,
 ) {
     var pin by remember { mutableStateOf("") }
@@ -638,6 +649,58 @@ private fun LockScreen(
         while (isLocked) {
             kotlinx.coroutines.delay(500L)
             tick++
+        }
+    }
+    val context = LocalContext.current
+    val activity = context as? FragmentActivity
+    // Checked once per lock screen entry: a relock after the grace period
+    // creates the screen again, so a changed enrollment is picked up then.
+    val biometricAvailable = remember { BiometricUnlock.isAvailable(context) }
+    val biometricAllowed = BiometricUnlockLogic.canOffer(
+        hasPin = settings.pinHash.isNotBlank(),
+        available = biometricAvailable && activity != null,
+        enabled = settings.biometricUnlock,
+        pinLocked = isLocked,
+    )
+    var biometricError by remember { mutableStateOf<String?>(null) }
+    var biometricRunning by remember { mutableStateOf(false) }
+    var autoPrompted by remember { mutableStateOf(false) }
+
+    fun startBiometric() {
+        val host = activity ?: return
+        if (!biometricAllowed || biometricRunning) return
+        biometricRunning = true
+        biometricError = null
+        BiometricUnlock.prompt(
+            activity = host,
+            onSuccess = {
+                biometricRunning = false
+                onBiometricSuccess()
+            },
+            onError = { errorCode, _ ->
+                biometricRunning = false
+                // A cancel is not an error: the PIN field is simply used.
+                biometricError = when (errorCode) {
+                    BiometricPrompt.ERROR_LOCKOUT -> context.getString(R.string.biometric_locked)
+                    BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> context.getString(R.string.biometric_locked_permanent)
+                    BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+                    BiometricPrompt.ERROR_USER_CANCELED,
+                    BiometricPrompt.ERROR_CANCELED -> null
+                    else -> context.getString(R.string.biometric_failed)
+                }
+            },
+        )
+    }
+
+    // One automatic attempt each time the lock screen appears and the
+    // activity is in front. The short wait lets the splash fade first.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
+    LaunchedEffect(biometricAllowed, lifecycleState) {
+        if (biometricAllowed && lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !autoPrompted) {
+            autoPrompted = true
+            kotlinx.coroutines.delay(600L)
+            startBiometric()
         }
     }
     Column(
@@ -703,6 +766,19 @@ private fun LockScreen(
             } else {
                 Text(stringResource(R.string.lock_unlock))
             }
+        }
+        if (biometricAllowed) {
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = { startBiometric() },
+                enabled = !biometricRunning,
+            ) {
+                Text(stringResource(R.string.biometric_unlock))
+            }
+        }
+        if (biometricError != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(text = biometricError!!, color = MaterialTheme.colorScheme.error)
         }
         Spacer(modifier = Modifier.height(10.dp))
         androidx.compose.material3.TextButton(onClick = onForgotPin) {

@@ -187,6 +187,13 @@
     <string name="lock_pin_hint">Enter your PIN</string>
     <string name="lock_unlock">Unlock</string>
     <string name="lock_wrong">Wrong PIN. Try again.</string>
+    <string name="biometric_unlock">Unlock with fingerprint or face</string>
+    <string name="biometric_title">Unlock tolist</string>
+    <string name="biometric_subtitle">Confirm it is you</string>
+    <string name="biometric_use_pin">Use PIN</string>
+    <string name="biometric_locked">Biometric unlock is locked for now. Use your PIN or try again later.</string>
+    <string name="biometric_locked_permanent">Biometric unlock is turned off until you set it up again. Use your PIN.</string>
+    <string name="biometric_failed">Biometric unlock failed. Use your PIN.</string>
     <string name="progress_working">Working...</string>
 
     <string name="more_templates">Templates</string>
@@ -385,6 +392,8 @@
     <string name="lock_set">Set PIN</string>
     <string name="lock_change">Change PIN</string>
     <string name="lock_remove">Remove PIN</string>
+    <string name="biometric_settings_label">Biometric unlock</string>
+    <string name="biometric_settings_body">Use fingerprint or face on the lock screen. The PIN still works as a fallback.</string>
     <string name="lock_remove_confirm_title">Remove the PIN?</string>
     <string name="lock_remove_confirm_body">The app will open without asking for a PIN.</string>
     <string name="pin_new_hint">New PIN (4 to 6 digits)</string>
