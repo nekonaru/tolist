@@ -83,6 +83,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.tolist.app.R
 import com.tolist.app.data.AppSettings
+import com.tolist.app.data.ImportResult
 import com.tolist.app.data.LanguagePrefs
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.reminder.ReminderScheduler
@@ -199,6 +200,14 @@ fun SettingsScreen(
     var confirmDeleteCompleted by remember { mutableStateOf(false) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
     var confirmImport by remember { mutableStateOf(false) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var exportPassphrase by remember { mutableStateOf("") }
+    var exportConfirm by remember { mutableStateOf("") }
+    var exportBusy by remember { mutableStateOf(false) }
+    var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+    var importPassphrase by remember { mutableStateOf("") }
+    var importErrorRes by remember { mutableIntStateOf(0) }
+    var importBusy by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
     var showRecord by remember { mutableStateOf(false) }
     var expandedFaq by remember { mutableIntStateOf(-1) }
@@ -264,8 +273,38 @@ fun SettingsScreen(
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
-                val ok = repo.importBackup(uri)
-                message = context.getString(if (ok) R.string.import_success else R.string.import_failed)
+                if (repo.isEncryptedBackup(uri)) {
+                    importPassphrase = ""
+                    importErrorRes = 0
+                    pendingImportUri = uri
+                } else {
+                    val ok = repo.importBackup(uri)
+                    message = context.getString(if (ok) R.string.import_success else R.string.import_failed)
+                }
+            }
+        }
+    }
+
+    fun shareBackupFile(file: java.io.File) {
+        val uri = FileProvider.getUriForFile(context, "com.tolist.app.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = if (file.extension == "tlst") "application/octet-stream" else "application/zip"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, context.getString(R.string.export_backup)))
+    }
+
+    fun runExport(passphrase: CharArray?) {
+        exportBusy = true
+        scope.launch {
+            try {
+                val file = if (passphrase == null) repo.exportBackupFile() else repo.exportBackupFile(passphrase)
+                shareBackupFile(file)
+            } catch (e: Exception) {
+                message = context.getString(R.string.export_failed)
+            } finally {
+                exportBusy = false
             }
         }
     }
@@ -349,7 +388,7 @@ fun SettingsScreen(
             stringResource(R.string.export_backup),
             stringResource(R.string.import_backup),
             "backup", "cadangan", "export", "ekspor", "import", "impor",
-            "restore", "pulihkan", "zip",
+            "restore", "pulihkan", "zip", "encrypt", "enkripsi", "passphrase", "frasa sandi",
         ),
     )
     val dataEntry = SettingsSearchEntry(
@@ -727,22 +766,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     SettingsCard {
                         SettingsRow(title = stringResource(R.string.export_backup), subtitle = stringResource(R.string.export_backup_body)) {
-                            TextButton(onClick = {
-                                scope.launch {
-                                    try {
-                                        val file = repo.exportBackupFile()
-                                        val uri = FileProvider.getUriForFile(context, "com.tolist.app.fileprovider", file)
-                                        val intent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "application/zip"
-                                            putExtra(Intent.EXTRA_STREAM, uri)
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        }
-                                        context.startActivity(Intent.createChooser(intent, context.getString(R.string.export_backup)))
-                                    } catch (e: Exception) {
-                                        message = context.getString(R.string.export_failed)
-                                    }
-                                }
-                            }) { Text(stringResource(R.string.choose_word)) }
+                            TextButton(onClick = { showExportDialog = true }) { Text(stringResource(R.string.choose_word)) }
                         }
                         SettingsRow(title = stringResource(R.string.import_backup), subtitle = stringResource(R.string.import_backup_body)) {
                             TextButton(onClick = {
@@ -952,6 +976,147 @@ fun SettingsScreen(
             },
             onDismiss = { confirmDeleteAll = false },
         )
+    }
+    if (showExportDialog) {
+        AnimatedDialog { dialogModifier, close ->
+            val mismatch = exportConfirm.isNotEmpty() && exportConfirm != exportPassphrase
+            AlertDialog(
+                modifier = dialogModifier,
+                onDismissRequest = { if (!exportBusy) close { showExportDialog = false } },
+                title = { Text(stringResource(R.string.export_backup)) },
+                text = {
+                    Column {
+                        Text(stringResource(R.string.export_encrypt_body))
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = exportPassphrase,
+                            onValueChange = { exportPassphrase = it },
+                            label = { Text(stringResource(R.string.passphrase_label)) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = exportConfirm,
+                            onValueChange = { exportConfirm = it },
+                            label = { Text(stringResource(R.string.passphrase_confirm_label)) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            isError = mismatch,
+                        )
+                        if (mismatch) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(R.string.passphrase_mismatch),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        TextButton(
+                            enabled = !exportBusy,
+                            onClick = {
+                                close {
+                                    showExportDialog = false
+                                    runExport(null)
+                                }
+                            },
+                        ) { Text(stringResource(R.string.export_without_encryption)) }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !exportBusy && exportPassphrase.isNotEmpty() && exportPassphrase == exportConfirm,
+                        onClick = {
+                            val passphrase = exportPassphrase.toCharArray()
+                            close {
+                                showExportDialog = false
+                                runExport(passphrase)
+                            }
+                        },
+                    ) { Text(stringResource(R.string.export_encrypted_action)) }
+                },
+                dismissButton = {
+                    TextButton(enabled = !exportBusy, onClick = { close { showExportDialog = false } }) {
+                        Text(stringResource(R.string.cancel_word))
+                    }
+                },
+            )
+        }
+    }
+    val pendingUri = pendingImportUri
+    if (pendingUri != null) {
+        AnimatedDialog { dialogModifier, close ->
+            AlertDialog(
+                modifier = dialogModifier,
+                onDismissRequest = { if (!importBusy) close { pendingImportUri = null } },
+                title = { Text(stringResource(R.string.import_passphrase_title)) },
+                text = {
+                    Column {
+                        Text(stringResource(R.string.import_passphrase_body))
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = importPassphrase,
+                            onValueChange = {
+                                importPassphrase = it
+                                importErrorRes = 0
+                            },
+                            label = { Text(stringResource(R.string.passphrase_label)) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            isError = importErrorRes != 0,
+                        )
+                        if (importErrorRes != 0) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(importErrorRes),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !importBusy && importPassphrase.isNotEmpty(),
+                        onClick = {
+                            importBusy = true
+                            scope.launch {
+                                when (repo.importBackup(pendingUri, importPassphrase.toCharArray())) {
+                                    ImportResult.SUCCESS -> {
+                                        importBusy = false
+                                        message = context.getString(R.string.import_success)
+                                        close { pendingImportUri = null; importPassphrase = "" }
+                                    }
+                                    ImportResult.WRONG_PASSPHRASE -> {
+                                        importBusy = false
+                                        importErrorRes = R.string.import_wrong_passphrase
+                                    }
+                                    ImportResult.PASSPHRASE_REQUIRED -> {
+                                        importBusy = false
+                                        importErrorRes = R.string.import_passphrase_required
+                                    }
+                                    ImportResult.INVALID -> {
+                                        importBusy = false
+                                        message = context.getString(R.string.import_failed)
+                                        close { pendingImportUri = null; importPassphrase = "" }
+                                    }
+                                }
+                            }
+                        },
+                    ) { Text(stringResource(R.string.import_confirm_action)) }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !importBusy,
+                        onClick = { close { pendingImportUri = null; importPassphrase = "" } },
+                    ) { Text(stringResource(R.string.cancel_word)) }
+                },
+            )
+        }
     }
     if (showLicenses) {
         AnimatedDialog { dialogModifier, close ->

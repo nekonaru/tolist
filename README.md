@@ -168,7 +168,7 @@
 | **Fully offline** | No internet permission at all |
 | **No account** | No login, no ads, no billing. Every feature and theme is free |
 | **PIN lock** | Optional 4 to 6 digit lock, hashed with PBKDF2, with attempt backoff, a confirmed reset path, hidden previews while locked, and optional fingerprint or face unlock when the device supports it |
-| **Backup and restore** | Export your tasks, habits, notes and attachments as one ZIP file (JSON plus attachments), import it with full validation. Settings and the PIN stay out of a backup |
+| **Backup and restore** | Export your tasks, habits, notes and attachments as one ZIP file (JSON plus attachments) or as an encrypted .tlst file protected by a passphrase, import either with full validation. Settings and the PIN stay out of a backup |
 | **8 themes plus custom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee and Mono, each in light and dark, or follow the system, plus a custom accent color, a fully custom theme you design yourself, and an AMOLED pure-black mode |
 | **English and Indonesian UI** | Switch language inside the app, English is the source language |
 | **Onboarding** | Three short intro pages on first launch, shown once |
@@ -371,7 +371,7 @@ Lint runs with the standard Android lint rules from AGP.
 
 ## Security
 
-tolist has no internet permission, so nothing leaves the device. Backups are disabled at the OS level, the optional PIN is stored only as a salted PBKDF2 hash, and any file imported as a backup is validated in full before the database is touched. The release APK is minified and signed with a release key kept outside the repository. Dependencies are AndroidX only, with no analytics or ad SDKs.
+tolist has no internet permission, so nothing leaves the device. Backups are disabled at the OS level, an exported backup can be encrypted with a passphrase (AES-256-GCM, PBKDF2 key), the optional PIN is stored only as a salted PBKDF2 hash, and any file imported as a backup is validated in full before the database is touched. The release APK is minified and signed with a release key kept outside the repository. Dependencies are AndroidX only, with no analytics or ad SDKs.
 
 > [!NOTE]
 > Found a vulnerability? Please report it privately through the process described in [`SECURITY.md`](SECURITY.md), not in a public issue.

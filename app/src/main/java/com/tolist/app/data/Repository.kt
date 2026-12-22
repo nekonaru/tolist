@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
 import com.tolist.app.domain.AttachmentCleanup
 import com.tolist.app.domain.AttachmentFiles
+import com.tolist.app.domain.BackupCrypto
 import com.tolist.app.domain.BackupValidation
 import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.domain.RestoreFiles
@@ -29,6 +30,9 @@ import java.util.Locale
 
 /** How long a widget update waits to merge a burst of data changes. */
 private const val WIDGET_REFRESH_DEBOUNCE_MS = 500L
+
+/** Outcome of a backup import, so the UI can tell a wrong passphrase apart. */
+enum class ImportResult { SUCCESS, INVALID, PASSPHRASE_REQUIRED, WRONG_PASSPHRASE }
 
 class ToListRepository(context: Context) {
     private val appContext = context.applicationContext
@@ -800,9 +804,23 @@ class ToListRepository(context: Context) {
         refreshWidgets()
     }
 
-    suspend fun exportBackupFile(): File = withContext(Dispatchers.IO) { exportBackupFileBlocking() }
+    suspend fun exportBackupFile(): File =
+        withContext(Dispatchers.IO) { exportBackupFileBlocking(null) }
 
-    private suspend fun exportBackupFileBlocking(): File {
+    /**
+     * Exports the backup and, when [passphrase] is not empty, encrypts it into
+     * a .tlst file. The passphrase array is wiped before this returns.
+     */
+    suspend fun exportBackupFile(passphrase: CharArray?): File =
+        withContext(Dispatchers.IO) {
+            try {
+                exportBackupFileBlocking(passphrase)
+            } finally {
+                passphrase?.fill('\u0000')
+            }
+        }
+
+    private suspend fun exportBackupFileBlocking(passphrase: CharArray?): File {
         val root = JSONObject()
         root.put("app", "tolist")
         root.put("version", 1)
@@ -963,8 +981,8 @@ class ToListRepository(context: Context) {
         // stale, and they pile up in the cache otherwise.
         dir.listFiles()?.forEach { it.delete() }
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(java.util.Date())
-        val file = File(dir, "tolist-backup-$stamp.zip")
-        java.util.zip.ZipOutputStream(file.outputStream().buffered()).use { zip ->
+        val zipFile = File(dir, "tolist-backup-$stamp.zip")
+        java.util.zip.ZipOutputStream(zipFile.outputStream().buffered()).use { zip ->
             zip.putNextEntry(java.util.zip.ZipEntry("backup.json"))
             zip.write(root.toString(2).toByteArray(Charsets.UTF_8))
             zip.closeEntry()
@@ -979,10 +997,51 @@ class ToListRepository(context: Context) {
                     }
             }
         }
-        return file
+        if (passphrase == null || passphrase.isEmpty()) return zipFile
+        // The plain ZIP only exists for the moment it takes to encrypt it.
+        val encryptedFile = File(dir, "tolist-backup-$stamp.tlst")
+        val encrypted = encryptedFile.outputStream().buffered().use { out ->
+            zipFile.inputStream().buffered().use { input ->
+                BackupCrypto.encrypt(input, out, passphrase)
+            }
+        }
+        zipFile.delete()
+        if (!encrypted) {
+            encryptedFile.delete()
+            throw java.io.IOException("Could not encrypt the backup")
+        }
+        return encryptedFile
     }
 
-    suspend fun importBackup(uri: Uri): Boolean = withContext(Dispatchers.IO) { importBackupBlocking(uri) }
+    suspend fun importBackup(uri: Uri): Boolean =
+        withContext(Dispatchers.IO) { importBackupBlocking(uri, null) == ImportResult.SUCCESS }
+
+    /**
+     * Imports a backup, decrypting it first when [passphrase] is not empty.
+     * The passphrase array is wiped before this returns.
+     */
+    suspend fun importBackup(uri: Uri, passphrase: CharArray?): ImportResult =
+        withContext(Dispatchers.IO) {
+            try {
+                importBackupBlocking(uri, passphrase)
+            } finally {
+                passphrase?.fill('\u0000')
+            }
+        }
+
+    /** True when [uri] starts with the encrypted backup header. Reads only a few bytes. */
+    suspend fun isEncryptedBackup(uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        appContext.contentResolver.openInputStream(uri)?.use { input ->
+            val header = ByteArray(BackupCrypto.MAGIC.size)
+            var offset = 0
+            while (offset < header.size) {
+                val read = input.read(header, offset, header.size - offset)
+                if (read < 0) break
+                offset += read
+            }
+            BackupCrypto.hasMagicHeader(header.copyOf(offset))
+        } ?: false
+    }
 
     private data class PreparedBackup(
         val categories: List<CategoryEntity>,
@@ -1106,11 +1165,12 @@ class ToListRepository(context: Context) {
         return File(file.parentFile, newName).absolutePath
     }
 
-    private suspend fun importBackupBlocking(uri: Uri): Boolean {
+    private suspend fun importBackupBlocking(uri: Uri, passphrase: CharArray?): ImportResult {
         val stagingDir = File(appContext.cacheDir, "restore-${System.currentTimeMillis()}")
         val attachmentDir = File(appContext.filesDir, "attachments").apply { mkdirs() }
         val tempDir = File(appContext.cacheDir, "backup").apply { mkdirs() }
         val temp = File(tempDir, "import-${System.currentTimeMillis()}.tmp")
+        var decryptedTemp: File? = null
         var oldTasks: List<TaskEntity> = emptyList()
         var movedFiles: List<File> = emptyList()
         var committed = false
@@ -1122,24 +1182,39 @@ class ToListRepository(context: Context) {
                     var read = source.read(buffer)
                     while (read >= 0) {
                         total += read
-                        if (total > 250_000_000L) return false
+                        if (total > 250_000_000L) return ImportResult.INVALID
                         sink.write(buffer, 0, read)
                         read = source.read(buffer)
                     }
                 }
-            } ?: return false
-            val isZip = java.io.RandomAccessFile(temp, "r").use { raf ->
+            } ?: return ImportResult.INVALID
+            // An encrypted backup is decrypted into a second temp file first;
+            // everything after this point reads the plain ZIP or JSON.
+            var payload = temp
+            if (BackupCrypto.isEncrypted(temp)) {
+                if (passphrase == null || passphrase.isEmpty()) return ImportResult.PASSPHRASE_REQUIRED
+                val plain = File(tempDir, "import-${System.currentTimeMillis()}-plain.tmp")
+                decryptedTemp = plain
+                val decrypted = plain.outputStream().buffered().use { out ->
+                    temp.inputStream().buffered().use { input ->
+                        BackupCrypto.decrypt(input, out, passphrase)
+                    }
+                }
+                if (!decrypted) return ImportResult.WRONG_PASSPHRASE
+                payload = plain
+            }
+            val isZip = java.io.RandomAccessFile(payload, "r").use { raf ->
                 raf.read() == 'P'.code && raf.read() == 'K'.code
             }
             val jsonText = if (isZip) {
-                extractBackupZip(temp, stagingDir)
+                extractBackupZip(payload, stagingDir)
             } else {
-                if (temp.length() > 10_000_000L) null else temp.readText(Charsets.UTF_8)
+                if (payload.length() > 10_000_000L) null else payload.readText(Charsets.UTF_8)
             }
-            if (jsonText == null) return false
+            if (jsonText == null) return ImportResult.INVALID
             val root = JSONObject(jsonText)
-            if (root.optString("app") != "tolist") return false
-            if (root.optInt("version", 0) != 1) return false
+            if (root.optString("app") != "tolist") return ImportResult.INVALID
+            if (root.optInt("version", 0) != 1) return ImportResult.INVALID
 
             // Validate everything first. The staged files plus the files
             // already on disk are what the restored data may reference.
@@ -1149,7 +1224,7 @@ class ToListRepository(context: Context) {
                 ?.toSet()
                 ?: emptySet()
             val availableNames = stagedAttachmentFiles(stagingDir).keys + existingNames
-            val validated = validateBackup(root, availableNames) ?: return false
+            val validated = validateBackup(root, availableNames) ?: return ImportResult.INVALID
 
             oldTasks = tasksOnce()
             val oldAttachmentPaths = db.attachmentDao().observeAll().first().map { it.path } +
@@ -1230,7 +1305,7 @@ class ToListRepository(context: Context) {
                 // The restore itself succeeded. A cleanup miss only leaves an
                 // orphan file or a stale system entry behind.
             }
-            true
+            ImportResult.SUCCESS
         } catch (e: Exception) {
             if (!committed) {
                 movedFiles.forEach { it.delete() }
@@ -1239,9 +1314,10 @@ class ToListRepository(context: Context) {
                     ReminderScheduler.scheduleTask(appContext, task)
                 }
             }
-            false
+            ImportResult.INVALID
         } finally {
             temp.delete()
+            decryptedTemp?.delete()
             stagingDir.deleteRecursively()
         }
     }

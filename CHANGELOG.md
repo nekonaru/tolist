@@ -2,6 +2,20 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.25.0
+
+Optional passphrase encryption for backups, so a backup file can leave the device without exposing its contents.
+
+### New features
+
+- **Encrypted backup.** Export now offers a passphrase with confirmation and saves the backup as an encrypted .tlst file, while plain ZIP export stays one tap away.
+- **Encrypted import.** Picking an encrypted file asks for its passphrase, decrypts it to a temp file, and then runs the same full validation as a plain backup. A wrong passphrase shows a clear error and changes nothing.
+- **Encryption details.** AES-256-GCM with a key derived from the passphrase by PBKDF2-HMAC-SHA256 at 600,000 iterations, a random salt and a random IV for every export. The passphrase is never stored.
+
+### Improvements
+
+- **Backup text.** The backup section now explains that an encrypted backup needs its passphrase and cannot be recovered without it, in English and Indonesian.
+
 ## v2.24.0
 
 Completion history for repeating tasks, kept across repeats and shown in the editor and the Today review.

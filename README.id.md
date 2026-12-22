@@ -168,7 +168,7 @@
 | **Sepenuhnya offline** | Tanpa izin internet sama sekali |
 | **Tanpa akun** | Tanpa login, iklan atau pembayaran. Semua fitur dan tema gratis |
 | **Kunci PIN** | Kunci opsional 4 sampai 6 digit, di-hash dengan PBKDF2, dengan jeda setelah salah, jalur reset yang dikonfirmasi, pratinjau tersembunyi saat terkunci, dan buka dengan sidik jari atau wajah bila perangkat mendukung |
-| **Cadangan dan pulihkan** | Ekspor tugas, kebiasaan, catatan, dan lampiran sebagai satu file ZIP (JSON plus lampiran), impor dengan validasi penuh. Pengaturan dan PIN tidak ikut tercadang |
+| **Cadangan dan pulihkan** | Ekspor tugas, kebiasaan, catatan, dan lampiran sebagai satu file ZIP (JSON plus lampiran) atau file .tlst terenkripsi dengan frasa sandi, impor keduanya dengan validasi penuh. Pengaturan dan PIN tidak ikut tercadang |
 | **8 tema plus kustom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee dan Mono, masing-masing terang dan gelap, atau ikuti sistem, plus warna aksen kustom, tema kustom yang kamu rancang sendiri, dan mode hitam pekat AMOLED |
 | **UI Inggris dan Indonesia** | Ganti bahasa di dalam aplikasi, bahasa Inggris adalah bahasa sumber |
 | **Onboarding** | Tiga halaman pengenalan saat pertama dibuka, tampil sekali |
@@ -371,7 +371,7 @@ Lint berjalan dengan aturan Android lint standar dari AGP.
 
 ## Keamanan
 
-tolist tidak punya izin internet, jadi tidak ada data yang keluar dari perangkat. Cadangan dimatikan di level OS, PIN opsional hanya disimpan sebagai hash PBKDF2 bersalt, dan file apa pun yang diimpor sebagai cadangan divalidasi penuh sebelum database disentuh. APK rilis diperkecil dan ditandatangani dengan kunci rilis yang disimpan di luar repository. Dependensi hanya AndroidX, tanpa SDK analitik atau iklan.
+tolist tidak punya izin internet, jadi tidak ada data yang keluar dari perangkat. Cadangan dimatikan di level OS, cadangan yang diekspor bisa dienkripsi dengan frasa sandi (AES-256-GCM, kunci PBKDF2), PIN opsional hanya disimpan sebagai hash PBKDF2 bersalt, dan file apa pun yang diimpor sebagai cadangan divalidasi penuh sebelum database disentuh. APK rilis diperkecil dan ditandatangani dengan kunci rilis yang disimpan di luar repository. Dependensi hanya AndroidX, tanpa SDK analitik atau iklan.
 
 > [!NOTE]
 > Menemukan celah keamanan? Laporkan secara privat lewat proses di [`SECURITY.md`](SECURITY.md), bukan di issue publik.
