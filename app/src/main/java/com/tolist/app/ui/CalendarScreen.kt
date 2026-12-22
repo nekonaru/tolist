@@ -551,6 +551,7 @@ private fun occurrencesInRange(
             weekdaysBitmask = task.repeatWeekdays,
             fromInclusive = fromInclusive,
             toInclusive = toInclusive,
+            anchorDay = task.repeatAnchorDay,
         ).forEach { day ->
             map.getOrPut(day.toEpochDay()) { mutableListOf() }.add(task)
         }
@@ -568,6 +569,7 @@ private fun tasksOnDay(tasks: List<TaskEntity>, day: LocalDate): List<TaskEntity
                 weekdaysBitmask = task.repeatWeekdays,
                 fromInclusive = day,
                 toInclusive = day,
+                anchorDay = task.repeatAnchorDay,
             ).isNotEmpty()
     }.sortedWith(compareBy({ if (it.timeMinutes < 0) Int.MAX_VALUE else it.timeMinutes }, { it.id }))
 }

@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -129,10 +130,13 @@ private fun ToListAppContent(
     onConsumePending: () -> Unit,
 ) {
     val context = LocalContext.current
-    var unlocked by remember { mutableStateOf(false) }
+    var unlocked by rememberSaveable { mutableStateOf(false) }
     var showForgotPin by remember { mutableStateOf(false) }
     var clearingData by remember { mutableStateOf(false) }
-    var backgroundedAtElapsed by remember { mutableLongStateOf(0L) }
+    // Saved too: after a process death the unlock survives, but the time the
+    // app went to the background does as well, so the grace check still
+    // relocks an app that was left in the background.
+    var backgroundedAtElapsed by rememberSaveable { mutableLongStateOf(0L) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -153,9 +157,9 @@ private fun ToListAppContent(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    var tab by remember { mutableStateOf(MainTab.TODAY) }
-    var editorOpen by remember { mutableStateOf(false) }
-    var editorTaskId by remember { mutableStateOf(0L) }
+    var tab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
+    var editorOpen by rememberSaveable { mutableStateOf(false) }
+    var editorTaskId by rememberSaveable { mutableLongStateOf(0L) }
     var editorPresetDate by remember { mutableStateOf<LocalDate?>(null) }
     var editorPrefill by remember { mutableStateOf<ParsedTask?>(null) }
     var smartOpen by remember { mutableStateOf(false) }

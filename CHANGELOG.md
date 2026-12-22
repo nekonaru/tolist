@@ -2,6 +2,25 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.21.2
+
+Data stability: the database upgrades to schema 3 with a checked migration, repeat schedules stop drifting, and the editor keeps its draft.
+
+### Bug fixes
+
+- **Monthly and yearly repeats.** A task that repeats on the 31st now lands on the 31st again after a short month instead of staying on the 28th, and a yearly task on Feb 29 keeps its leap day.
+- **Duplicate focus sessions.** One focus run is recorded once, even when the timer screen and the alarm both report it, and old duplicates are merged during the database upgrade.
+- **Calendar and widget drift.** Moving a task to another day updates its device calendar event, and starring a task refreshes the home screen widgets.
+- **Backup restore.** A task whose category is missing from the backup is restored into the default category instead of rejecting the whole file, and old backup files are cleared from the cache.
+- **Double save.** The editor ignores a second tap on Save while the first save is still running.
+- **Unsaved edits.** Leaving the editor with changes now asks before discarding them.
+
+### Improvements
+
+- **State survival.** The open tab, the editor and its draft, and the unlock state survive a configuration change or a system recreation, so theme, font and language changes no longer close the editor.
+- **Import confirmation.** Importing a backup now asks first and suggests exporting the current data.
+- **Faster queries.** New database indexes speed up completed task lists and focus session lookups.
+
 ## v2.21.1
 
 Six audit fixes: repeating tasks always move forward, duplicates keep their own attachment files, and the PIN lock no longer leaks or stalls the app.

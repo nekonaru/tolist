@@ -345,6 +345,9 @@ class ToListRepository(context: Context) {
         db.taskDao().update(task.copy(dateEpochDay = date.toEpochDay(), updatedAtEpochMs = System.currentTimeMillis()))
         rescheduleTask(task.id)
         refreshWidgets()
+        // The device calendar entry keeps the old day unless it is updated
+        // here too, so a moved task would sit on two dates.
+        syncCalendarFor(task.id)
     }
 
     private suspend fun completeTaskInDb(task: TaskEntity, now: Long) {
@@ -355,6 +358,7 @@ class ToListRepository(context: Context) {
                 repeatType = task.repeatType,
                 interval = task.repeatInterval,
                 weekdaysBitmask = task.repeatWeekdays,
+                anchorDay = task.repeatAnchorDay,
             )
             if (nextDate != null) {
                 db.withTransaction {
@@ -390,6 +394,7 @@ class ToListRepository(context: Context) {
 
     suspend fun toggleStarred(id: Long) {
         db.taskDao().toggleStarred(id)
+        refreshWidgets()
     }
 
     suspend fun deleteTask(task: TaskEntity) {
@@ -550,7 +555,47 @@ class ToListRepository(context: Context) {
         db.noteDao().deleteById(id)
     }
 
-    suspend fun insertFocusSession(session: FocusSessionEntity): Long = db.focusSessionDao().insert(session)
+    /**
+     * Records a focus session once per start time. The unique index on
+     * startedAtEpochMs makes a duplicate from the timer screen and the alarm
+     * receiver impossible, so one finished session is never counted twice.
+     * Returns true when the row was written.
+     */
+    suspend fun insertFocusSessionOnce(
+        startedAtEpochMs: Long,
+        label: String,
+        plannedMinutes: Int,
+        elapsedSeconds: Int,
+        finishedAtEpochMs: Long,
+        completed: Boolean,
+    ): Boolean {
+        if (startedAtEpochMs <= 0L) return false
+        return db.focusSessionDao().insertOnce(
+            FocusSessionEntity(
+                label = label,
+                plannedMinutes = plannedMinutes,
+                elapsedSeconds = elapsedSeconds,
+                startedAtEpochMs = startedAtEpochMs,
+                finishedAtEpochMs = finishedAtEpochMs,
+                completed = completed,
+            ),
+        ) != -1L
+    }
+
+    /**
+     * Drops old backup files from the cache. The latest export is shared from
+     * the same folder, so this only runs at app start and before a new export
+     * writes its file.
+     */
+    suspend fun cleanupBackupCache() = withContext(Dispatchers.IO) {
+        File(appContext.cacheDir, "backup").listFiles()?.forEach { file ->
+            try {
+                file.delete()
+            } catch (e: Exception) {
+                // Locked or already gone, the next start tries again.
+            }
+        }
+    }
 
     suspend fun deleteFocusSession(id: Long) {
         db.focusSessionDao().deleteById(id)
@@ -579,6 +624,7 @@ class ToListRepository(context: Context) {
             repeatType = template.repeatType,
             repeatInterval = template.repeatInterval,
             repeatWeekdays = template.repeatWeekdays,
+            repeatAnchorDay = RepeatLogic.startAnchor(template.repeatType, date),
             createdAtEpochMs = now,
             updatedAtEpochMs = now,
         )
@@ -712,6 +758,7 @@ class ToListRepository(context: Context) {
                 put("repeatType", task.repeatType)
                 put("repeatInterval", task.repeatInterval)
                 put("repeatWeekdays", task.repeatWeekdays)
+                put("repeatAnchorDay", task.repeatAnchorDay)
                 put("completed", task.completed)
                 put("completedAtEpochMs", task.completedAtEpochMs)
                 put("createdAtEpochMs", task.createdAtEpochMs)
@@ -835,6 +882,9 @@ class ToListRepository(context: Context) {
         root.put("routineItems", routineJson)
 
         val dir = File(appContext.cacheDir, "backup").apply { mkdirs() }
+        // Only the newest export is kept: older ZIPs are already shared or
+        // stale, and they pile up in the cache otherwise.
+        dir.listFiles()?.forEach { it.delete() }
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(java.util.Date())
         val file = File(dir, "tolist-backup-$stamp.zip")
         java.util.zip.ZipOutputStream(file.outputStream().buffered()).use { zip ->
@@ -1121,11 +1171,10 @@ class ToListRepository(context: Context) {
             fun requireDay(value: Long) {
                 if (!BackupValidation.isValidDay(value)) throw IllegalArgumentException("date out of range")
             }
-            fun requireCategoryRef(categoryId: Long, categoryIds: Set<Long>) {
-                if (categoryId != 0L && categoryId !in categoryIds) {
-                    throw IllegalArgumentException("unknown category")
-                }
-            }
+            // A category that is missing from the backup is not a reason to
+            // reject the whole file: the task lands in the default category.
+            fun mapCategoryRef(categoryId: Long, categoryIds: Set<Long>): Long =
+                if (categoryId in categoryIds) categoryId else 0L
 
             val categoryIds = mutableSetOf<Long>()
             val categories = mutableListOf<CategoryEntity>()
@@ -1181,7 +1230,6 @@ class ToListRepository(context: Context) {
                 val interval = item.getInt("repeatInterval")
                 val weekdays = item.getInt("repeatWeekdays")
                 if (id <= 0L || !taskIds.add(id) || title.isBlank()) throw IllegalArgumentException("task id/title")
-                requireCategoryRef(categoryId, categoryIds)
                 if (!BackupValidation.isValidPriority(priority)) throw IllegalArgumentException("priority")
                 requireDay(dateDay)
                 if (!BackupValidation.isValidTime(timeMinutes)) throw IllegalArgumentException("time")
@@ -1190,12 +1238,13 @@ class ToListRepository(context: Context) {
                 if (!BackupValidation.isValidRepeatType(repeatType)) throw IllegalArgumentException("repeat type")
                 if (!BackupValidation.isValidRepeatInterval(interval)) throw IllegalArgumentException("interval")
                 if (!BackupValidation.isValidWeekdays(weekdays)) throw IllegalArgumentException("weekdays")
+                val anchor = item.optInt("repeatAnchorDay")
                 tasks.add(
                     TaskEntity(
                         id = id,
                         title = title,
                         notes = item.optString("notes"),
-                        categoryId = categoryId,
+                        categoryId = mapCategoryRef(categoryId, categoryIds),
                         priority = priority,
                         starred = item.optBoolean("starred"),
                         dateEpochDay = dateDay,
@@ -1205,6 +1254,7 @@ class ToListRepository(context: Context) {
                         repeatType = repeatType,
                         repeatInterval = interval,
                         repeatWeekdays = weekdays,
+                        repeatAnchorDay = if (anchor in 1..31) anchor else 0,
                         completed = item.optBoolean("completed"),
                         completedAtEpochMs = item.optLong("completedAtEpochMs"),
                         createdAtEpochMs = item.optLong("createdAtEpochMs"),
@@ -1302,13 +1352,12 @@ class ToListRepository(context: Context) {
                 if (!BackupValidation.isValidPriority(priority)) throw IllegalArgumentException("template priority")
                 if (!BackupValidation.isValidRepeatType(repeatType)) throw IllegalArgumentException("template repeat")
                 if (!BackupValidation.isValidReminder(reminder)) throw IllegalArgumentException("template reminder")
-                requireCategoryRef(categoryId, categoryIds)
                 templates.add(
                     TemplateEntity(
                         id = id,
                         title = item.getString("title"),
                         notes = item.optString("notes"),
-                        categoryId = categoryId,
+                        categoryId = mapCategoryRef(categoryId, categoryIds),
                         priority = priority,
                         reminderMinutesBefore = reminder,
                         repeatType = repeatType,

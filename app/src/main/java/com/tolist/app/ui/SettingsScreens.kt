@@ -195,6 +195,7 @@ fun SettingsScreen(
     var confirmRemovePin by remember { mutableStateOf(false) }
     var confirmDeleteCompleted by remember { mutableStateOf(false) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
+    var confirmImport by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
     var showRecord by remember { mutableStateOf(false) }
     var expandedFaq by remember { mutableIntStateOf(-1) }
@@ -704,7 +705,7 @@ fun SettingsScreen(
                         }
                         SettingsRow(title = stringResource(R.string.import_backup), subtitle = stringResource(R.string.import_backup_body)) {
                             TextButton(onClick = {
-                                importLauncher.launch(arrayOf("*/*"))
+                                confirmImport = true
                             }) { Text(stringResource(R.string.choose_word)) }
                         }
                     }
@@ -863,6 +864,18 @@ fun SettingsScreen(
                 confirmRemovePin = false
             },
             onDismiss = { confirmRemovePin = false },
+        )
+    }
+    if (confirmImport) {
+        ConfirmDialog(
+            title = stringResource(R.string.import_confirm_title),
+            body = stringResource(R.string.import_confirm_body),
+            confirmLabel = stringResource(R.string.import_confirm_action),
+            onConfirm = {
+                confirmImport = false
+                importLauncher.launch(arrayOf("*/*"))
+            },
+            onDismiss = { confirmImport = false },
         )
     }
     if (confirmDeleteCompleted) {

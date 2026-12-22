@@ -60,6 +60,7 @@ import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.domain.ParsedTask
 import com.tolist.app.domain.ReminderTime
+import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.domain.SmartOptions
 import com.tolist.app.domain.SmartParser
 import com.tolist.app.domain.TaskOrder
@@ -887,6 +888,10 @@ private fun QuickAddSheet(
                                     repeatType = result.repeatType,
                                     repeatInterval = result.repeatInterval,
                                     repeatWeekdays = result.repeatWeekdays,
+                                    repeatAnchorDay = RepeatLogic.startAnchor(
+                                        result.repeatType,
+                                        LocalDate.ofEpochDay(result.dateEpochDay),
+                                    ),
                                     createdAtEpochMs = now,
                                     updatedAtEpochMs = now,
                                 ),

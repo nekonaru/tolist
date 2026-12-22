@@ -131,15 +131,13 @@ fun FocusScreen(
         }
         val label = currentLabel()
         scope.launch {
-            repo.insertFocusSession(
-                com.tolist.app.data.FocusSessionEntity(
-                    label = label,
-                    plannedMinutes = plannedMinutes,
-                    elapsedSeconds = elapsedSeconds,
-                    startedAtEpochMs = startedAtMs,
-                    finishedAtEpochMs = now,
-                    completed = auto,
-                ),
+            repo.insertFocusSessionOnce(
+                startedAtEpochMs = startedAtMs,
+                label = label,
+                plannedMinutes = plannedMinutes,
+                elapsedSeconds = elapsedSeconds,
+                finishedAtEpochMs = now,
+                completed = auto,
             )
             message = context.getString(R.string.focus_saved)
         }
@@ -168,15 +166,13 @@ fun FocusScreen(
             val label = currentLabel()
             val startedSnapshot = startedAtMs
             scope.launch {
-                repo.insertFocusSession(
-                    com.tolist.app.data.FocusSessionEntity(
-                        label = label,
-                        plannedMinutes = plannedMinutes,
-                        elapsedSeconds = elapsedSeconds,
-                        startedAtEpochMs = startedSnapshot,
-                        finishedAtEpochMs = System.currentTimeMillis(),
-                        completed = false,
-                    ),
+                repo.insertFocusSessionOnce(
+                    startedAtEpochMs = startedSnapshot,
+                    label = label,
+                    plannedMinutes = plannedMinutes,
+                    elapsedSeconds = elapsedSeconds,
+                    finishedAtEpochMs = System.currentTimeMillis(),
+                    completed = false,
                 )
                 message = context.getString(R.string.focus_saved)
             }

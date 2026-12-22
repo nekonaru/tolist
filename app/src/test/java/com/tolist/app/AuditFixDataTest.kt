@@ -6,6 +6,7 @@ import com.tolist.app.data.TaskAttachmentEntity
 import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.ToListDatabase
 import com.tolist.app.data.ToListRepository
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -143,5 +144,49 @@ class AuditFixDataTest {
 
         assertTrue(repository.importBackup(uri))
         assertFalse(flags.getBoolean("routine_seeded_456", false))
+    }
+
+    @Test
+    fun focusSessionIsRecordedOncePerStart() = runTest {
+        val startedAt = 1_000L
+        assertTrue(
+            repository.insertFocusSessionOnce(startedAt, "Work", 25, 1500, 2_000L, completed = true),
+        )
+        // A second record of the same run, from the alarm or a double tap.
+        assertFalse(
+            repository.insertFocusSessionOnce(startedAt, "Work", 25, 1500, 3_000L, completed = false),
+        )
+        val sessions = repository.database().focusSessionDao().observeAllSessions().first()
+        assertEquals(1, sessions.size)
+        assertEquals(2_000L, sessions.single().finishedAtEpochMs)
+    }
+
+    @Test
+    fun exportDropsOldBackupFilesFromTheCache() = runTest {
+        val dir = File(context.cacheDir, "backup").apply { mkdirs() }
+        val old = File(dir, "tolist-backup-19700101-000000.zip").apply { writeText("old") }
+
+        val backup = repository.exportBackupFile()
+
+        assertFalse(old.exists())
+        assertTrue(backup.exists())
+        assertEquals(dir.canonicalFile, backup.canonicalFile.parentFile)
+    }
+
+    @Test
+    fun importMapsAnUnknownCategoryToTheDefaultOne() = runTest {
+        val file = File(context.cacheDir, "unknown-category.json")
+        file.writeText(
+            """{"app":"tolist","version":1,"tasks":[{"id":1,"title":"Orphan","categoryId":99,""" +
+                """"priority":1,"dateEpochDay":20000,"timeMinutes":-1,"deadlineEpochDay":-1,""" +
+                """"reminderMinutesBefore":-1,"repeatType":"NONE","repeatInterval":1,"repeatWeekdays":0}]}""",
+        )
+        val uri = android.net.Uri.parse("content://com.tolist.app.test/unknown-category")
+        org.robolectric.Shadows.shadowOf(context.contentResolver)
+            .registerInputStream(uri, file.inputStream())
+
+        assertTrue(repository.importBackup(uri))
+        val task = repository.database().taskDao().getById(1L)
+        assertEquals(0L, task!!.categoryId)
     }
 }

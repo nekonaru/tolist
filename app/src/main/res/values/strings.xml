@@ -419,6 +419,13 @@
     <string name="faq_a4">Type a task the way you would say it, like "Dentist tomorrow 9 am @Health". tolist reads the date, time, category, and priority, then opens the normal editor for a final check.</string>
     <string name="editor_reminder_past">This reminder time is already in the past. Pick a later time or no reminder.</string>
     <string name="editor_custom_days_required">Pick at least one day for custom repeat.</string>
+    <string name="editor_save_failed">Could not save the task. Please try again.</string>
+    <string name="editor_discard_title">Discard changes?</string>
+    <string name="editor_discard_body">Your edits to this task are not saved yet.</string>
+    <string name="editor_discard_confirm">Discard</string>
+    <string name="import_confirm_title">Import backup?</string>
+    <string name="import_confirm_body">All current tasks, habits and notes will be replaced by the backup. Export a backup first if you might need the current data.</string>
+    <string name="import_confirm_action">Import</string>
     <string name="widget_locked">Unlock tolist to see today</string>
     <string name="lock_forgot">Forgot PIN?</string>
     <string name="lock_forgot_body">This deletes all data stored on this device and removes the PIN. Exported backups are not affected.</string>

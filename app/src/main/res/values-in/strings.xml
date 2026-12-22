@@ -419,6 +419,13 @@
     <string name="faq_a4">Ketik tugas seperti kamu mengatakannya, misalnya "Ke dokter gigi besok jam 9 pagi @Kesehatan". tolist membaca tanggal, jam, kategori, dan prioritas, lalu membuka editor biasa untuk pemeriksaan akhir.</string>
     <string name="editor_reminder_past">Waktu pengingat ini sudah lewat. Pilih waktu lebih nanti atau tanpa pengingat.</string>
     <string name="editor_custom_days_required">Pilih minimal satu hari untuk pengulangan khusus.</string>
+    <string name="editor_save_failed">Tugas gagal disimpan. Coba lagi.</string>
+    <string name="editor_discard_title">Buang perubahan?</string>
+    <string name="editor_discard_body">Perubahan pada tugas ini belum tersimpan.</string>
+    <string name="editor_discard_confirm">Buang</string>
+    <string name="import_confirm_title">Impor cadangan?</string>
+    <string name="import_confirm_body">Semua tugas, kebiasaan, dan catatan saat ini akan diganti dengan isi cadangan. Ekspor cadangan dulu jika data saat ini mungkin masih dibutuhkan.</string>
+    <string name="import_confirm_action">Impor</string>
     <string name="widget_locked">Buka kunci tolist untuk melihat hari ini</string>
     <string name="lock_forgot">Lupa PIN?</string>
     <string name="lock_forgot_body">Ini menghapus semua data di perangkat ini dan menghilangkan PIN. Cadangan yang sudah diekspor tidak terpengaruh.</string>

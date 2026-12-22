@@ -2,6 +2,25 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.21.2
+
+Stabilitas data: database naik ke skema 3 dengan migrasi yang teruji, jadwal pengulangan tidak lagi bergeser, dan editor menjaga drafnya.
+
+### Perbaikan bug
+
+- **Pengulangan bulanan dan tahunan.** Tugas yang berulang pada tanggal 31 kini kembali ke tanggal 31 setelah bulan pendek, bukan tertahan di 28, dan tugas tahunan pada 29 Februari tetap memakai tanggal kabisatnya.
+- **Sesi fokus ganda.** Satu sesi fokus tercatat sekali, meski layar timer dan alarm sama-sama melaporkannya, dan duplikat lama digabung saat upgrade database.
+- **Kalender dan widget tidak sinkron.** Memindahkan tugas ke hari lain memperbarui acara kalender perangkatnya, dan membintangi tugas menyegarkan widget di layar utama.
+- **Pemulihan cadangan.** Tugas yang kategorinya tidak ada di cadangan dipulihkan ke kategori bawaan alih-alih menolak seluruh file, dan file cadangan lama dibersihkan dari cache.
+- **Simpan ganda.** Editor mengabaikan ketukan kedua pada Simpan selama simpanan pertama masih berjalan.
+- **Perubahan belum tersimpan.** Keluar dari editor dengan perubahan kini meminta konfirmasi sebelum dibuang.
+
+### Peningkatan
+
+- **Ketahanan state.** Tab yang terbuka, editor beserta drafnya, dan status buka kunci bertahan saat konfigurasi berubah atau sistem membuat ulang, jadi perubahan tema, font, dan bahasa tidak lagi menutup editor.
+- **Konfirmasi impor.** Mengimpor cadangan kini meminta konfirmasi dulu dan menyarankan mengekspor data saat ini.
+- **Kueri lebih cepat.** Index database baru mempercepat daftar tugas selesai dan pencarian sesi fokus.
+
 ## v2.21.1
 
 Enam perbaikan audit: tugas berulang selalu maju, duplikat punya file lampiran sendiri, dan kunci PIN tidak lagi bocor atau memperlambat aplikasi.
