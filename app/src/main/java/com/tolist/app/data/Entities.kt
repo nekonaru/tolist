@@ -1,5 +1,6 @@
 package com.tolist.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -7,7 +8,7 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "tasks",
-    indices = [Index("dateEpochDay"), Index("completed"), Index("categoryId")],
+    indices = [Index("dateEpochDay"), Index("completed"), Index("categoryId"), Index("completed", "dateEpochDay")],
 )
 data class TaskEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -23,6 +24,11 @@ data class TaskEntity(
     val repeatType: String = "NONE",
     val repeatInterval: Int = 1,
     val repeatWeekdays: Int = 0,
+    // Day of month the repeat series started on, so a monthly task on the
+    // 31st stays on the 31st instead of drifting to 28 after February.
+    // The default lets the 2 to 3 migration add the column in place.
+    @ColumnInfo(defaultValue = "0")
+    val repeatAnchorDay: Int = 0,
     val attachmentPath: String = "",
     val attachmentKind: String = "",
     val calendarEventId: Long = 0,
@@ -99,7 +105,7 @@ data class NoteEntity(
     val updatedAtEpochMs: Long = 0,
 )
 
-@Entity(tableName = "focus_sessions")
+@Entity(tableName = "focus_sessions", indices = [Index(value = ["startedAtEpochMs"], unique = true)])
 data class FocusSessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val label: String,

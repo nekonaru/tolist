@@ -127,6 +127,7 @@ object WidgetUpdater {
                 weekdaysBitmask = task.repeatWeekdays,
                 fromInclusive = weekStart,
                 toInclusive = weekEnd,
+                anchorDay = task.repeatAnchorDay,
             )
             dates.forEach { day ->
                 val index = (day.toEpochDay() - weekStart.toEpochDay()).toInt()
@@ -145,6 +146,7 @@ object WidgetUpdater {
                 weekdaysBitmask = task.repeatWeekdays,
                 fromInclusive = monthStart,
                 toInclusive = monthEnd,
+                anchorDay = task.repeatAnchorDay,
             )
             dates.forEach { day -> monthCounts[day.dayOfMonth - 1]++ }
         }

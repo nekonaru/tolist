@@ -27,6 +27,86 @@ class LogicTest {
     }
 
     @Test
+    fun monthlyRepeatKeepsTheAnchorDayAcrossAYear() {
+        var cursor = LocalDate.of(2026, 1, 31)
+        val actual = mutableListOf<LocalDate>()
+        repeat(12) {
+            cursor = RepeatLogic.nextAfterCompletion(
+                current = cursor,
+                today = cursor,
+                repeatType = "MONTHLY",
+                interval = 1,
+                anchorDay = 31,
+            )!!
+            actual.add(cursor)
+        }
+        assertEquals(
+            listOf(
+                LocalDate.of(2026, 2, 28),
+                LocalDate.of(2026, 3, 31),
+                LocalDate.of(2026, 4, 30),
+                LocalDate.of(2026, 5, 31),
+                LocalDate.of(2026, 6, 30),
+                LocalDate.of(2026, 7, 31),
+                LocalDate.of(2026, 8, 31),
+                LocalDate.of(2026, 9, 30),
+                LocalDate.of(2026, 10, 31),
+                LocalDate.of(2026, 11, 30),
+                LocalDate.of(2026, 12, 31),
+                LocalDate.of(2027, 1, 31),
+            ),
+            actual,
+        )
+    }
+
+    @Test
+    fun yearlyRepeatKeepsTheLeapDay() {
+        var cursor = LocalDate.of(2024, 2, 29)
+        val actual = mutableListOf<LocalDate>()
+        repeat(4) {
+            cursor = RepeatLogic.nextAfterCompletion(
+                current = cursor,
+                today = cursor,
+                repeatType = "YEARLY",
+                interval = 1,
+                anchorDay = 29,
+            )!!
+            actual.add(cursor)
+        }
+        assertEquals(
+            listOf(
+                LocalDate.of(2025, 2, 28),
+                LocalDate.of(2026, 2, 28),
+                LocalDate.of(2027, 2, 28),
+                LocalDate.of(2028, 2, 29),
+            ),
+            actual,
+        )
+    }
+
+    @Test
+    fun monthlyExpandKeepsTheAnchorDay() {
+        val result = RepeatLogic.expand(
+            start = LocalDate.of(2026, 1, 31),
+            repeatType = "MONTHLY",
+            interval = 1,
+            weekdaysBitmask = 0,
+            fromInclusive = LocalDate.of(2026, 1, 1),
+            toInclusive = LocalDate.of(2026, 4, 30),
+            anchorDay = 31,
+        )
+        assertEquals(
+            listOf(
+                LocalDate.of(2026, 1, 31),
+                LocalDate.of(2026, 2, 28),
+                LocalDate.of(2026, 3, 31),
+                LocalDate.of(2026, 4, 30),
+            ),
+            result,
+        )
+    }
+
+    @Test
     fun customExpandPicksWeekdaysInRange() {
         val bitmask = RepeatLogic.weekdayBit(DayOfWeek.MONDAY) or RepeatLogic.weekdayBit(DayOfWeek.FRIDAY)
         val result = RepeatLogic.expand(

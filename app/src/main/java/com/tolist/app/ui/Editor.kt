@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaPlayer
 import android.net.Uri
 import android.webkit.MimeTypeMap
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -42,6 +44,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +60,7 @@ import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.domain.ParsedTask
 import com.tolist.app.domain.ReminderTime
+import com.tolist.app.domain.RepeatLogic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -69,6 +74,53 @@ import java.util.UUID
 private data class SubDraft(val key: Long, val title: String, val done: Boolean)
 
 private data class AttachmentDraft(val key: Long, val path: String, val kind: String)
+
+/** Every editor field, compared against the loaded state to detect edits. */
+private data class EditorSnapshot(
+    val title: String,
+    val notes: String,
+    val categoryId: Long,
+    val priority: Int,
+    val starred: Boolean,
+    val dateEpochDay: Long,
+    val hasTime: Boolean,
+    val timeMinutes: Int,
+    val hasDeadline: Boolean,
+    val deadlineEpochDay: Long,
+    val reminder: Int,
+    val repeatType: String,
+    val repeatInterval: Int,
+    val repeatWeekdays: Int,
+    val newSubText: String,
+    val subtasks: List<Pair<String, Boolean>>,
+    val attachments: List<String>,
+)
+
+private val SubDraftSaver = listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<SubDraft>, Any>(
+    save = { drafts -> drafts.flatMap { listOf(it.key, it.title, it.done) } },
+    restore = { values ->
+        androidx.compose.runtime.mutableStateListOf<SubDraft>().apply {
+            var index = 0
+            while (index + 2 < values.size) {
+                add(SubDraft(values[index] as Long, values[index + 1] as String, values[index + 2] as Boolean))
+                index += 3
+            }
+        }
+    },
+)
+
+private val AttachmentDraftSaver = listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<AttachmentDraft>, Any>(
+    save = { drafts -> drafts.flatMap { listOf(it.key, it.path, it.kind) } },
+    restore = { values ->
+        androidx.compose.runtime.mutableStateListOf<AttachmentDraft>().apply {
+            var index = 0
+            while (index + 2 < values.size) {
+                add(AttachmentDraft(values[index] as Long, values[index + 1] as String, values[index + 2] as String))
+                index += 3
+            }
+        }
+    },
+)
 
 @Composable
 fun TaskEditorScreen(
@@ -90,13 +142,13 @@ fun TaskEditorScreen(
     }
     val existing = existingState
 
-    var initialized by remember(taskId) { mutableStateOf(false) }
-    var title by remember(taskId) { mutableStateOf(prefill?.title ?: "") }
-    var notes by remember(taskId) { mutableStateOf("") }
-    var categoryId by remember(taskId) { mutableStateOf(0L) }
-    var priority by remember(taskId) { mutableIntStateOf(prefill?.priority ?: 1) }
-    var starred by remember(taskId) { mutableStateOf(false) }
-    var date by remember(taskId) {
+    var initialized by rememberSaveable(taskId) { mutableStateOf(false) }
+    var title by rememberSaveable(taskId) { mutableStateOf(prefill?.title ?: "") }
+    var notes by rememberSaveable(taskId) { mutableStateOf("") }
+    var categoryId by rememberSaveable(taskId) { mutableStateOf(0L) }
+    var priority by rememberSaveable(taskId) { mutableIntStateOf(prefill?.priority ?: 1) }
+    var starred by rememberSaveable(taskId) { mutableStateOf(false) }
+    var date by rememberSaveable(taskId) {
         mutableStateOf(
             when {
                 prefill != null -> LocalDate.ofEpochDay(prefill.dateEpochDay)
@@ -105,21 +157,60 @@ fun TaskEditorScreen(
             }
         )
     }
-    var hasTime by remember(taskId) { mutableStateOf((prefill?.timeMinutes ?: -1) >= 0) }
-    var timeMinutes by remember(taskId) { mutableIntStateOf(if ((prefill?.timeMinutes ?: -1) >= 0) prefill!!.timeMinutes else 9 * 60) }
-    var hasDeadline by remember(taskId) { mutableStateOf(false) }
-    var deadline by remember(taskId) { mutableStateOf(LocalDate.now()) }
-    var reminder by remember(taskId) { mutableIntStateOf(prefill?.reminderMinutesBefore ?: -1) }
-    var repeatType by remember(taskId) { mutableStateOf(prefill?.repeatType ?: "NONE") }
-    var repeatInterval by remember(taskId) { mutableIntStateOf(prefill?.repeatInterval ?: 1) }
-    var repeatWeekdays by remember(taskId) { mutableIntStateOf(prefill?.repeatWeekdays ?: 0) }
-    val attachments = remember(taskId) { mutableStateListOf<AttachmentDraft>() }
+    var hasTime by rememberSaveable(taskId) { mutableStateOf((prefill?.timeMinutes ?: -1) >= 0) }
+    var timeMinutes by rememberSaveable(taskId) { mutableIntStateOf(if ((prefill?.timeMinutes ?: -1) >= 0) prefill!!.timeMinutes else 9 * 60) }
+    var hasDeadline by rememberSaveable(taskId) { mutableStateOf(false) }
+    var deadline by rememberSaveable(taskId) { mutableStateOf(LocalDate.now()) }
+    var reminder by rememberSaveable(taskId) { mutableIntStateOf(prefill?.reminderMinutesBefore ?: -1) }
+    var repeatType by rememberSaveable(taskId) { mutableStateOf(prefill?.repeatType ?: "NONE") }
+    var repeatInterval by rememberSaveable(taskId) { mutableIntStateOf(prefill?.repeatInterval ?: 1) }
+    var repeatWeekdays by rememberSaveable(taskId) { mutableIntStateOf(prefill?.repeatWeekdays ?: 0) }
+    val attachments = rememberSaveable(taskId, saver = AttachmentDraftSaver) { mutableStateListOf<AttachmentDraft>() }
     var cropSource by remember(taskId) { mutableStateOf<String?>(null) }
     var videoPath by remember(taskId) { mutableStateOf<String?>(null) }
     var errorText by remember(taskId) { mutableStateOf("") }
     var confirmDelete by remember(taskId) { mutableStateOf(false) }
-    var newSubText by remember(taskId) { mutableStateOf("") }
-    val subs = remember(taskId) { mutableStateListOf<SubDraft>() }
+    var confirmDiscard by remember(taskId) { mutableStateOf(false) }
+    var newSubText by rememberSaveable(taskId) { mutableStateOf("") }
+    val subs = rememberSaveable(taskId, saver = SubDraftSaver) { mutableStateListOf<SubDraft>() }
+    // A save is in flight: the button is disabled and a second tap is ignored.
+    var saving by remember(taskId) { mutableStateOf(false) }
+    var baseline by remember(taskId) { mutableStateOf<EditorSnapshot?>(null) }
+
+    fun snapshotOf(): EditorSnapshot = EditorSnapshot(
+        title = title,
+        notes = notes,
+        categoryId = categoryId,
+        priority = priority,
+        starred = starred,
+        dateEpochDay = date.toEpochDay(),
+        hasTime = hasTime,
+        timeMinutes = timeMinutes,
+        hasDeadline = hasDeadline,
+        deadlineEpochDay = deadline.toEpochDay(),
+        reminder = reminder,
+        repeatType = repeatType,
+        repeatInterval = repeatInterval,
+        repeatWeekdays = repeatWeekdays,
+        newSubText = newSubText,
+        subtasks = subs.map { it.title to it.done },
+        attachments = attachments.map { it.path },
+    )
+
+    val dirty = baseline != null && snapshotOf() != baseline
+
+    fun requestBack() {
+        if (saving) return
+        if (dirty) confirmDiscard = true else onBack()
+    }
+
+    BackHandler(enabled = dirty && !saving) { confirmDiscard = true }
+
+    LaunchedEffect(taskId) {
+        // The first state of a new task is the baseline every edit is
+        // compared against, so untouched fields never ask to discard.
+        if (taskId == 0L && baseline == null) baseline = snapshotOf()
+    }
 
     LaunchedEffect(existing) {
         val loaded = existing
@@ -148,6 +239,7 @@ fun TaskEditorScreen(
             subs.clear()
             subs.addAll(dbSubs.mapIndexed { index, sub -> SubDraft(index.toLong() + 1, sub.title, sub.done) })
             initialized = true
+            baseline = snapshotOf()
         }
     }
 
@@ -155,7 +247,12 @@ fun TaskEditorScreen(
         val wanted = prefill?.categoryName
         if (!wanted.isNullOrBlank() && taskId == 0L && categories.isNotEmpty() && categoryId == 0L) {
             val match = categories.firstOrNull { it.name.equals(wanted, ignoreCase = true) }
-            if (match != null) categoryId = match.id
+            if (match != null) {
+                categoryId = match.id
+                // Picking the category from the typed text is not a user
+                // edit, so it must not trigger the discard prompt.
+                baseline = baseline?.copy(categoryId = match.id)
+            }
         }
     }
 
@@ -189,6 +286,9 @@ fun TaskEditorScreen(
     }
 
     fun save() {
+        // A second tap while the first save is still running must not insert
+        // the task twice.
+        if (saving) return
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) {
             errorText = context.getString(R.string.title_required)
@@ -206,6 +306,11 @@ fun TaskEditorScreen(
             }
         }
         val base = existing
+        val anchorDay = when {
+            base != null && base.repeatType == repeatType && base.repeatAnchorDay > 0 &&
+                base.dateEpochDay == date.toEpochDay() -> base.repeatAnchorDay
+            else -> RepeatLogic.startAnchor(repeatType, date)
+        }
         val entity = TaskEntity(
             id = base?.id ?: 0,
             title = cleanTitle,
@@ -220,6 +325,7 @@ fun TaskEditorScreen(
             repeatType = repeatType,
             repeatInterval = repeatInterval.coerceAtLeast(1),
             repeatWeekdays = repeatWeekdays,
+            repeatAnchorDay = anchorDay,
             attachmentPath = "",
             attachmentKind = "",
             calendarEventId = base?.calendarEventId ?: 0,
@@ -232,16 +338,22 @@ fun TaskEditorScreen(
         val subEntities = subs.mapIndexed { index, draft ->
             SubTaskEntity(taskId = 0, title = draft.title.trim(), done = draft.done, sortOrder = index)
         }.filter { it.title.isNotEmpty() }
+        saving = true
         scope.launch {
-            repo.saveTask(entity, subEntities, attachments.map { it.path to it.kind })
-            onBack()
+            try {
+                repo.saveTask(entity, subEntities, attachments.map { it.path to it.kind })
+                onBack()
+            } catch (e: Exception) {
+                saving = false
+                errorText = context.getString(R.string.editor_save_failed)
+            }
         }
     }
 
     Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
         ScreenHeader(
             title = stringResource(if (taskId > 0) R.string.editor_edit_title else R.string.editor_new_title),
-            onBack = onBack,
+            onBack = ::requestBack,
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
@@ -655,10 +767,21 @@ fun TaskEditorScreen(
                         }
                     }
                     Spacer(modifier = Modifier.weight(1f))
-                    TextButton(onClick = onBack) { Text(stringResource(R.string.cancel_word)) }
+                    TextButton(onClick = ::requestBack) { Text(stringResource(R.string.cancel_word)) }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = { save() }, enabled = !(taskId > 0 && existing == null)) {
-                        Text(stringResource(R.string.save_word))
+                    Button(
+                        onClick = { save() },
+                        enabled = !saving && !(taskId > 0 && existing == null),
+                    ) {
+                        if (saving) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        } else {
+                            Text(stringResource(R.string.save_word))
+                        }
                     }
                 }
             }
@@ -678,6 +801,19 @@ fun TaskEditorScreen(
                 confirmDelete = false
             },
             onDismiss = { confirmDelete = false },
+        )
+    }
+
+    if (confirmDiscard) {
+        ConfirmDialog(
+            title = stringResource(R.string.editor_discard_title),
+            body = stringResource(R.string.editor_discard_body),
+            confirmLabel = stringResource(R.string.editor_discard_confirm),
+            onConfirm = {
+                confirmDiscard = false
+                onBack()
+            },
+            onDismiss = { confirmDiscard = false },
         )
     }
 

@@ -14,7 +14,6 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.tolist.app.MainActivity
 import com.tolist.app.R
-import com.tolist.app.data.FocusSessionEntity
 import com.tolist.app.data.RepositoryProvider
 import com.tolist.app.data.TaskEntity
 import com.tolist.app.domain.ReminderDedupe
@@ -399,19 +398,14 @@ class AlarmReceiver : BroadcastReceiver() {
                     val plannedMinutes = intent.getIntExtra("planned_minutes", 0)
                     val startedAtMs = intent.getLongExtra("started_at", 0L)
                     if (plannedMinutes > 0 && startedAtMs > 0L) {
-                        val alreadyRecorded = repo.database().focusSessionDao().countStartedAt(startedAtMs)
-                        if (alreadyRecorded == 0) {
-                            repo.insertFocusSession(
-                                FocusSessionEntity(
-                                    label = label,
-                                    plannedMinutes = plannedMinutes,
-                                    elapsedSeconds = plannedMinutes * 60,
-                                    startedAtEpochMs = startedAtMs,
-                                    finishedAtEpochMs = System.currentTimeMillis(),
-                                    completed = true,
-                                ),
-                            )
-                        }
+                        repo.insertFocusSessionOnce(
+                            startedAtEpochMs = startedAtMs,
+                            label = label,
+                            plannedMinutes = plannedMinutes,
+                            elapsedSeconds = plannedMinutes * 60,
+                            finishedAtEpochMs = System.currentTimeMillis(),
+                            completed = true,
+                        )
                     }
                     NotifHelper.showFocusFinished(context, label, sounds)
                 } else {

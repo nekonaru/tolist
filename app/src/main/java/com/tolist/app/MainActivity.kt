@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             repo.initSeed()
             repo.cleanupOrphanedAttachments()
+            repo.cleanupBackupCache()
             val pinSet = repo.prefs.current().pinHash.isNotBlank()
             com.tolist.app.widget.WidgetUpdater.refreshFromTasks(
                 applicationContext,

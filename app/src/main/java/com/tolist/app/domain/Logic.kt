@@ -7,15 +7,34 @@ import java.time.temporal.ChronoUnit
 object RepeatLogic {
     fun weekdayBit(day: DayOfWeek): Int = 1 shl (day.value - 1)
 
-    fun nextOccurrence(current: LocalDate, repeatType: String, interval: Int): LocalDate? {
+    /**
+     * Day of month a new repeating task is anchored to. Zero for no repeat
+     * and custom weekdays, where a month anchor means nothing.
+     */
+    fun startAnchor(repeatType: String, date: LocalDate): Int = when (repeatType) {
+        "DAILY", "WEEKLY", "MONTHLY", "YEARLY" -> date.dayOfMonth
+        else -> 0
+    }
+
+    /**
+     * Day of month a monthly or yearly series is pinned to. A stored anchor
+     * wins; without one (tasks saved by an older version) the day of the
+     * given date is used.
+     */
+    private fun anchorFor(start: LocalDate, anchorDay: Int): Int =
+        if (anchorDay in 1..31) anchorDay else start.dayOfMonth
+
+    private fun anchored(date: LocalDate, anchor: Int): LocalDate =
+        date.withDayOfMonth(anchor.coerceAtMost(date.lengthOfMonth()))
+
+    fun nextOccurrence(
+        current: LocalDate,
+        repeatType: String,
+        interval: Int,
+        anchorDay: Int = 0,
+    ): LocalDate? {
         val step = interval.coerceAtLeast(1)
-        return when (repeatType) {
-            "DAILY" -> current.plusDays(step.toLong())
-            "WEEKLY" -> current.plusWeeks(step.toLong())
-            "MONTHLY" -> current.plusMonths(step.toLong())
-            "YEARLY" -> current.plusYears(step.toLong())
-            else -> null
-        }
+        return addSteps(current, repeatType, step.toLong(), anchorDay)
     }
 
     /**
@@ -26,6 +45,10 @@ object RepeatLogic {
      * date distance instead of walking one day at a time, so an ancient task
      * moves to the future no matter how far behind it is.
      *
+     * [anchorDay] keeps a monthly series on its start day: a task created on
+     * Jan 31 gives Feb 28, then Mar 31, instead of Feb 28 and then Mar 28.
+     * Yearly repeats keep the leap day for the same reason.
+     *
      * Returns null only when there is nothing to reschedule: no repeat, or a
      * custom repeat with no weekday selected.
      */
@@ -35,6 +58,7 @@ object RepeatLogic {
         repeatType: String,
         interval: Int,
         weekdaysBitmask: Int = 0,
+        anchorDay: Int = 0,
     ): LocalDate? {
         val step = interval.coerceAtLeast(1)
         if (repeatType == "CUSTOM") {
@@ -53,19 +77,19 @@ object RepeatLogic {
         if (repeatType == "NONE") return null
         val bound = if (current.isBefore(today)) today else current
         var steps = (stepsBetween(current, bound, repeatType).coerceAtLeast(0L) / step) + 1L
-        var candidate = addSteps(current, repeatType, steps * step) ?: return null
+        var candidate = addSteps(current, repeatType, steps * step, anchorDay) ?: return null
         // Month and year arithmetic clamps (Jan 31 plus one month is Feb 28),
         // so adjust one step at a time until the date is really after the bound.
         var guard = 0
         while (!candidate.isAfter(bound) && guard < 100) {
             steps++
-            candidate = addSteps(current, repeatType, steps * step) ?: return null
+            candidate = addSteps(current, repeatType, steps * step, anchorDay) ?: return null
             guard++
         }
         // And never skip an occurrence when the estimate landed too far.
         guard = 0
         while (steps > 1L && guard < 100) {
-            val previous = addSteps(current, repeatType, (steps - 1L) * step) ?: break
+            val previous = addSteps(current, repeatType, (steps - 1L) * step, anchorDay) ?: break
             if (!previous.isAfter(bound)) break
             steps--
             candidate = previous
@@ -74,12 +98,15 @@ object RepeatLogic {
         return candidate
     }
 
-    private fun addSteps(start: LocalDate, repeatType: String, steps: Long): LocalDate? = try {
+    private fun addSteps(start: LocalDate, repeatType: String, steps: Long, anchorDay: Int): LocalDate? = try {
+        val anchor = anchorFor(start, anchorDay)
         when (repeatType) {
             "DAILY" -> start.plusDays(steps)
             "WEEKLY" -> start.plusWeeks(steps)
-            "MONTHLY" -> start.plusMonths(steps)
-            "YEARLY" -> start.plusYears(steps)
+            // Every step is measured from the anchored day, never from the
+            // previous (possibly clamped) result.
+            "MONTHLY" -> anchored(anchored(start, anchor).plusMonths(steps), anchor)
+            "YEARLY" -> anchored(anchored(start, anchor).plusYears(steps), anchor)
             else -> null
         }
     } catch (e: java.time.DateTimeException) {
@@ -103,6 +130,7 @@ object RepeatLogic {
         weekdaysBitmask: Int,
         fromInclusive: LocalDate,
         toInclusive: LocalDate,
+        anchorDay: Int = 0,
     ): List<LocalDate> {
         if (toInclusive.isBefore(fromInclusive)) return emptyList()
         return when (repeatType) {
@@ -123,12 +151,17 @@ object RepeatLogic {
                 result
             }
             else -> {
+                val step = interval.coerceAtLeast(1)
                 val result = mutableListOf<LocalDate>()
-                var cursor = start
+                var index = 0L
                 var guard = 0
-                while (!cursor.isAfter(toInclusive) && guard < 100000) {
-                    if (!cursor.isBefore(fromInclusive)) result.add(cursor)
-                    cursor = nextOccurrence(cursor, repeatType, interval) ?: break
+                while (guard < 100000) {
+                    // Every occurrence comes from the start date, so a month
+                    // without the anchor day does not shift the rest.
+                    val occurrence = addSteps(start, repeatType, index * step, anchorDay) ?: break
+                    if (occurrence.isAfter(toInclusive)) break
+                    if (!occurrence.isBefore(fromInclusive)) result.add(occurrence)
+                    index++
                     guard++
                 }
                 result

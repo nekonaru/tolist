@@ -20,7 +20,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RoutineItemEntity::class,
         TaskAttachmentEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class ToListDatabase : RoomDatabase() {
@@ -58,13 +58,33 @@ abstract class ToListDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `repeatAnchorDay` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_tasks_completed_dateEpochDay` " +
+                        "ON `tasks` (`completed`, `dateEpochDay`)",
+                )
+                // The unique index below needs one row per start time, so older
+                // duplicates are dropped first and the oldest row is kept.
+                db.execSQL(
+                    "DELETE FROM `focus_sessions` WHERE `id` NOT IN " +
+                        "(SELECT MIN(`id`) FROM `focus_sessions` GROUP BY `startedAtEpochMs`)",
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_focus_sessions_startedAtEpochMs` " +
+                        "ON `focus_sessions` (`startedAtEpochMs`)",
+                )
+            }
+        }
+
         fun get(context: Context): ToListDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     ToListDatabase::class.java,
                     "tolist.db",
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
             }
         }
     }
