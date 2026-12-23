@@ -70,6 +70,7 @@ data class AppSettings(
     val customThemeName: String = "",
     val amoled: Boolean = false,
     val todaySort: String = "TIME",
+    val dynamicColor: Boolean = false,
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -100,6 +101,7 @@ class PreferencesRepository(private val context: Context) {
     private val customNameKey = stringPreferencesKey("custom_theme_name")
     private val amoledKey = booleanPreferencesKey("amoled")
     private val todaySortKey = stringPreferencesKey("today_sort")
+    private val dynamicColorKey = booleanPreferencesKey("dynamic_color")
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
@@ -130,6 +132,7 @@ class PreferencesRepository(private val context: Context) {
             customThemeName = prefs[customNameKey] ?: "",
             amoled = prefs[amoledKey] ?: false,
             todaySort = prefs[todaySortKey] ?: "TIME",
+            dynamicColor = prefs[dynamicColorKey] ?: false,
         )
     }
 
@@ -157,6 +160,8 @@ class PreferencesRepository(private val context: Context) {
     suspend fun current(): AppSettings = settings.first()
 
     suspend fun setSkinId(value: String) = context.dataStore.edit { it[skinKey] = value }
+
+    suspend fun setDynamicColor(value: Boolean) = context.dataStore.edit { it[dynamicColorKey] = value }
 
     suspend fun setAccentHex(value: Long) = context.dataStore.edit { it[accentKey] = value }
 

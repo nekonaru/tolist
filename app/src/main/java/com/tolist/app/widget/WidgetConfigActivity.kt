@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -236,7 +237,7 @@ private fun WidgetPreview(accent: Int, dark: Boolean) {
             Column {
                 Text(text = stringResource(R.string.widget_count_title), color = title, fontSize = 13.sp)
                 Text(
-                    text = stringResource(R.string.widget_count_overdue, 1),
+                    text = pluralStringResource(R.plurals.widget_count_overdue, 1, 1),
                     color = warning,
                     fontSize = 11.sp,
                 )

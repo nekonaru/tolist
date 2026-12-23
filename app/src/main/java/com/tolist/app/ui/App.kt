@@ -428,7 +428,6 @@ private fun ToListAppContent(
                                     onOpenTask = ::openTask,
                                     onAddTask = { date -> openNewTask(date ?: LocalDate.now(), null) },
                                     onMoreOptions = { parsed -> openNewTask(LocalDate.ofEpochDay(parsed.dateEpochDay), parsed) },
-                                    onOpenSmart = { smartOpen = true },
                                 )
                                 MainTab.CALENDAR -> CalendarScreen(
                                     repo = repo,

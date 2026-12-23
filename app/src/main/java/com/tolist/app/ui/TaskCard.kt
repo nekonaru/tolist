@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,10 +24,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,13 +39,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tolist.app.R
 import com.tolist.app.data.CategoryEntity
 import com.tolist.app.data.TaskEntity
@@ -52,6 +59,12 @@ import com.tolist.app.data.ToListRepository
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
+/**
+ * One task row, kept compact: the check, the title with its metadata and the
+ * star share one line, and the card stays between 72 and 88 dp unless its
+ * subtasks are expanded. Swipe, the context sheet and the inline subtasks all
+ * keep working, and TalkBack gets the same actions as custom actions.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TaskCard(
@@ -66,12 +79,18 @@ fun TaskCard(
     onToggleStar: () -> Unit,
     modifier: Modifier = Modifier,
     dragHandle: Modifier? = null,
+    onDeleteRequest: (() -> Unit)? = null,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     val subtasks by repo.subtasksOf(task.id).collectAsStateWithLifecycle(initialValue = emptyList())
     val doneSubs = subtasks.count { it.done }
     var expanded by remember { mutableStateOf(false) }
     val cardScope = rememberCoroutineScope()
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
+    // A tall font scale gets a second title line instead of a clipped one.
+    val titleLines = if (LocalDensity.current.fontScale > 1.3f) 2 else 1
     val cardColor by animateColorAsState(
         targetValue = when {
             selected -> MaterialTheme.colorScheme.primaryContainer
@@ -94,53 +113,100 @@ fun TaskCard(
         animationSpec = Motion.ColorChange,
         label = "accentBar",
     )
+    val completeLabel = stringResource(R.string.complete_task_word)
+    val starLabel = stringResource(if (task.starred) R.string.unstar_word else R.string.star_word)
+    val deleteLabel = stringResource(R.string.delete_word)
+    val moveUpLabel = stringResource(R.string.move_up_word)
+    val moveDownLabel = stringResource(R.string.move_down_word)
+    val reorderLabel = stringResource(R.string.reorder_handle)
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 5.dp)
+            .padding(horizontal = AppSpacing.md, vertical = 5.dp)
             .pressScale(interaction)
             .combinedClickable(
                 interactionSource = interaction,
-                indication = androidx.compose.material3.ripple(),
+                indication = ripple(),
                 onClick = onClick,
                 onLongClick = onLongClick,
-            ),
+            )
+            .semantics {
+                // The swipe and drag gestures are invisible to TalkBack, so
+                // the same actions are offered here as custom actions.
+                customActions = listOfNotNull(
+                    CustomAccessibilityAction(completeLabel) {
+                        onToggleComplete()
+                        true
+                    },
+                    CustomAccessibilityAction(starLabel) {
+                        onToggleStar()
+                        true
+                    },
+                    onDeleteRequest?.let { action ->
+                        CustomAccessibilityAction(deleteLabel) {
+                            action()
+                            true
+                        }
+                    },
+                    onMoveUp?.let { action ->
+                        CustomAccessibilityAction(moveUpLabel) {
+                            action()
+                            true
+                        }
+                    },
+                    onMoveDown?.let { action ->
+                        CustomAccessibilityAction(moveDownLabel) {
+                            action()
+                            true
+                        }
+                    },
+                )
+            },
         colors = CardDefaults.cardColors(containerColor = cardColor),
         elevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(AppRadii.row),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.Top,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .padding(start = AppSpacing.sm, end = AppSpacing.xs, top = AppSpacing.sm, bottom = AppSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(34.dp)
+                    .width(3.dp)
+                    .height(24.dp)
                     .clip(RoundedCornerShape(2.dp))
                     .background(accentBar),
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(AppSpacing.sm))
             if (selectionMode) {
                 val selectLabel = stringResource(R.string.select_word)
                 Box(
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 26.dp, minHeight = 26.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
                         .semantics { contentDescription = selectLabel }
-                        .clickable { onClick() }
-                        .padding(2.dp),
+                        .clickable { onClick() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (selected) {
-                        androidx.compose.material3.Icon(
-                            imageVector = ToIcons.Check,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(15.dp),
-                        )
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                            .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (selected) {
+                            Icon(
+                                imageVector = ToIcons.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
                     }
                 }
             } else {
@@ -148,20 +214,33 @@ fun TaskCard(
                     completed = task.completed,
                     color = category?.colorHex?.toComposeColor() ?: MaterialTheme.colorScheme.primary,
                     onClick = onToggleComplete,
-                    label = stringResource(R.string.complete_task_word),
+                    label = completeLabel,
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(AppSpacing.sm))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = task.title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
+                    maxLines = titleLines,
+                    overflow = TextOverflow.Ellipsis,
                     textDecoration = if (task.completed) TextDecoration.LineThrough else null,
                     color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(modifier = Modifier.height(3.dp))
-                TaskMetaLine(task = task, categoryName = category?.name)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Priority keeps its word and colour, never colour alone.
+                    if (task.priority >= 2) {
+                        Text(
+                            text = priorityLabel(task.priority),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = priorityColor(task.priority),
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(modifier = Modifier.width(AppSpacing.xs))
+                    }
+                    TaskMetaLine(task = task, categoryName = category?.name)
+                }
                 if (subtasks.isNotEmpty()) {
                     val chevronTurn by animateFloatAsState(
                         targetValue = if (expanded) 180f else 0f,
@@ -172,8 +251,8 @@ fun TaskCard(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { expanded = !expanded }
-                            .defaultMinSize(minHeight = 36.dp)
-                            .padding(horizontal = 4.dp),
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = AppSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -181,8 +260,8 @@ fun TaskCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        androidx.compose.material3.Icon(
+                        Spacer(modifier = Modifier.width(AppSpacing.xs))
+                        Icon(
                             imageVector = ToIcons.ChevronDown,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -211,11 +290,7 @@ fun TaskCard(
                                         text = sub.title,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textDecoration = if (sub.done) {
-                                            androidx.compose.ui.text.style.TextDecoration.LineThrough
-                                        } else {
-                                            null
-                                        },
+                                        textDecoration = if (sub.done) TextDecoration.LineThrough else null,
                                     )
                                 }
                             }
@@ -230,42 +305,36 @@ fun TaskCard(
                     )
                 }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button) {
+                        haptic.performHapticFeedback(
+                            androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                        )
+                        onToggleStar()
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                AnimatedStar(
+                    starred = task.starred,
+                    contentDescription = starLabel,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            if (dragHandle != null) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable(role = androidx.compose.ui.semantics.Role.Button) {
-                            haptic.performHapticFeedback(
-                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
-                            )
-                            onToggleStar()
-                        },
+                        .size(48.dp)
+                        .then(dragHandle),
                     contentAlignment = Alignment.Center,
                 ) {
-                    AnimatedStar(
-                        starred = task.starred,
-                        contentDescription = stringResource(
-                            if (task.starred) R.string.content_unstar_task else R.string.content_star_task,
-                        ),
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                if (task.priority >= 2) {
-                    Text(
-                        text = priorityLabel(task.priority),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = priorityColor(task.priority),
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                if (dragHandle != null) {
-                    androidx.compose.material3.Icon(
+                    Icon(
                         imageVector = ToIcons.Menu,
-                        contentDescription = stringResource(R.string.reorder_handle),
+                        contentDescription = reorderLabel,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = dragHandle.padding(8.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
@@ -288,8 +357,10 @@ fun SwipeableTaskCard(
     onDeleteRequest: () -> Unit,
     modifier: Modifier = Modifier,
     dragHandle: Modifier? = null,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptic = LocalHapticFeedback.current
     val state = androidx.compose.material3.rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             when (value) {
@@ -318,13 +389,13 @@ fun SwipeableTaskCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .padding(horizontal = AppSpacing.md, vertical = 5.dp)
+                    .clip(RoundedCornerShape(AppRadii.row))
                     .background(background)
                     .padding(horizontal = 22.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                androidx.compose.material3.Icon(
+                Icon(
                     imageVector = if (direction == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) {
                         ToIcons.Delete
                     } else {
@@ -350,6 +421,9 @@ fun SwipeableTaskCard(
             onToggleStar = onToggleStar,
             modifier = modifier,
             dragHandle = dragHandle,
+            onDeleteRequest = onDeleteRequest,
+            onMoveUp = onMoveUp,
+            onMoveDown = onMoveDown,
         )
     }
 }

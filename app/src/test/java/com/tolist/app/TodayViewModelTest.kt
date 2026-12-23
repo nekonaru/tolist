@@ -9,6 +9,7 @@ import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.TodayDataSource
 import com.tolist.app.ui.COMPLETED_PAGE_SIZE
 import com.tolist.app.ui.TodayFilter
+import com.tolist.app.ui.TodaySectionKind
 import com.tolist.app.ui.TodayViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -274,6 +275,65 @@ class TodayViewModelTest {
 
         viewModel.moveToTomorrow(viewModel.uiState.value.tasks.first())
         assertEquals(listOf(1L to day.plusDays(1)), fake.movedTo)
+    }
+
+    @Test
+    fun todaySectionsGroupByTimeOfDayWithCompletedLast() = runTest {
+        val fake = FakeTodayDataSource()
+        fake.tasks.value = listOf(
+            task(1, timeMinutes = 600),
+            task(2, timeMinutes = 840),
+            task(3, timeMinutes = 1140),
+            task(4, timeMinutes = 60),
+            task(5),
+            task(6, completed = true, completedAt = 10, timeMinutes = 600),
+            task(7, date = day.minusDays(1)),
+        )
+        val sections = viewModel(fake).uiState.value.todaySections
+
+        assertEquals(
+            listOf(
+                TodaySectionKind.OVERDUE,
+                TodaySectionKind.MORNING,
+                TodaySectionKind.AFTERNOON,
+                TodaySectionKind.EVENING,
+                TodaySectionKind.NIGHT,
+                TodaySectionKind.NO_TIME,
+                TodaySectionKind.COMPLETED,
+            ),
+            sections.map { it.kind },
+        )
+        assertEquals(listOf(1L), sections.first { it.kind == TodaySectionKind.MORNING }.tasks.map { it.id })
+        assertEquals(listOf(6L), sections.first { it.kind == TodaySectionKind.COMPLETED }.tasks.map { it.id })
+    }
+
+    @Test
+    fun reorderModeGatesTheDragHandles() = runTest {
+        val fake = FakeTodayDataSource()
+        fake.tasks.value = listOf(task(1), task(2))
+        val viewModel = viewModel(fake)
+
+        assertFalse(viewModel.uiState.value.canReorder)
+        viewModel.toggleReorderMode()
+        assertTrue(viewModel.uiState.value.reorderMode)
+        assertTrue(viewModel.uiState.value.canReorder)
+
+        viewModel.setFilter(TodayFilter.UPCOMING)
+        assertFalse(viewModel.uiState.value.reorderMode)
+        assertFalse(viewModel.uiState.value.canReorder)
+    }
+
+    @Test
+    fun completedShelfFoldsAndUnfolds() = runTest {
+        val fake = FakeTodayDataSource()
+        fake.tasks.value = listOf(task(1, completed = true, completedAt = 5))
+        val viewModel = viewModel(fake)
+
+        assertTrue(viewModel.uiState.value.completedExpanded)
+        viewModel.toggleCompletedSection()
+        assertFalse(viewModel.uiState.value.completedExpanded)
+        viewModel.toggleCompletedSection()
+        assertTrue(viewModel.uiState.value.completedExpanded)
     }
 
     @Test
