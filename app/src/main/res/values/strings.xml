@@ -174,6 +174,9 @@
     <string name="attach_audio">Add audio</string>
     <string name="attach_video">Add video</string>
     <string name="remove_attachment">Remove attachment</string>
+    <string name="attachment_too_large">That file is too large. Attachments can be up to 25 MB.</string>
+    <string name="attachment_read_failed">That file could not be read. Try another one.</string>
+    <string name="copying_attachment">Copying file</string>
     <string name="play_word">Play</string>
     <string name="pause_word">Pause</string>
     <string name="focus_word">Focus</string>
@@ -463,6 +466,7 @@
     <string name="lock_forgot_confirm">Delete all data</string>
     <string name="calendar_perm_denied">Calendar permission was not granted, so sync stays off.</string>
     <string name="export_failed">Export failed. Please try again.</string>
+    <string name="export_too_large">This backup would be too large to restore. A backup holds up to 250 MB of attachments in total and 50 MB per file. Remove some attachments and try again.</string>
     <string name="silent_word">Silent</string>
     <string name="smart_category_missing">That category does not exist yet. Pick one in the editor.</string>
 </resources>

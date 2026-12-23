@@ -14,9 +14,12 @@ import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.TemplateEntity
 import com.tolist.app.data.ToListDatabase
 import com.tolist.app.data.ToListRepository
+import com.tolist.app.domain.BackupLimits
+import com.tolist.app.domain.BackupTooLargeException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -198,5 +201,87 @@ class BackupRoundtripTest {
         // The whole file is rejected before the database is touched.
         assertNull(db.taskDao().getById(1L))
         assertTrue(db.taskCompletionDao().observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun exportRejectsABackupTheImporterCouldNotRestore() = runTest {
+        val db = repository.database()
+        val taskId = db.taskDao().insert(TaskEntity(title = "Video task", dateEpochDay = 20_000))
+        val attachmentDir = File(context.filesDir, "attachments").apply { mkdirs() }
+        // 11 videos of 25 MB: the old export produced a file the importer
+        // rejected for its total size.
+        repeat(11) { index ->
+            val file = File(attachmentDir, "video-$index.mp4")
+            java.io.RandomAccessFile(file, "rw").use { it.setLength(25_000_000L) }
+            db.attachmentDao().insert(
+                TaskAttachmentEntity(taskId = taskId, path = file.absolutePath, kind = "video", sortOrder = index),
+            )
+        }
+
+        val error = try {
+            repository.exportBackupFile()
+            null
+        } catch (e: BackupTooLargeException) {
+            e
+        }
+        assertNotNull("an unrestorable backup must not be exported", error)
+        assertEquals(BackupLimits.ExportLimit.TOTAL_ATTACHMENTS, error!!.limit)
+    }
+
+    @Test
+    fun exportRejectsOneAttachmentOverThePerFileLimit() = runTest {
+        val db = repository.database()
+        val taskId = db.taskDao().insert(TaskEntity(title = "Huge file", dateEpochDay = 20_000))
+        val attachmentDir = File(context.filesDir, "attachments").apply { mkdirs() }
+        val file = File(attachmentDir, "huge.mp4")
+        java.io.RandomAccessFile(file, "rw").use { it.setLength(BackupLimits.MAX_ATTACHMENT_BYTES + 1) }
+        db.attachmentDao().insert(
+            TaskAttachmentEntity(taskId = taskId, path = file.absolutePath, kind = "video", sortOrder = 0),
+        )
+
+        val error = try {
+            repository.exportBackupFile()
+            null
+        } catch (e: BackupTooLargeException) {
+            e
+        }
+        assertNotNull(error)
+        assertEquals(BackupLimits.ExportLimit.ATTACHMENT, error!!.limit)
+    }
+
+    @Test
+    fun largeAttachmentRoundtrips() = runTest {
+        val db = repository.database()
+        val attachmentDir = File(context.filesDir, "attachments").apply { mkdirs() }
+        val bytes = ByteArray(2_000_000) { (it % 251).toByte() }
+        val file = File(attachmentDir, "big-voice.m4a").apply { writeBytes(bytes) }
+        val taskId = db.taskDao().insert(TaskEntity(title = "With audio", dateEpochDay = 20_001))
+        db.attachmentDao().insert(
+            TaskAttachmentEntity(taskId = taskId, path = file.absolutePath, kind = "audio", sortOrder = 0),
+        )
+
+        val backup = repository.exportBackupFile()
+
+        // Wipe the attachment so the import has to restore it from the archive.
+        db.attachmentDao().deleteAll()
+        file.delete()
+        val uri = Uri.parse("content://com.tolist.app.test/big-backup")
+        shadowOf(context.contentResolver).registerInputStream(uri, backup.inputStream())
+        assertTrue(repository.importBackup(uri))
+
+        val restored = db.attachmentDao().getByTask(taskId).single()
+        assertArrayEquals(bytes, File(restored.path).readBytes())
+    }
+
+    @Test
+    fun exportedJsonIsCompact() = runTest {
+        repository.database().taskDao().insert(TaskEntity(title = "Compact", dateEpochDay = 20_000))
+        val backup = repository.exportBackupFile()
+        val json = java.util.zip.ZipFile(backup).use { zip ->
+            zip.getInputStream(zip.getEntry("backup.json")).readBytes().toString(Charsets.UTF_8)
+        }
+        // No indentation: one copy instead of a pretty printed second one.
+        assertFalse(json.contains("\n"))
+        assertTrue(json.contains("\"app\":\"tolist\""))
     }
 }

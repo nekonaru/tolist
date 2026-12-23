@@ -9,6 +9,8 @@ import androidx.room.withTransaction
 import com.tolist.app.domain.AttachmentCleanup
 import com.tolist.app.domain.AttachmentFiles
 import com.tolist.app.domain.BackupCrypto
+import com.tolist.app.domain.BackupLimits
+import com.tolist.app.domain.BackupTooLargeException
 import com.tolist.app.domain.BackupValidation
 import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.domain.RestoreFiles
@@ -1024,21 +1026,32 @@ class ToListRepository(context: Context) {
         dir.listFiles()?.forEach { it.delete() }
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(java.util.Date())
         val zipFile = File(dir, "tolist-backup-$stamp.zip")
+
+        // One entry per distinct file name: two rows that share a file would
+        // otherwise fail the archive with a duplicate entry.
+        val attachmentEntries = AttachmentFiles.zipEntries(
+            db.attachmentDao().observeAll().first().map { it.path },
+        ) { File(it).exists() }
+        // The JSON is written without indentation: one copy instead of a
+        // second pretty-printed one, and it stays under the import limit.
+        val json = root.toString().toByteArray(Charsets.UTF_8)
+        BackupLimits.exportLimit(attachmentEntries.map { File(it.first).length() }, json.size.toLong())
+            ?.let { throw BackupTooLargeException(it) }
+
         java.util.zip.ZipOutputStream(zipFile.outputStream().buffered()).use { zip ->
             zip.putNextEntry(java.util.zip.ZipEntry("backup.json"))
-            zip.write(root.toString(2).toByteArray(Charsets.UTF_8))
+            zip.write(json)
             zip.closeEntry()
-            db.attachmentDao().observeAll().first().let { attachmentRows ->
-                // One entry per distinct file name: two rows that share a file
-                // would otherwise fail the archive with a duplicate entry.
-                AttachmentFiles.zipEntries(attachmentRows.map { it.path }) { File(it).exists() }
-                    .forEach { (path, name) ->
-                        zip.putNextEntry(java.util.zip.ZipEntry("attachments/$name"))
-                        File(path).inputStream().use { it.copyTo(zip) }
-                        zip.closeEntry()
-                    }
+            // Attachments are copied with a fixed buffer, never loaded whole.
+            attachmentEntries.forEach { (path, name) ->
+                zip.putNextEntry(java.util.zip.ZipEntry("attachments/$name"))
+                File(path).inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
             }
         }
+        // Read the archive back: a backup that cannot be restored is worse
+        // than an export that fails here.
+        verifyBackupArchive(zipFile, attachmentEntries.associate { "attachments/${it.second}" to File(it.first).length() })
         if (passphrase == null || passphrase.isEmpty()) return zipFile
         // The plain ZIP only exists for the moment it takes to encrypt it.
         val encryptedFile = File(dir, "tolist-backup-$stamp.tlst")
@@ -1053,6 +1066,50 @@ class ToListRepository(context: Context) {
             throw java.io.IOException("Could not encrypt the backup")
         }
         return encryptedFile
+    }
+
+    /**
+     * Reads a written archive back: every entry must be present once and
+     * complete, and the JSON must parse as a tolist backup. Throws when the
+     * backup could not be restored, so a broken file is never shared.
+     */
+    private fun verifyBackupArchive(zipFile: File, attachmentSizes: Map<String, Long>) {
+        val jsonOut = java.io.ByteArrayOutputStream()
+        val seen = mutableSetOf<String>()
+        java.util.zip.ZipInputStream(zipFile.inputStream().buffered()).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                val name = entry.name
+                if (!seen.add(name)) throw java.io.IOException("Duplicate backup entry: $name")
+                val buffer = ByteArray(64 * 1024)
+                var size = 0L
+                while (true) {
+                    val read = zip.read(buffer)
+                    if (read < 0) break
+                    size += read
+                    if (name == "backup.json") {
+                        if (size > BackupLimits.MAX_JSON_BYTES) throw java.io.IOException("Backup JSON is too large")
+                        jsonOut.write(buffer, 0, read)
+                    }
+                }
+                when {
+                    name == "backup.json" -> Unit
+                    attachmentSizes.containsKey(name) -> {
+                        if (size != attachmentSizes.getValue(name)) {
+                            throw java.io.IOException("Backup entry is incomplete: $name")
+                        }
+                    }
+                    else -> throw java.io.IOException("Unexpected backup entry: $name")
+                }
+                zip.closeEntry()
+                entry = zip.nextEntry
+            }
+        }
+        if (seen != attachmentSizes.keys + "backup.json") throw java.io.IOException("Backup is missing entries")
+        val root = JSONObject(String(jsonOut.toByteArray(), Charsets.UTF_8))
+        if (root.optString("app") != "tolist" || root.optInt("version", 0) != 1) {
+            throw java.io.IOException("Backup JSON is not a tolist backup")
+        }
     }
 
     suspend fun importBackup(uri: Uri): Boolean =
@@ -1128,7 +1185,7 @@ class ToListRepository(context: Context) {
                         var size = 0L
                         while (read >= 0) {
                             size += read
-                            if (size > 10_000_000L) return null
+                            if (size > BackupLimits.MAX_JSON_BYTES) return null
                             out.write(buffer, 0, read)
                             read = zip.read(buffer)
                         }
@@ -1148,7 +1205,9 @@ class ToListRepository(context: Context) {
                                 while (read >= 0) {
                                     size += read
                                     total += read
-                                    if (size > 50_000_000L || total > 250_000_000L) {
+                                    if (size > BackupLimits.MAX_ATTACHMENT_BYTES ||
+                                        total > BackupLimits.MAX_TOTAL_ATTACHMENT_BYTES
+                                    ) {
                                         target.delete()
                                         return null
                                     }
@@ -1224,7 +1283,7 @@ class ToListRepository(context: Context) {
                     var read = source.read(buffer)
                     while (read >= 0) {
                         total += read
-                        if (total > 250_000_000L) return ImportResult.INVALID
+                        if (total > BackupLimits.MAX_BACKUP_BYTES) return ImportResult.INVALID
                         sink.write(buffer, 0, read)
                         read = source.read(buffer)
                     }
@@ -1251,7 +1310,7 @@ class ToListRepository(context: Context) {
             val jsonText = if (isZip) {
                 extractBackupZip(payload, stagingDir)
             } else {
-                if (payload.length() > 10_000_000L) null else payload.readText(Charsets.UTF_8)
+                if (payload.length() > BackupLimits.MAX_JSON_BYTES) null else payload.readText(Charsets.UTF_8)
             }
             if (jsonText == null) return ImportResult.INVALID
             val root = JSONObject(jsonText)

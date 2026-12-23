@@ -86,6 +86,7 @@ import com.tolist.app.data.AppSettings
 import com.tolist.app.data.ImportResult
 import com.tolist.app.data.LanguagePrefs
 import com.tolist.app.data.ToListRepository
+import com.tolist.app.domain.BackupTooLargeException
 import com.tolist.app.reminder.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -301,6 +302,8 @@ fun SettingsScreen(
             try {
                 val file = if (passphrase == null) repo.exportBackupFile() else repo.exportBackupFile(passphrase)
                 shareBackupFile(file)
+            } catch (e: BackupTooLargeException) {
+                message = context.getString(R.string.export_too_large)
             } catch (e: Exception) {
                 message = context.getString(R.string.export_failed)
             } finally {

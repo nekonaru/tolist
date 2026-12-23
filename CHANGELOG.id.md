@@ -2,6 +2,25 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.27.0
+
+Cadangan yang selalu bisa dipulihkan, pemulihan terenkripsi yang hemat memori, dan lampiran yang melaporkan kegagalannya.
+
+### Fitur baru
+
+- **Cadangan terenkripsi per potongan.** Ekspor baru memakai format TLST2: potongan AES-256-GCM berukuran 1 MiB dengan nonce berbasis penghitung dan potongan akhir yang terautentikasi. Pemulihan hanya menyimpan satu potongan di memori, bukan seluruh file, jadi cadangan terenkripsi besar tidak lagi berisiko kehabisan memori. Cadangan dengan format lama TLST1 tetap bisa diimpor.
+
+### Peningkatan
+
+- **Satu batas untuk cadangan.** Ekspor dan impor memakai batas yang sama (total 250 MB, 50 MB per lampiran, 10 MB JSON). Ekspor yang tidak akan bisa dipulihkan ditolak sebelum ditulis, dengan pesan yang menyebut batasnya.
+- **Cadangan lebih kecil dan terverifikasi.** JSON ditulis tanpa indentasi, lampiran dialirkan dengan buffer tetap, dan setiap ekspor dibaca ulang dan diperiksa sebelum dibagikan.
+- **Orientasi foto.** Foto didekode tegak sesuai orientasi EXIF-nya, di thumbnail, galeri, dan editor.
+- **Crop lebih tajam.** Editor crop mempertahankan hingga 2048 px, bukan 1200, dan file asli dihapus setelah file hasil crop tersimpan.
+
+### Perbaikan bug
+
+- **Kegagalan lampiran yang senyap.** Foto, audio, atau video yang terlalu besar atau tidak bisa dibaca kini menampilkan pesan, dengan indikator progres kecil saat disalin. File parsial tidak pernah ditinggal.
+
 ## v2.26.0
 
 Pekerjaan yang belum selesai kini bertahan: timer fokus, draf, dan undo hapus tidak lagi hilang karena pindah tab, kunci, atau proses dimatikan.

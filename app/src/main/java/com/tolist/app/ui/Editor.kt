@@ -58,6 +58,7 @@ import com.tolist.app.R
 import com.tolist.app.data.SubTaskEntity
 import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.ToListRepository
+import com.tolist.app.domain.AttachmentCopyResult
 import com.tolist.app.domain.ParsedTask
 import com.tolist.app.domain.ReminderTime
 import com.tolist.app.domain.RepeatLogic
@@ -177,6 +178,9 @@ fun TaskEditorScreen(
     val subs = rememberSaveable(taskId, saver = SubDraftSaver) { mutableStateListOf<SubDraft>() }
     // A save is in flight: the button is disabled and a second tap is ignored.
     var saving by remember(taskId) { mutableStateOf(false) }
+    // Attachment copies in flight, and the last failure to show.
+    var copying by remember(taskId) { mutableIntStateOf(0) }
+    var attachError by remember(taskId) { mutableStateOf("") }
     var baseline by remember(taskId) { mutableStateOf<EditorSnapshot?>(null) }
 
     fun snapshotOf(): EditorSnapshot = EditorSnapshot(
@@ -258,32 +262,30 @@ fun TaskEditorScreen(
         }
     }
 
-    val imageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val copied = withContext(Dispatchers.IO) { copyAttachment(context, uri, "image") }
-                if (copied != null) cropSource = copied
+    fun copyInto(uri: Uri, kind: String, onCopied: (String) -> Unit) {
+        copying++
+        attachError = ""
+        scope.launch {
+            when (val result = withContext(Dispatchers.IO) { copyAttachment(context, uri, kind) }) {
+                is AttachmentCopyResult.Success -> onCopied(result.path)
+                AttachmentCopyResult.TooLarge -> attachError = context.getString(R.string.attachment_too_large)
+                AttachmentCopyResult.ReadFailed -> attachError = context.getString(R.string.attachment_read_failed)
             }
+            copying--
         }
+    }
+
+    val imageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) copyInto(uri, "image") { cropSource = it }
     }
     val audioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            scope.launch {
-                val copied = withContext(Dispatchers.IO) { copyAttachment(context, uri, "audio") }
-                if (copied != null) {
-                    attachments.add(AttachmentDraft(System.nanoTime(), copied, "audio"))
-                }
-            }
+            copyInto(uri, "audio") { attachments.add(AttachmentDraft(System.nanoTime(), it, "audio")) }
         }
     }
     val videoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            scope.launch {
-                val copied = withContext(Dispatchers.IO) { copyAttachment(context, uri, "video") }
-                if (copied != null) {
-                    attachments.add(AttachmentDraft(System.nanoTime(), copied, "video"))
-                }
-            }
+            copyInto(uri, "video") { attachments.add(AttachmentDraft(System.nanoTime(), it, "video")) }
         }
     }
 
@@ -787,6 +789,27 @@ fun TaskEditorScreen(
                     OutlinedButton(onClick = { videoLauncher.launch(arrayOf("video/*")) }) {
                         Text(stringResource(R.string.attach_video))
                     }
+                    if (copying > 0) {
+                        Spacer(modifier = Modifier.width(12.dp))
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.copying_attachment),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (attachError.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = attachError,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -898,7 +921,7 @@ fun TaskEditorScreen(
                 cropSource = null
             },
             onCropped = { croppedPath ->
-                scope.launch { withContext(Dispatchers.IO) { File(cropPath).delete() } }
+                // The crop dialog already removed the original.
                 attachments.add(AttachmentDraft(System.nanoTime(), croppedPath, "image"))
                 cropSource = null
             },

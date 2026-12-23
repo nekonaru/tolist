@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.tolist.app.R
 import com.tolist.app.data.AppSettings
 import com.tolist.app.data.ToListRepository
+import com.tolist.app.domain.AttachmentCopyResult
 import com.tolist.app.domain.ParsedTask
 import com.tolist.app.domain.SmartOptions
 import com.tolist.app.domain.SmartParser
@@ -184,16 +185,21 @@ private fun SmartScanDialog(onDismiss: () -> Unit, onText: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var imagePath by remember { mutableStateOf<String?>(null) }
     var recognized by remember { mutableStateOf("") }
+    var scanError by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var cameraTarget by remember { mutableStateOf<String?>(null) }
 
     val pickLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
-                val copied = withContext(Dispatchers.IO) { copyAttachment(context, uri, "image") }
-                if (copied != null) {
-                    imagePath = copied
-                    recognized = ""
+                when (val result = withContext(Dispatchers.IO) { copyAttachment(context, uri, "image") }) {
+                    is AttachmentCopyResult.Success -> {
+                        imagePath = result.path
+                        recognized = ""
+                        scanError = ""
+                    }
+                    AttachmentCopyResult.TooLarge -> scanError = context.getString(R.string.attachment_too_large)
+                    AttachmentCopyResult.ReadFailed -> scanError = context.getString(R.string.attachment_read_failed)
                 }
             }
         }
@@ -253,6 +259,14 @@ private fun SmartScanDialog(onDismiss: () -> Unit, onText: (String) -> Unit) {
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                         }
+                    }
+                    if (scanError.isNotEmpty()) {
+                        Text(
+                            text = scanError,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
                     }
                     Row {
                         OutlinedButton(onClick = { pickLauncher.launch(arrayOf("image/*")) }) {
