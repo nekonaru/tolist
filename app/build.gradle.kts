@@ -25,8 +25,8 @@ android {
         applicationId = "com.tolist.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 55
-        versionName = "2.33.0"
+        versionCode = 56
+        versionName = "2.34.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true

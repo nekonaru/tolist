@@ -5,9 +5,15 @@
     <string name="widget_empty">Belum ada rencana. Ketuk + Tugas untuk menambah.</string>
     <string name="widget_add_task">+ Tugas</string>
     <string name="widget_count_title">Perlu dikerjakan</string>
-    <string name="widget_count_overdue">%1$d terlewat</string>
-    <string name="widget_count_description">%1$d tugas untuk dikerjakan</string>
-    <string name="widget_count_description_overdue">%1$d tugas untuk dikerjakan, %2$d terlewat</string>
+    <plurals name="widget_count_overdue">
+        <item quantity="other">%1$d terlewat</item>
+    </plurals>
+    <plurals name="widget_count_description">
+        <item quantity="other">%1$d tugas untuk dikerjakan</item>
+    </plurals>
+    <plurals name="widget_count_description_overdue">
+        <item quantity="other">%1$d tugas untuk dikerjakan, %2$d terlewat</item>
+    </plurals>
     <string name="widget_week_title">Minggu ini</string>
     <string name="widget_month_title">Bulan</string>
     <string name="widget_inspiration_title">Inspirasi harian</string>
@@ -84,6 +90,15 @@
     <string name="seg_starred">Berbintang</string>
     <string name="today_overdue">Terlewat</string>
     <string name="today_summary">%1$d tugas, %2$d selesai</string>
+    <string name="section_morning">Pagi</string>
+    <string name="section_afternoon">Siang</string>
+    <string name="section_evening">Sore</string>
+    <string name="section_night">Malam</string>
+    <string name="section_no_time">Tanpa waktu</string>
+    <string name="reorder_word">Ubah urutan</string>
+    <plurals name="tasks_left">
+        <item quantity="other">%1$d tugas tersisa</item>
+    </plurals>
     <string name="search_hint">Cari tugas</string>
     <string name="add_task">Tambah tugas</string>
     <string name="smart_create">Buat pintar</string>
@@ -93,7 +108,9 @@
     <string name="empty_segment_body">Tugas yang kamu tambahkan akan muncul di daftar ini.</string>
     <string name="empty_completed_title">Belum ada yang selesai</string>
     <string name="empty_completed_body">Tugas yang selesai muncul di sini, siap ditinjau atau dihapus sekaligus.</string>
-    <string name="selected_count">%1$d dipilih</string>
+    <plurals name="selected_count">
+        <item quantity="other">%1$d dipilih</item>
+    </plurals>
     <string name="delete_selected_confirm_title">Hapus tugas yang dipilih?</string>
     <string name="delete_selected_confirm_body">Tugas yang dipilih akan dihapus. Kamu bisa membatalkannya sesaat setelahnya.</string>
     <string name="calendar_empty_day">Tidak ada tugas di hari ini</string>
@@ -268,7 +285,9 @@
     <string name="category_color_label">Warna</string>
     <string name="delete_category_confirm_title">Hapus kategori ini?</string>
     <string name="delete_category_confirm_body">Tugas di dalamnya akan kehilangan label kategori.</string>
-    <string name="category_tasks_count">%1$d tugas</string>
+    <plurals name="category_tasks_count">
+        <item quantity="other">%1$d tugas</item>
+    </plurals>
 
     <string name="habits_empty_title">Belum ada kebiasaan</string>
     <string name="habits_empty_body">Latihan kecil setiap hari akan terasa hasilnya. Buat kebiasaan pertamamu dan centang setiap hari.</string>
@@ -341,6 +360,8 @@
     <string name="amoled_label">Hitam AMOLED</string>
     <string name="amoled_body">Latar hitam pekat di mode gelap, lebih nyaman di layar OLED dan hemat baterai.</string>
     <string name="skin_selected">Terpilih</string>
+    <string name="dynamic_color">Material You</string>
+    <string name="dynamic_color_body">Pakai warna dari wallpaper di Android 12 ke atas.</string>
     <string name="custom_theme">Tema kustom</string>
     <string name="custom_theme_name_hint">Nama tema</string>
     <string name="custom_primary_label">Warna utama</string>
@@ -393,8 +414,9 @@
     <string name="move_down_word">Turunkan</string>
     <string name="reorder_handle">Tarik untuk mengubah urutan</string>
     <string name="undo_word">Urungkan</string>
-    <string name="task_deleted_message">Tugas dihapus</string>
-    <string name="tasks_deleted_message">%1$d tugas dihapus</string>
+    <plurals name="tasks_deleted_message">
+        <item quantity="other">%1$d tugas dihapus</item>
+    </plurals>
     <string name="task_completed_message">Tugas selesai</string>
     <string name="tasks_completed_message">%1$d tugas selesai</string>
     <string name="recording_word">Merekam...</string>

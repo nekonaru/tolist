@@ -5,9 +5,18 @@
     <string name="widget_empty">Nothing planned. Tap + Task to add one.</string>
     <string name="widget_add_task">+ Task</string>
     <string name="widget_count_title">To do</string>
-    <string name="widget_count_overdue">%1$d overdue</string>
-    <string name="widget_count_description">%1$d tasks to do</string>
-    <string name="widget_count_description_overdue">%1$d tasks to do, %2$d overdue</string>
+    <plurals name="widget_count_overdue">
+        <item quantity="one">%1$d overdue</item>
+        <item quantity="other">%1$d overdue</item>
+    </plurals>
+    <plurals name="widget_count_description">
+        <item quantity="one">%1$d task to do</item>
+        <item quantity="other">%1$d tasks to do</item>
+    </plurals>
+    <plurals name="widget_count_description_overdue">
+        <item quantity="one">%1$d task to do, %2$d overdue</item>
+        <item quantity="other">%1$d tasks to do, %2$d overdue</item>
+    </plurals>
     <string name="widget_week_title">This week</string>
     <string name="widget_month_title">Month</string>
     <string name="widget_inspiration_title">Daily inspiration</string>
@@ -84,6 +93,16 @@
     <string name="seg_starred">Starred</string>
     <string name="today_overdue">Overdue</string>
     <string name="today_summary">%1$d to do, %2$d done</string>
+    <string name="section_morning">Morning</string>
+    <string name="section_afternoon">Afternoon</string>
+    <string name="section_evening">Evening</string>
+    <string name="section_night">Night</string>
+    <string name="section_no_time">No time</string>
+    <string name="reorder_word">Reorder</string>
+    <plurals name="tasks_left">
+        <item quantity="one">%1$d task left</item>
+        <item quantity="other">%1$d tasks left</item>
+    </plurals>
     <string name="search_hint">Search tasks</string>
     <string name="add_task">Add task</string>
     <string name="smart_create">Smart create</string>
@@ -93,7 +112,10 @@
     <string name="empty_segment_body">Tasks you add will show up in this list.</string>
     <string name="empty_completed_title">Nothing completed yet</string>
     <string name="empty_completed_body">Finished tasks land here, ready to review or clear all at once.</string>
-    <string name="selected_count">%1$d selected</string>
+    <plurals name="selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
     <string name="delete_selected_confirm_title">Delete selected tasks?</string>
     <string name="delete_selected_confirm_body">The selected tasks will be removed. You can undo right after.</string>
     <string name="calendar_empty_day">No tasks on this day</string>
@@ -268,7 +290,10 @@
     <string name="category_color_label">Color</string>
     <string name="delete_category_confirm_title">Delete this category?</string>
     <string name="delete_category_confirm_body">Tasks in it will lose the category label.</string>
-    <string name="category_tasks_count">%1$d tasks</string>
+    <plurals name="category_tasks_count">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
 
     <string name="habits_empty_title">No habits yet</string>
     <string name="habits_empty_body">Small daily reps add up. Create your first habit and check it off each day.</string>
@@ -341,6 +366,8 @@
     <string name="amoled_label">AMOLED black</string>
     <string name="amoled_body">Pure black background in dark mode, easier on OLED screens and battery.</string>
     <string name="skin_selected">Selected</string>
+    <string name="dynamic_color">Material You</string>
+    <string name="dynamic_color_body">Use the colors from your wallpaper on Android 12 and later.</string>
     <string name="custom_theme">Custom theme</string>
     <string name="custom_theme_name_hint">Theme name</string>
     <string name="custom_primary_label">Main color</string>
@@ -393,8 +420,10 @@
     <string name="move_down_word">Move down</string>
     <string name="reorder_handle">Drag to reorder</string>
     <string name="undo_word">Undo</string>
-    <string name="task_deleted_message">Task deleted</string>
-    <string name="tasks_deleted_message">%1$d tasks deleted</string>
+    <plurals name="tasks_deleted_message">
+        <item quantity="one">Task deleted</item>
+        <item quantity="other">%1$d tasks deleted</item>
+    </plurals>
     <string name="task_completed_message">Task completed</string>
     <string name="tasks_completed_message">%1$d tasks completed</string>
     <string name="recording_word">Recording...</string>

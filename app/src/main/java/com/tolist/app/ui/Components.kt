@@ -41,10 +41,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +56,8 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -72,6 +78,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.roundToInt
 
 fun Long.toComposeColor(): Color = Color(this)
 
@@ -247,23 +254,37 @@ fun AnimatedStar(
 }
 
 @Composable
-fun DayProgressRing(done: Int, total: Int, modifier: Modifier = Modifier) {
+fun DayProgressRing(
+    done: Int,
+    total: Int,
+    modifier: Modifier = Modifier,
+    size: Dp = 58.dp,
+    showLabel: Boolean = true,
+    description: String? = null,
+) {
     val fraction = if (total <= 0) 0f else done.toFloat() / total.toFloat()
     val animated by androidx.compose.animation.core.animateFloatAsState(
         targetValue = fraction,
-        animationSpec = androidx.compose.animation.core.tween(Motion.Slow, easing = Motion.StandardEasing),
+        animationSpec = androidx.compose.animation.core.tween(AppDurations.slow, easing = Motion.StandardEasing),
         label = "dayRing",
     )
     val track = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.25f)
     val fill = MaterialTheme.colorScheme.onPrimary
+    val ringModifier = if (description != null) {
+        modifier
+            .size(size)
+            .clearAndSetSemantics { contentDescription = description }
+    } else {
+        modifier.size(size)
+    }
     Box(
-        modifier = modifier.defaultMinSize(minWidth = 58.dp, minHeight = 58.dp),
+        modifier = ringModifier,
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.foundation.Canvas(modifier = Modifier.matchParentSize()) {
-            val stroke = 5.dp.toPx()
+            val stroke = (if (size <= 44.dp) 4.dp else 5.dp).toPx()
             val inset = stroke / 2f
-            val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+            val arcSize = androidx.compose.ui.geometry.Size(this.size.width - stroke, this.size.height - stroke)
             drawArc(
                 color = track,
                 startAngle = 0f,
@@ -283,14 +304,16 @@ fun DayProgressRing(done: Int, total: Int, modifier: Modifier = Modifier) {
                 style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
             )
         }
-        Text(
-            text = "$done/$total",
-            color = fill,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-        )
+        if (showLabel) {
+            Text(
+                text = "$done/$total",
+                color = fill,
+                style = if (size <= 44.dp) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 6.dp),
+            )
+        }
     }
 }
 
@@ -321,8 +344,23 @@ fun rememberToday(): LocalDate {
     return today
 }
 
+/**
+ * The Today hero: a gradient mesh behind a greeting block at rest. As the list
+ * folds it (see [collapseOffset]) the block shrinks to one compact row (date,
+ * tasks left, progress ring), so the identity stays while the list gets the
+ * room. [onMeasure] reports both natural heights so the caller can drive the
+ * fold, and [collapseFraction] is read in the draw phase for the crossfade.
+ */
 @Composable
-fun HeroHeader(openCount: Int, doneCount: Int, date: LocalDate = LocalDate.now(), modifier: Modifier = Modifier) {
+fun HeroHeader(
+    openCount: Int,
+    doneCount: Int,
+    date: LocalDate,
+    collapseOffset: () -> Float,
+    collapseFraction: () -> Float,
+    onMeasure: (expanded: Int, compact: Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val hour = java.time.LocalTime.now().hour
     val greetingRes = when (hour) {
         in 5..11 -> R.string.greet_morning
@@ -332,17 +370,26 @@ fun HeroHeader(openCount: Int, doneCount: Int, date: LocalDate = LocalDate.now()
     }
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
+    val summary = stringResource(R.string.today_summary, openCount, doneCount)
+    val left = pluralStringResource(R.plurals.tasks_left, openCount, openCount)
+    // Crossfade without recomposing: the fraction is read in the draw phase.
+    val expandedAlpha = Modifier.graphicsLayer {
+        alpha = (1f - collapseFraction() * 1.8f).coerceIn(0f, 1f)
+    }
+    val compactAlpha = Modifier.graphicsLayer {
+        alpha = ((collapseFraction() - 0.55f) / 0.45f).coerceIn(0f, 1f)
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(primary, secondary))),
+            .clip(RoundedCornerShape(bottomStart = AppRadii.sheet, bottomEnd = AppRadii.sheet))
+            .background(Brush.linearGradient(listOf(primary, secondary))),
     ) {
         androidx.compose.foundation.Canvas(modifier = Modifier.matchParentSize()) {
             val topGlowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.88f, size.height * 0.08f)
             val topGlowRadius = size.width * 0.75f
             drawCircle(
-                brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                brush = Brush.radialGradient(
                     colors = listOf(secondary.copy(alpha = 0.6f), Color.Transparent),
                     center = topGlowCenter,
                     radius = topGlowRadius,
@@ -353,7 +400,7 @@ fun HeroHeader(openCount: Int, doneCount: Int, date: LocalDate = LocalDate.now()
             val bottomGlowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.08f, size.height * 0.95f)
             val bottomGlowRadius = size.width * 0.65f
             drawCircle(
-                brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                brush = Brush.radialGradient(
                     colors = listOf(primary.copy(alpha = 0.55f), Color.Transparent),
                     center = bottomGlowCenter,
                     radius = bottomGlowRadius,
@@ -362,30 +409,90 @@ fun HeroHeader(openCount: Int, doneCount: Int, date: LocalDate = LocalDate.now()
                 center = bottomGlowCenter,
             )
         }
-        Row(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(greetingRes),
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Text(
-                    text = "tolist",
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = formatDate(date),
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+        Layout(
+            contents = listOf(
+                {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp)
+                            .then(expandedAlpha),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(greetingRes),
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            Text(
+                                text = "tolist",
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                style = MaterialTheme.typography.displaySmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = formatDate(date),
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        DayProgressRing(
+                            done = doneCount,
+                            total = openCount + doneCount,
+                            description = summary,
+                        )
+                    }
+                },
+                {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 10.dp)
+                            .then(compactAlpha),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = formatDate(date),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = left,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                            )
+                        }
+                        DayProgressRing(
+                            done = doneCount,
+                            total = openCount + doneCount,
+                            size = 40.dp,
+                            showLabel = false,
+                            description = summary,
+                        )
+                    }
+                },
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        ) { measurables, constraints ->
+            val unbounded = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+            val expanded = measurables[0].first().measure(unbounded)
+            val compact = measurables[1].first().measure(unbounded)
+            // Only the fold offset is read here, never the heights written by
+            // onMeasure, so a state write cannot invalidate this measure.
+            val range = (expanded.height - compact.height).coerceAtLeast(1)
+            val fraction = (collapseOffset() / range).coerceIn(0f, 1f)
+            val height = (expanded.height + (compact.height - expanded.height) * fraction).roundToInt()
+            onMeasure(expanded.height, compact.height)
+            layout(constraints.maxWidth, height.coerceAtLeast(compact.height)) {
+                expanded.place(0, 0)
+                compact.place(0, 0)
             }
-            DayProgressRing(done = doneCount, total = openCount + doneCount)
         }
     }
 }
@@ -621,7 +728,7 @@ fun CircleCheck(
     )
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clip(CircleShape)
             .semantics {
                 if (label != null) contentDescription = label

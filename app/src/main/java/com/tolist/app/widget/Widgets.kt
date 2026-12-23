@@ -329,14 +329,27 @@ object WidgetUpdater {
         views.setTextViewText(R.id.widget_count_label, ui.getString(R.string.widget_count_title))
         views.setTextViewText(
             R.id.widget_count_overdue,
-            if (overdueCount > 0) ui.getString(R.string.widget_count_overdue, overdueCount) else "",
+            if (overdueCount > 0) {
+                ui.resources.getQuantityString(R.plurals.widget_count_overdue, overdueCount, overdueCount)
+            } else {
+                ""
+            },
         )
         views.setContentDescription(
             R.id.widget_count_root,
             if (overdueCount > 0) {
-                ui.getString(R.string.widget_count_description_overdue, todayCount + overdueCount, overdueCount)
+                ui.resources.getQuantityString(
+                    R.plurals.widget_count_description_overdue,
+                    todayCount + overdueCount,
+                    todayCount + overdueCount,
+                    overdueCount,
+                )
             } else {
-                ui.getString(R.string.widget_count_description, todayCount + overdueCount)
+                ui.resources.getQuantityString(
+                    R.plurals.widget_count_description,
+                    todayCount + overdueCount,
+                    todayCount + overdueCount,
+                )
             },
         )
         val openPending = PendingIntent.getActivity(

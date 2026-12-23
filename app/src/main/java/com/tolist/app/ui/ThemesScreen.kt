@@ -1,5 +1,6 @@
 package com.tolist.app.ui
 
+import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -31,6 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -43,7 +47,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -101,10 +107,18 @@ fun ThemesScreen(repo: ToListRepository, settings: AppSettings, onBack: () -> Un
                 }
             }
             Spacer(modifier = Modifier.height(18.dp))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                DynamicColorCard(
+                    selected = settings.dynamicColor,
+                    dark = dark,
+                    onClick = { scope.launch { repo.prefs.setDynamicColor(!settings.dynamicColor) } },
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+            }
             val customSkin = Skins.resolve(settings.copy(skinId = "custom"))
             CustomThemeCard(
                 skin = customSkin,
-                selected = settings.skinId == "custom",
+                selected = settings.skinId == "custom" && !settings.dynamicColor,
                 onClick = { showCustom = true },
                 onEdit = { showCustom = true },
             )
@@ -119,9 +133,14 @@ fun ThemesScreen(repo: ToListRepository, settings: AppSettings, onBack: () -> Un
                     if (index > 0) Spacer(modifier = Modifier.width(12.dp))
                     SkinCard(
                         skin = skin,
-                        selected = settings.skinId == skin.id,
+                        selected = settings.skinId == skin.id && !settings.dynamicColor,
                         dark = dark,
-                        onClick = { scope.launch { repo.prefs.setSkinId(skin.id) } },
+                        onClick = {
+                            scope.launch {
+                                repo.prefs.setSkinId(skin.id)
+                                if (settings.dynamicColor) repo.prefs.setDynamicColor(false)
+                            }
+                        },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -162,6 +181,65 @@ private fun ColorSwatch(color: Color, selected: Boolean, onClick: () -> Unit) {
                     contentDescription = null,
                     tint = if (color.luminance() > 0.5f) Color(0xFF111827) else Color.White,
                     modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+@androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.S)
+@Composable
+private fun DynamicColorCard(selected: Boolean, dark: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = Motion.ColorChange,
+        label = "dynamicColorBorder",
+    )
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(2.dp, borderColor, RoundedCornerShape(20.dp))
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                listOf(scheme.primary, scheme.secondary, scheme.tertiary, scheme.surfaceVariant).forEach { dot ->
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 3.dp)
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .background(dot),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.dynamic_color),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = stringResource(R.string.dynamic_color_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (selected) {
+                Icon(
+                    imageVector = ToIcons.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -414,6 +492,7 @@ private fun CustomThemeDialog(repo: ToListRepository, settings: AppSettings, onD
                     close {
                         scope.launch {
                             repo.prefs.setCustomTheme(name.trim().ifBlank { "Custom" }, primary, background)
+                            repo.prefs.setDynamicColor(false)
                             onDismiss()
                         }
                     }

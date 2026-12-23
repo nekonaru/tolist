@@ -81,7 +81,7 @@
 | **Multi-pilih** | Tekan lama untuk memilih banyak tugas, lalu selesaikan atau hapus sekaligus |
 | **Pencarian** | Pencarian langsung pada judul, catatan dan judul subtugas |
 | **Aksi geser** | Geser kanan untuk menyelesaikan tugas, kiri untuk menghapus dengan konfirmasi |
-| **Tarik untuk mengubah urutan** | Tahan pegangan di tugas Hari ini lalu tarik ke atas atau ke bawah. Urutannya tersimpan dan berlaku di dalam setiap slot waktu |
+| **Mode ubah urutan** | Aktifkan Ubah urutan di Hari Ini untuk daftar datar yang bisa ditarik. Urutannya tersimpan dan berlaku di dalam setiap slot waktu |
 | **Urungkan hapus** | Menghapus tugas atau pilihan memunculkan Urungkan di snackbar, yang mengembalikannya beserta subtugas dan lampirannya |
 | **Lembar aksi** | Tekan lama untuk bintang, duplikat, bagikan, pindah ke besok, naik atau turun satu posisi, pilih, buka atau hapus |
 | **Bagikan dan duplikat** | Kirim tugas sebagai teks, atau salin beserta subtugas dan lampirannya |
@@ -90,7 +90,7 @@
 
 | Fitur | Deskripsi |
 |---------|-------------|
-| **Hari ini** | Jumlah tugas terbuka dan selesai, bagian terlewat, serta tugas selesai tetap tampil |
+| **Hari ini** | Header yang mengecil saat digulir, jumlah tugas terbuka dan selesai, bagian per waktu, dan rak Selesai yang bisa dilipat |
 | **Segmen** | Hari ini, Mendatang, Selesai, Berbintang, dan satu tab per kategori |
 | **Kalender bulanan** | Titik per hari untuk setiap tugas dan kemunculan, ketuk hari untuk melihat daftarnya, dengan strip minggu untuk minggu yang dipilih |
 | **Review hari ini** | Hitungan selesai, dikerjakan dan terlewat, selesai minggu ini dan rangkaian tugas berulang, dengan satu ketukan untuk memindahkan yang belum selesai ke besok |
@@ -169,7 +169,7 @@
 | **Tanpa akun** | Tanpa login, iklan atau pembayaran. Semua fitur dan tema gratis |
 | **Kunci PIN** | Kunci opsional 4 sampai 6 digit, di-hash dengan PBKDF2, dengan jeda setelah salah, jalur reset yang dikonfirmasi, pratinjau tersembunyi saat terkunci, dan buka dengan sidik jari atau wajah bila perangkat mendukung |
 | **Cadangan dan pulihkan** | Ekspor tugas, kebiasaan, catatan, dan lampiran sebagai satu file ZIP (JSON plus lampiran) atau file .tlst terenkripsi dengan frasa sandi, impor keduanya dengan validasi penuh. Pengaturan dan PIN tidak ikut tercadang |
-| **8 tema plus kustom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee dan Mono, masing-masing terang dan gelap, atau ikuti sistem, plus warna aksen kustom, tema kustom yang kamu rancang sendiri, dan mode hitam pekat AMOLED |
+| **8 tema, Material You atau kustom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee dan Mono, masing-masing terang dan gelap, atau ikuti sistem, plus warna wallpaper Material You di Android 12+, warna aksen kustom, tema kustom yang kamu rancang sendiri, dan mode hitam pekat AMOLED |
 | **UI Inggris dan Indonesia** | Ganti bahasa di dalam aplikasi, bahasa Inggris adalah bahasa sumber |
 | **Onboarding** | Tiga halaman pengenalan saat pertama dibuka, tampil sekali |
 | **Kontras teruji** | Setiap skin diukur terhadap WCAG AA di unit test |
@@ -279,7 +279,7 @@ Hasilnya ada di `app/build/outputs/apk/debug/app-debug.apk`.
 
 - Ketuk lingkaran di tugas untuk menyelesaikannya. Tugas berulang pindah ke kemunculan berikutnya
 - Tekan lama tugas untuk multi-pilih, lalu selesaikan atau hapus banyak sekaligus
-- Tahan pegangan di tugas Hari ini untuk menyeretnya ke urutan baru, atau pakai Naikkan dan Turunkan di lembar aksi
+- Aktifkan Ubah urutan di Hari Ini untuk menyeret tugas ke urutan baru, atau pakai Naikkan dan Turunkan di lembar aksi
 - Setelah menghapus, ketuk Urungkan di snackbar untuk mengembalikan tugas beserta subtugas dan lampirannya
 - Ketuk tugas untuk mengubahnya, menambah subtugas, atau memulai sesi fokus untuknya
 - Ganti segmen untuk melihat Mendatang, Selesai, Berbintang atau satu kategori

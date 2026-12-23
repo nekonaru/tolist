@@ -1,13 +1,17 @@
 ﻿package com.tolist.app.ui
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.tolist.app.data.AppSettings
 
@@ -162,7 +166,16 @@ private val ToListTypography = androidx.compose.material3.Typography().let { bas
 fun ToListTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val dark = isDarkTheme(settings.darkMode, isSystemInDarkTheme())
     val skin = Skins.resolve(settings)
-    val base = if (dark) darkScheme(skin) else lightScheme(skin)
+    val context = LocalContext.current
+    // Material You is an extra choice next to the skins: on Android 12+ the
+    // wallpaper supplies the scheme, and older versions keep the skin.
+    val usesDynamic = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val base = when {
+        usesDynamic && dark -> dynamicDarkColorScheme(context)
+        usesDynamic -> dynamicLightColorScheme(context)
+        dark -> darkScheme(skin)
+        else -> lightScheme(skin)
+    }
     var scheme = if (settings.accentHex != 0L) {
         base.withAccent(Color(settings.accentHex), dark)
     } else {

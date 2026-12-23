@@ -34,6 +34,12 @@ import java.time.LocalDate
 /** The segment a Today list is showing, or CATEGORY with its chip id. */
 enum class TodayFilter { TODAY, UPCOMING, COMPLETED, STARRED, CATEGORY }
 
+/** The time-of-day group a Today row belongs to, or the finished shelf. */
+enum class TodaySectionKind { OVERDUE, MORNING, AFTERNOON, EVENING, NIGHT, NO_TIME, COMPLETED }
+
+/** One titled group of the Today list. */
+data class TodaySection(val kind: TodaySectionKind, val tasks: List<TaskEntity>)
+
 /** How many completed tasks one page holds. */
 const val COMPLETED_PAGE_SIZE = 100
 
@@ -64,6 +70,9 @@ data class TodayUiState(
     val categoryById: Map<Long, CategoryEntity> = emptyMap(),
     val overdue: List<TaskEntity> = emptyList(),
     val todayTasks: List<TaskEntity> = emptyList(),
+    val todaySections: List<TodaySection> = emptyList(),
+    val completedExpanded: Boolean = true,
+    val reorderMode: Boolean = false,
     val visibleTasks: List<TaskEntity> = emptyList(),
     val completedHasMore: Boolean = false,
     val openTodayCount: Int = 0,
@@ -74,11 +83,12 @@ data class TodayUiState(
     val selectionMode: Boolean get() = selectedIds.isNotEmpty()
 
     /**
-     * Dragging only makes sense on the plain Today list, where time order
-     * (with the manual order inside a time slot) is the sort.
+     * Dragging only makes sense on the plain Today list while reorder mode is
+     * on, where time order (with the manual order inside a time slot) is the
+     * sort and no row is selected.
      */
     val canReorder: Boolean
-        get() = filter == TodayFilter.TODAY && !searching && !byPriority && selectedIds.isEmpty()
+        get() = reorderMode && filter == TodayFilter.TODAY && !searching && !byPriority && selectedIds.isEmpty()
 }
 
 /** The mutable part of the screen, kept apart from the queried rows. */
@@ -96,6 +106,8 @@ private data class TodayLocal(
     val quickAddOpen: Boolean = false,
     val quickAddText: String = "",
     val completedLimit: Int = COMPLETED_PAGE_SIZE,
+    val completedExpanded: Boolean = true,
+    val reorderMode: Boolean = false,
 )
 
 /**
@@ -196,16 +208,25 @@ class TodayViewModel(
 
     fun setQuery(query: String) = update { it.copy(query = query) }
 
-    fun setFilter(filter: TodayFilter) = update { it.copy(filter = filter) }
+    fun setFilter(filter: TodayFilter) = update { it.copy(filter = filter, reorderMode = false) }
 
     fun setCategoryFilter(categoryId: Long) =
-        update { it.copy(filter = TodayFilter.CATEGORY, filterCategoryId = categoryId) }
+        update { it.copy(filter = TodayFilter.CATEGORY, filterCategoryId = categoryId, reorderMode = false) }
+
+    /** Opens or closes the drag handles on the plain Today list. */
+    fun toggleReorderMode() = update { it.copy(reorderMode = !it.reorderMode) }
+
+    /** Opens or closes the finished shelf under the Today list. */
+    fun toggleCompletedSection() = update { it.copy(completedExpanded = !it.completedExpanded) }
 
     /** Asks for the next page of the Completed segment. */
     fun loadMoreCompleted() = update { it.copy(completedLimit = it.completedLimit + COMPLETED_PAGE_SIZE) }
 
     fun toggleSort() {
         val next = if (uiState.value.byPriority) "TIME" else "PRIORITY"
+        // The drag handles only exist in the time order, so a sort switch
+        // leaves reorder mode.
+        update { it.copy(reorderMode = false) }
         appScope.launch { repo.setTodaySort(next) }
     }
 
@@ -398,6 +419,43 @@ class TodayViewModel(
     }
 }
 
+/**
+ * The time-of-day group for a task with [timeMinutes], or NO_TIME when it has
+ * none. Morning is 5 to 11, afternoon 12 to 16, evening 17 to 22, and the rest
+ * counts as night.
+ */
+fun todaySectionOf(timeMinutes: Int): TodaySectionKind = when {
+    timeMinutes < 0 -> TodaySectionKind.NO_TIME
+    timeMinutes / 60 in 5..11 -> TodaySectionKind.MORNING
+    timeMinutes / 60 in 12..16 -> TodaySectionKind.AFTERNOON
+    timeMinutes / 60 in 17..22 -> TodaySectionKind.EVENING
+    else -> TodaySectionKind.NIGHT
+}
+
+/**
+ * Groups the Today rows in reading order: overdue first, then the open tasks by
+ * time of day (morning, afternoon, evening, night, no time), then finished ones
+ * under one Completed section. The order inside each group is kept as given.
+ */
+fun groupTodaySections(overdue: List<TaskEntity>, todayTasks: List<TaskEntity>): List<TodaySection> {
+    val sections = mutableListOf<TodaySection>()
+    if (overdue.isNotEmpty()) sections += TodaySection(TodaySectionKind.OVERDUE, overdue)
+    val open = todayTasks.filter { !it.completed }
+    listOf(
+        TodaySectionKind.MORNING,
+        TodaySectionKind.AFTERNOON,
+        TodaySectionKind.EVENING,
+        TodaySectionKind.NIGHT,
+        TodaySectionKind.NO_TIME,
+    ).forEach { kind ->
+        val tasks = open.filter { todaySectionOf(it.timeMinutes) == kind }
+        if (tasks.isNotEmpty()) sections += TodaySection(kind, tasks)
+    }
+    val completed = todayTasks.filter { it.completed }
+    if (completed.isNotEmpty()) sections += TodaySection(TodaySectionKind.COMPLETED, completed)
+    return sections
+}
+
 /** The Today list order, exactly as [TaskOrder] defines it. */
 private fun sortToday(tasks: List<TaskEntity>, byPriority: Boolean): List<TaskEntity> = tasks.sortedWith(
     if (byPriority) {
@@ -472,6 +530,9 @@ private fun buildTodayState(
         categoryById = categories.associateBy { it.id },
         overdue = rows.overdue,
         todayTasks = rows.todayTasks,
+        todaySections = groupTodaySections(rows.overdue, rows.todayTasks),
+        completedExpanded = local.completedExpanded,
+        reorderMode = local.reorderMode,
         visibleTasks = rows.visible,
         completedHasMore = local.filter == TodayFilter.COMPLETED && !searching &&
             rows.visible.size >= local.completedLimit,

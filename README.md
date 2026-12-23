@@ -81,7 +81,7 @@
 | **Multi-select** | Long press to select many tasks, then complete or delete them in bulk |
 | **Search** | Real-time search over titles, notes and subtask titles |
 | **Swipe actions** | Swipe right to complete a task, left to delete it with confirmation |
-| **Drag to reorder** | Hold the handle on a Today task and drag it up or down. The order is saved and applies inside each time slot |
+| **Reorder mode** | Turn on Reorder on Today for a flat, draggable list of the day. The order is saved and applies inside each time slot |
 | **Undo delete** | Deleting a task or a selection shows Undo in a snackbar, which restores it with its subtasks and attachments |
 | **Context sheet** | Long press for star, duplicate, share, move to tomorrow, move one place up or down, select, open or delete |
 | **Share and duplicate** | Send a task as text, or copy it with its subtasks and attachments |
@@ -90,7 +90,7 @@
 
 | Feature | Description |
 |---------|-------------|
-| **Today** | Open and finished counts, overdue section, and completed tasks shown inline |
+| **Today** | A header that collapses as you scroll, open and finished counts, sections by time of day, and a foldable Completed shelf |
 | **Segments** | Today, Upcoming, Completed, Starred, and one tab per category |
 | **Month calendar** | Per-day dots for every task and occurrence, tap a day to see its list, with a week strip for the selected week |
 | **Today review** | Done, to do and overdue counts, completed this week and repeat streaks, with one tap to move unfinished tasks to tomorrow |
@@ -169,7 +169,7 @@
 | **No account** | No login, no ads, no billing. Every feature and theme is free |
 | **PIN lock** | Optional 4 to 6 digit lock, hashed with PBKDF2, with attempt backoff, a confirmed reset path, hidden previews while locked, and optional fingerprint or face unlock when the device supports it |
 | **Backup and restore** | Export your tasks, habits, notes and attachments as one ZIP file (JSON plus attachments) or as an encrypted .tlst file protected by a passphrase, import either with full validation. Settings and the PIN stay out of a backup |
-| **8 themes plus custom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee and Mono, each in light and dark, or follow the system, plus a custom accent color, a fully custom theme you design yourself, and an AMOLED pure-black mode |
+| **8 themes, Material You or custom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee and Mono, each in light and dark, or follow the system, plus Material You wallpaper colors on Android 12+, a custom accent color, a fully custom theme you design yourself, and an AMOLED pure-black mode |
 | **English and Indonesian UI** | Switch language inside the app, English is the source language |
 | **Onboarding** | Three short intro pages on first launch, shown once |
 | **Contrast tested** | Every skin is measured against WCAG AA in unit tests |
@@ -279,7 +279,7 @@ The result is at `app/build/outputs/apk/debug/app-debug.apk`.
 
 - Tap the circle on a task to complete it. Repeating tasks move to their next occurrence
 - Long press a task for multi-select, then complete or delete many at once
-- Hold the handle on a Today task to drag it into a new order, or use Move up and Move down in the context sheet
+- Turn on Reorder on Today to drag tasks into a new order, or use Move up and Move down in the context sheet
 - After a delete, tap Undo in the snackbar to bring the task back with its subtasks and attachments
 - Tap a task to edit it, add subtasks, or start a focus session for it
 - Switch segments to see Upcoming, Completed, Starred or a single category
