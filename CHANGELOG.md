@@ -2,6 +2,14 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.32.0
+
+The task editor's logic now lives in a ViewModel, with unit tests for it.
+
+### Improvements
+
+- **Testable task editor.** Loading a task, the field and dialog state, validation, save, delete, duplicate, share and the subtask and attachment drafts moved out of the editor composables into an Editor ViewModel, so the screen only draws state and sends events, and the editor logic is covered by JVM unit tests.
+
 ## v2.31.0
 
 The repository is split by domain, with the old class kept as a thin facade.

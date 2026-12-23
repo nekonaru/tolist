@@ -13,7 +13,7 @@ import java.time.LocalDate
  * logic of its own: each member delegates to the repository that owns the
  * domain, and [RepositoryProvider] is still the one place it is constructed.
  */
-class ToListRepository(context: Context) : TodayDataSource {
+class ToListRepository(context: Context) : TodayDataSource, EditorDataSource {
     private val core = RepositoryCore(context)
     private val taskRepo = TaskRepository(core)
     private val habitRepo = HabitRepository(core.db)
@@ -42,7 +42,7 @@ class ToListRepository(context: Context) : TodayDataSource {
     fun attachmentsOf(taskId: Long): Flow<List<TaskAttachmentEntity>> = taskRepo.attachmentsOf(taskId)
 
     /** Finished occurrences of [taskId], newest first. */
-    fun completionsOf(taskId: Long): Flow<List<TaskCompletionEntity>> = taskRepo.completionsOf(taskId)
+    override fun completionsOf(taskId: Long): Flow<List<TaskCompletionEntity>> = taskRepo.completionsOf(taskId)
 
     override suspend fun attachments(taskId: Long): List<TaskAttachmentEntity> = taskRepo.attachments(taskId)
 
@@ -57,7 +57,7 @@ class ToListRepository(context: Context) : TodayDataSource {
     fun noteById(id: Long): Flow<NoteEntity?> = noteRepo.noteById(id)
     fun routineFor(day: Long): Flow<List<RoutineItemEntity>> = routineRepo.routineFor(day)
 
-    suspend fun getTask(id: Long): TaskEntity? = taskRepo.getTask(id)
+    override suspend fun getTask(id: Long): TaskEntity? = taskRepo.getTask(id)
 
     override suspend fun setTodaySort(value: String) {
         taskRepo.setTodaySort(value)
@@ -110,7 +110,7 @@ class ToListRepository(context: Context) : TodayDataSource {
         taskRepo.toggleStarred(id)
     }
 
-    suspend fun deleteTask(task: TaskEntity) {
+    override suspend fun deleteTask(task: TaskEntity) {
         taskRepo.deleteTask(task)
     }
 

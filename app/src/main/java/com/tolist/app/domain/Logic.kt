@@ -376,7 +376,7 @@ data class ParsedTask(
     val repeatType: String = "NONE",
     val repeatInterval: Int = 1,
     val repeatWeekdays: Int = 0,
-)
+) : java.io.Serializable
 
 object SmartParser {
     private val weekdayNames = mapOf(
