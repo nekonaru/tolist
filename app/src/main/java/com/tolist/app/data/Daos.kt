@@ -15,17 +15,59 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE dateEpochDay = :day ORDER BY timeMinutes ASC, sortOrder ASC, id ASC")
     fun observeByDate(day: Long): Flow<List<TaskEntity>>
 
+    /**
+     * The Today list for [day]: completed rows only when [includeCompleted],
+     * already in the base order the screen's comparators expect.
+     */
+    @Query(
+        "SELECT * FROM tasks WHERE dateEpochDay = :day AND (:includeCompleted = 1 OR completed = 0) " +
+            "ORDER BY completed ASC, timeMinutes ASC, sortOrder ASC, id ASC",
+    )
+    fun observeDay(day: Long, includeCompleted: Boolean): Flow<List<TaskEntity>>
+
+    /** Open tasks before [day], the overdue list. */
+    @Query(
+        "SELECT * FROM tasks WHERE completed = 0 AND dateEpochDay < :day " +
+            "ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC",
+    )
+    fun observeOverdue(day: Long): Flow<List<TaskEntity>>
+
+    /** Open tasks after [day], the upcoming list. */
+    @Query(
+        "SELECT * FROM tasks WHERE completed = 0 AND dateEpochDay > :day " +
+            "ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC",
+    )
+    fun observeOpenAfter(day: Long): Flow<List<TaskEntity>>
+
+    /**
+     * The newest [limit] completed tasks. The limit grows by a page instead of
+     * using an offset, so a task completed meanwhile never shifts a row out of
+     * the list the user already sees.
+     */
+    @Query(
+        "SELECT * FROM tasks WHERE completed = 1 " +
+            "ORDER BY completedAtEpochMs DESC, dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC LIMIT :limit",
+    )
+    fun observeCompletedPage(limit: Int): Flow<List<TaskEntity>>
+
     @Query("SELECT * FROM tasks WHERE completed = 0 AND dateEpochDay >= :fromDay ORDER BY dateEpochDay ASC, timeMinutes ASC, id ASC")
     fun observeUpcoming(fromDay: Long): Flow<List<TaskEntity>>
 
     @Query("SELECT * FROM tasks WHERE completed = 1 ORDER BY completedAtEpochMs DESC")
     fun observeCompleted(): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE starred = 1 ORDER BY dateEpochDay ASC, id ASC")
+    @Query("SELECT * FROM tasks WHERE starred = 1 ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC")
     fun observeStarred(): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE categoryId = :categoryId ORDER BY dateEpochDay ASC, id ASC")
+    @Query("SELECT * FROM tasks WHERE categoryId = :categoryId ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC")
     fun observeByCategory(categoryId: Long): Flow<List<TaskEntity>>
+
+    /** Tasks whose title or notes contain [query], for the Today search. */
+    @Query(
+        "SELECT * FROM tasks WHERE title LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%' " +
+            "ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC",
+    )
+    fun observeMatching(query: String): Flow<List<TaskEntity>>
 
     @Query(
         "SELECT * FROM tasks WHERE title LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%' " +
@@ -54,6 +96,9 @@ interface TaskDao {
 
     @Query("SELECT COUNT(*) FROM tasks WHERE completed = 0 AND dateEpochDay <= :day")
     fun observeOpenCountUpTo(day: Long): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE completed = 1 AND dateEpochDay = :day")
+    fun observeCompletedCountOn(day: Long): Flow<Int>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(task: TaskEntity): Long

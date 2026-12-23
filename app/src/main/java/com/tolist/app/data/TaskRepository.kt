@@ -54,6 +54,24 @@ class TaskRepository(private val core: RepositoryCore) {
     fun starredTasks(): Flow<List<TaskEntity>> = db.taskDao().observeStarred()
     fun tasksByCategory(categoryId: Long): Flow<List<TaskEntity>> = db.taskDao().observeByCategory(categoryId)
     fun searchTasks(query: String): Flow<List<TaskEntity>> = db.taskDao().search(query)
+
+    // The Today screen's slices, each filtered by the database.
+
+    fun tasksOnDay(day: Long, includeCompleted: Boolean): Flow<List<TaskEntity>> =
+        db.taskDao().observeDay(day, includeCompleted)
+
+    fun overdueTasks(day: Long): Flow<List<TaskEntity>> = db.taskDao().observeOverdue(day)
+
+    fun upcomingTasks(day: Long): Flow<List<TaskEntity>> = db.taskDao().observeOpenAfter(day)
+
+    fun completedTasksPage(limit: Int): Flow<List<TaskEntity>> = db.taskDao().observeCompletedPage(limit)
+
+    fun matchingTasks(query: String): Flow<List<TaskEntity>> = db.taskDao().observeMatching(query)
+
+    fun openCountUpTo(day: Long): Flow<Int> = db.taskDao().observeOpenCountUpTo(day)
+
+    fun completedCountOn(day: Long): Flow<Int> = db.taskDao().observeCompletedCountOn(day)
+
     fun taskById(id: Long): Flow<TaskEntity?> = db.taskDao().observeById(id)
     fun subtasksOf(taskId: Long): Flow<List<SubTaskEntity>> = db.subTaskDao().observeByTask(taskId)
 

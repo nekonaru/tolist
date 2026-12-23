@@ -2,6 +2,19 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.33.0
+
+Draf editor yang belum disimpan bertahan setelah proses dimatikan, dan layar Hari Ini meminta setiap daftar ke database alih-alih menyaring seluruh tabel tugas.
+
+### Peningkatan
+
+- **Daftar Hari Ini dari database.** Layar Hari Ini tidak lagi menyaring dan mengurutkan semua tugas di memori: hari ini, terlambat, mendatang, selesai, berbintang, kategori dan pencarian masing-masing satu query, dan hanya hasil kecilnya yang diurutkan untuk tombol waktu atau prioritas.
+- **Selesai bertahap.** Segmen Selesai memuat 100 tugas sekaligus dengan tombol Muat lagi, jadi riwayat panjang tidak dimuat seluruhnya.
+
+### Perbaikan bug
+
+- **Draf editor hilang setelah proses dimatikan.** Edit yang belum disimpan di editor tugas kini kembali setelah Android mematikan aplikasi di latar belakang: field, subtugas dan path lampiran yang disiapkan ditulis ke saved state saat berubah dan dipulihkan saat dibuka lagi, lalu dihapus oleh simpan atau buang.
+
 ## v2.32.0
 
 Logika editor tugas kini berada di ViewModel, dengan unit test untuknya.

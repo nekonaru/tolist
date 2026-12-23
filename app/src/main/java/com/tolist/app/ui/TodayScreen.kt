@@ -557,6 +557,18 @@ fun TodayScreen(
                         onDeleteRequest = { viewModel.requestDelete(task) },
                     )
                 }
+                if (!state.searching && state.filter == TodayFilter.COMPLETED && state.completedHasMore) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            TextButton(onClick = viewModel::loadMoreCompleted) {
+                                Text(stringResource(R.string.load_more_word))
+                            }
+                        }
+                    }
+                }
             }
         }
 

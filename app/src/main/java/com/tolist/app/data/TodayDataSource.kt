@@ -6,12 +6,38 @@ import java.time.LocalDate
 /**
  * The slice of [ToListRepository] the Today screen needs. It is an interface
  * so the Today ViewModel can run in plain JVM unit tests with fake flows,
- * while the app passes the real repository.
+ * while the app passes the real repository. Every list is a database query
+ * already filtered to what the screen shows, so the ViewModel never filters
+ * the whole task table.
  */
 interface TodayDataSource {
-    val tasks: Flow<List<TaskEntity>>
     val categories: Flow<List<CategoryEntity>>
     val settings: Flow<AppSettings>
+
+    /** Rows dated [day], completed ones only when [includeCompleted]. */
+    fun tasksOnDay(day: Long, includeCompleted: Boolean): Flow<List<TaskEntity>>
+
+    /** Open rows dated before [day], the overdue list. */
+    fun overdueTasks(day: Long): Flow<List<TaskEntity>>
+
+    /** Open rows dated after [day], the upcoming list. */
+    fun upcomingTasks(day: Long): Flow<List<TaskEntity>>
+
+    /** The newest [limit] completed rows. */
+    fun completedTasksPage(limit: Int): Flow<List<TaskEntity>>
+
+    fun starredTasks(): Flow<List<TaskEntity>>
+
+    fun tasksByCategory(categoryId: Long): Flow<List<TaskEntity>>
+
+    /** Rows whose title or notes contain [query]. */
+    fun matchingTasks(query: String): Flow<List<TaskEntity>>
+
+    /** Open rows dated up to and including [day]. */
+    fun openCountUpTo(day: Long): Flow<Int>
+
+    /** Completed rows dated [day]. */
+    fun completedCountOn(day: Long): Flow<Int>
 
     suspend fun setTodaySort(value: String)
     suspend fun saveTask(

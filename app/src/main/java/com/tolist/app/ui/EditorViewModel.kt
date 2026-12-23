@@ -13,6 +13,7 @@ import com.tolist.app.domain.ReminderTime
 import com.tolist.app.domain.RepeatLogic
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -173,6 +174,13 @@ class EditorViewModel(
 
     private var loadJob: Job? = null
     private var completionsJob: Job? = null
+    private var draftJob: Job? = null
+
+    /**
+     * The draft read from the saved state when this ViewModel was created,
+     * kept until its task has loaded so a restore never races the row read.
+     */
+    private var draftToRestore: EditorDraft? = EditorDraft.readFrom(savedStateHandle)
 
     init {
         viewModelScope.launch {
@@ -186,7 +194,7 @@ class EditorViewModel(
     private fun nextKey(): Long = ++keySeq
 
     private fun publish(next: EditorUiState) {
-        _uiState.value = next.copy(
+        val shown = next.copy(
             reminderInPast = next.reminder >= 0 && next.existing?.completed != true &&
                 ReminderTime.isPast(
                     next.date.toEpochDay(),
@@ -196,6 +204,8 @@ class EditorViewModel(
                 ),
             dirty = baseline != null && snapshotOf(next) != baseline,
         )
+        _uiState.value = shown
+        scheduleDraftSave(shown)
     }
 
     private fun update(transform: (EditorUiState) -> EditorUiState) {
@@ -207,6 +217,68 @@ class EditorViewModel(
         baseline = snapshotOf(next)
         publish(next)
     }
+
+    // Draft persistence. The saved state survives a process death, so the
+    // field values are written there as they change (debounced) and read back
+    // once when the editor opens again.
+
+    private fun scheduleDraftSave(state: EditorUiState) {
+        // Nothing is stored before the editor opened or while a row loads:
+        // placeholder fields would overwrite the draft about to be restored.
+        if (closed || !state.loaded) return
+        if (state.taskId > 0 && state.existing == null) return
+        draftJob?.cancel()
+        draftJob = viewModelScope.launch {
+            delay(DRAFT_DEBOUNCE_MS)
+            draftOf(state).writeTo(savedStateHandle)
+        }
+    }
+
+    private fun clearDraft() {
+        draftJob?.cancel()
+        draftJob = null
+        EditorDraft.clearFrom(savedStateHandle)
+    }
+
+    private fun draftOf(state: EditorUiState) = EditorDraft(
+        taskId = state.taskId,
+        title = state.title,
+        notes = state.notes,
+        categoryId = state.categoryId,
+        priority = state.priority,
+        starred = state.starred,
+        dateEpochDay = state.date.toEpochDay(),
+        hasTime = state.hasTime,
+        timeMinutes = state.timeMinutes,
+        hasDeadline = state.hasDeadline,
+        deadlineEpochDay = state.deadline.toEpochDay(),
+        reminder = state.reminder,
+        repeatType = state.repeatType,
+        repeatInterval = state.repeatInterval,
+        repeatWeekdays = state.repeatWeekdays,
+        subtasks = state.subtasks.map { it.title to it.done },
+        attachments = state.attachments.map { it.path to it.kind },
+    )
+
+    /** Puts a restored draft over [base], with fresh keys for its rows. */
+    private fun withDraft(base: EditorUiState, draft: EditorDraft): EditorUiState = base.copy(
+        title = draft.title,
+        notes = draft.notes,
+        categoryId = draft.categoryId,
+        priority = draft.priority,
+        starred = draft.starred,
+        date = LocalDate.ofEpochDay(draft.dateEpochDay),
+        hasTime = draft.hasTime,
+        timeMinutes = draft.timeMinutes,
+        hasDeadline = draft.hasDeadline,
+        deadline = LocalDate.ofEpochDay(draft.deadlineEpochDay),
+        reminder = draft.reminder,
+        repeatType = draft.repeatType,
+        repeatInterval = draft.repeatInterval,
+        repeatWeekdays = draft.repeatWeekdays,
+        subtasks = draft.subtasks.map { SubDraft(nextKey(), it.first, it.second) },
+        attachments = draft.attachments.map { AttachmentDraft(nextKey(), it.first, it.second) },
+    )
 
     private fun readPresetDate(): LocalDate? {
         val epochDay = savedStateHandle.get<Long>(PRESET_DATE) ?: NO_DATE
@@ -247,6 +319,13 @@ class EditorViewModel(
         completionsJob?.cancel()
         baseline = null
         closed = false
+        val restored = EditorDraft.forTask(taskId, draftToRestore)
+        if (restored == null) {
+            // A draft of another task never applies, and a clean start leaves
+            // nothing to restore later.
+            draftToRestore = null
+            clearDraft()
+        }
         val date = when {
             prefill != null -> LocalDate.ofEpochDay(prefill.dateEpochDay)
             presetDate != null -> presetDate
@@ -269,8 +348,10 @@ class EditorViewModel(
             loaded = taskId == 0L,
         )
         if (taskId == 0L) {
+            draftToRestore = null
             rebase(fresh)
             applyPrefillCategory(fresh.categories)
+            if (restored != null) update { withDraft(it, restored) }
         } else {
             _uiState.value = fresh
             loadJob = viewModelScope.launch { load(taskId) }
@@ -281,6 +362,8 @@ class EditorViewModel(
         val task = repo.getTask(taskId)
         if (openedTaskId != taskId) return
         if (task == null) {
+            draftToRestore = null
+            clearDraft()
             update { it.copy(existing = null, loaded = true) }
             return
         }
@@ -292,28 +375,32 @@ class EditorViewModel(
         val hasTime = task.timeMinutes in 0..1439
         val hasDeadline = task.deadlineEpochDay in MIN_DAY..MAX_DAY
         val current = _uiState.value
-        rebase(
-            current.copy(
-                existing = task,
-                loaded = true,
-                title = task.title,
-                notes = task.notes,
-                categoryId = task.categoryId,
-                priority = task.priority,
-                starred = task.starred,
-                date = LocalDate.ofEpochDay(safeEpoch),
-                hasTime = hasTime,
-                timeMinutes = if (hasTime) task.timeMinutes else current.timeMinutes,
-                hasDeadline = hasDeadline,
-                deadline = if (hasDeadline) LocalDate.ofEpochDay(task.deadlineEpochDay) else current.deadline,
-                reminder = task.reminderMinutesBefore,
-                repeatType = task.repeatType,
-                repeatInterval = task.repeatInterval,
-                repeatWeekdays = task.repeatWeekdays,
-                subtasks = subRows.map { SubDraft(nextKey(), it.title, it.done) },
-                attachments = attachmentRows.map { AttachmentDraft(nextKey(), it.path, it.kind) },
-            ),
+        val loaded = current.copy(
+            existing = task,
+            loaded = true,
+            title = task.title,
+            notes = task.notes,
+            categoryId = task.categoryId,
+            priority = task.priority,
+            starred = task.starred,
+            date = LocalDate.ofEpochDay(safeEpoch),
+            hasTime = hasTime,
+            timeMinutes = if (hasTime) task.timeMinutes else current.timeMinutes,
+            hasDeadline = hasDeadline,
+            deadline = if (hasDeadline) LocalDate.ofEpochDay(task.deadlineEpochDay) else current.deadline,
+            reminder = task.reminderMinutesBefore,
+            repeatType = task.repeatType,
+            repeatInterval = task.repeatInterval,
+            repeatWeekdays = task.repeatWeekdays,
+            subtasks = subRows.map { SubDraft(nextKey(), it.title, it.done) },
+            attachments = attachmentRows.map { AttachmentDraft(nextKey(), it.path, it.kind) },
         )
+        // The unsaved edits from before a process death win over the row, and
+        // the row stays the baseline so they count as dirty.
+        val restored = draftToRestore
+        draftToRestore = null
+        baseline = snapshotOf(loaded)
+        publish(if (restored != null) withDraft(loaded, restored) else loaded)
     }
 
     private fun watchCompletions(taskId: Long) {
@@ -445,6 +532,7 @@ class EditorViewModel(
     private fun finish() {
         loadJob?.cancel()
         completionsJob?.cancel()
+        clearDraft()
         savedStateHandle[PREFILL] = null
         savedStateHandle[PRESET_DATE] = NO_DATE
         openedPrefill = null
@@ -636,6 +724,9 @@ class EditorViewModel(
         const val PREFILL = "prefill"
         const val NO_DATE = Long.MIN_VALUE
         const val NO_TASK = Long.MIN_VALUE
+
+        /** How long an edit waits before the draft is written to the saved state. */
+        const val DRAFT_DEBOUNCE_MS = 300L
         val MIN_DAY: Long = LocalDate.of(1900, 1, 1).toEpochDay()
         val MAX_DAY: Long = LocalDate.of(2200, 12, 31).toEpochDay()
     }

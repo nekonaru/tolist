@@ -13,12 +13,18 @@ import com.tolist.app.domain.SmartOptions
 import com.tolist.app.domain.SmartParser
 import com.tolist.app.domain.TaskOrder
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -28,14 +34,17 @@ import java.time.LocalDate
 /** The segment a Today list is showing, or CATEGORY with its chip id. */
 enum class TodayFilter { TODAY, UPCOMING, COMPLETED, STARRED, CATEGORY }
 
+/** How many completed tasks one page holds. */
+const val COMPLETED_PAGE_SIZE = 100
+
 /**
- * Everything the Today screen draws, as one immutable value. The raw inputs
- * (tasks, categories, filter, query, selection) come first; the lists and
- * counts below them are derived once per change, so a composable never filters
- * or sorts on its own.
+ * Everything the Today screen draws, as one immutable value. The database rows
+ * and counts come first; the lists below them are already filtered by the
+ * database, so a composable never filters the task table on its own.
  */
 data class TodayUiState(
     val today: LocalDate = LocalDate.now(),
+    /** Every row the screen has shown, for selection and the bulk actions. */
     val tasks: List<TaskEntity> = emptyList(),
     val categories: List<CategoryEntity> = emptyList(),
     val filter: TodayFilter = TodayFilter.TODAY,
@@ -56,6 +65,7 @@ data class TodayUiState(
     val overdue: List<TaskEntity> = emptyList(),
     val todayTasks: List<TaskEntity> = emptyList(),
     val visibleTasks: List<TaskEntity> = emptyList(),
+    val completedHasMore: Boolean = false,
     val openTodayCount: Int = 0,
     val doneTodayCount: Int = 0,
 ) {
@@ -71,7 +81,7 @@ data class TodayUiState(
         get() = filter == TodayFilter.TODAY && !searching && !byPriority && selectedIds.isEmpty()
 }
 
-/** The mutable part of the screen, kept apart from the derived state. */
+/** The mutable part of the screen, kept apart from the queried rows. */
 private data class TodayLocal(
     val today: LocalDate,
     val filter: TodayFilter = TodayFilter.TODAY,
@@ -85,14 +95,37 @@ private data class TodayLocal(
     val confirmDeleteCompleted: Boolean = false,
     val quickAddOpen: Boolean = false,
     val quickAddText: String = "",
+    val completedLimit: Int = COMPLETED_PAGE_SIZE,
+)
+
+/**
+ * The inputs that decide which queries run, so opening a dialog or selecting
+ * a row never reopens them.
+ */
+private data class TodayQuery(
+    val today: LocalDate,
+    val filter: TodayFilter,
+    val filterCategoryId: Long,
+    val query: String,
+    val completedLimit: Int,
+)
+
+/** The rows and counts the database returned for one [TodayQuery]. */
+private data class TodayRows(
+    val todayTasks: List<TaskEntity> = emptyList(),
+    val overdue: List<TaskEntity> = emptyList(),
+    val visible: List<TaskEntity> = emptyList(),
+    val openTodayCount: Int = 0,
+    val doneTodayCount: Int = 0,
 )
 
 /**
  * Owns the Today screen's state and logic: filtering, sorting, search,
- * selection, quick add and the context actions. The composables only draw
- * [uiState] and send events back here, and every data write runs on the
- * repository's app scope so leaving the tab never cancels it.
+ * selection, quick add and the context actions. Each list is one database
+ * query, so the screen never filters the whole task table, and every data
+ * write runs on the repository's app scope so leaving the tab never cancels it.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TodayViewModel(
     private val repo: TodayDataSource,
     private val appScope: CoroutineScope,
@@ -100,13 +133,51 @@ class TodayViewModel(
 ) : ViewModel() {
     private val local = MutableStateFlow(TodayLocal(today = LocalDate.now()))
 
+    private val queryInputs = local
+        .map { TodayQuery(it.today, it.filter, it.filterCategoryId, it.query, it.completedLimit) }
+        .distinctUntilChanged()
+
+    /** The rows each list shows, loaded by the database instead of filtered here. */
+    private val rows: Flow<TodayRows> = combine(queryInputs, repo.settings) { query, settings ->
+        query to settings
+    }.flatMapLatest { (query, settings) ->
+        val day = query.today.toEpochDay()
+        val byPriority = settings.todaySort == "PRIORITY"
+        val todayFlow = repo.tasksOnDay(day, settings.showCompletedOnToday)
+        // The segment query, or null while the plain Today list is shown.
+        val segmentFlow: Flow<List<TaskEntity>?> = when {
+            query.query.isNotBlank() -> repo.matchingTasks(query.query)
+            query.filter == TodayFilter.UPCOMING -> repo.upcomingTasks(day)
+            query.filter == TodayFilter.COMPLETED -> repo.completedTasksPage(query.completedLimit)
+            query.filter == TodayFilter.STARRED -> repo.starredTasks()
+            query.filter == TodayFilter.CATEGORY -> repo.tasksByCategory(query.filterCategoryId)
+            else -> flowOf(null)
+        }
+        combine(
+            todayFlow,
+            repo.overdueTasks(day),
+            segmentFlow,
+            repo.openCountUpTo(day),
+            repo.completedCountOn(day),
+        ) { todayTasks, overdue, segment, openCount, doneCount ->
+            val sortedToday = sortToday(todayTasks, byPriority)
+            TodayRows(
+                todayTasks = sortedToday,
+                overdue = sortOverdue(overdue, byPriority),
+                visible = segment ?: sortedToday,
+                openTodayCount = openCount,
+                doneTodayCount = doneCount,
+            )
+        }
+    }
+
     val uiState: StateFlow<TodayUiState> = combine(
-        repo.tasks,
+        rows,
+        local,
         repo.categories,
         repo.settings,
-        local,
-    ) { tasks, categories, settings, current ->
-        buildTodayState(current.today, tasks, categories, settings, current)
+    ) { rows, current, categories, settings ->
+        buildTodayState(current, categories, settings, rows)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -129,6 +200,9 @@ class TodayViewModel(
 
     fun setCategoryFilter(categoryId: Long) =
         update { it.copy(filter = TodayFilter.CATEGORY, filterCategoryId = categoryId) }
+
+    /** Asks for the next page of the Completed segment. */
+    fun loadMoreCompleted() = update { it.copy(completedLimit = it.completedLimit + COMPLETED_PAGE_SIZE) }
 
     fun toggleSort() {
         val next = if (uiState.value.byPriority) "TIME" else "PRIORITY"
@@ -188,7 +262,7 @@ class TodayViewModel(
     fun cancelDeleteCompleted() = update { it.copy(confirmDeleteCompleted = false) }
 
     fun confirmDeleteCompleted() {
-        update { it.copy(confirmDeleteCompleted = false) }
+        update { it.copy(confirmDeleteCompleted = false, completedLimit = COMPLETED_PAGE_SIZE) }
         appScope.launch { repo.deleteCompletedTasks() }
     }
 
@@ -324,67 +398,40 @@ class TodayViewModel(
     }
 }
 
+/** The Today list order, exactly as [TaskOrder] defines it. */
+private fun sortToday(tasks: List<TaskEntity>, byPriority: Boolean): List<TaskEntity> = tasks.sortedWith(
+    if (byPriority) {
+        compareBy<TaskEntity> { it.completed }
+            .thenByDescending { it.priority }
+            .thenBy { TaskOrder.timeRank(it.timeMinutes) }
+            .thenBy { it.id }
+    } else {
+        // Time first, then the manual order a drag wrote, so reordering only
+        // changes the order inside one time slot.
+        compareBy<TaskEntity> { it.completed }
+            .thenBy { TaskOrder.timeRank(it.timeMinutes) }
+            .thenBy { TaskOrder.manualRank(it.sortOrder) }
+            .thenBy { it.id }
+    },
+)
+
+private fun sortOverdue(tasks: List<TaskEntity>, byPriority: Boolean): List<TaskEntity> = tasks.sortedWith(
+    if (byPriority) {
+        compareByDescending<TaskEntity> { it.priority }.thenBy { it.dateEpochDay }.thenBy { it.id }
+    } else {
+        compareBy({ it.dateEpochDay }, { it.timeMinutes }, { it.id })
+    },
+)
+
 private fun buildTodayState(
-    today: LocalDate,
-    tasks: List<TaskEntity>,
+    local: TodayLocal,
     categories: List<CategoryEntity>,
     settings: AppSettings,
-    local: TodayLocal,
+    rows: TodayRows,
 ): TodayUiState {
-    val byPriority = settings.todaySort == "PRIORITY"
-    val todayEpochDay = today.toEpochDay()
-
-    val overdue = tasks
-        .filter { !it.completed && it.dateEpochDay < todayEpochDay }
-        .sortedWith(
-            if (byPriority) {
-                compareByDescending<TaskEntity> { it.priority }.thenBy { it.dateEpochDay }.thenBy { it.id }
-            } else {
-                compareBy({ it.dateEpochDay }, { it.timeMinutes }, { it.id })
-            },
-        )
-
-    val todayTasks = tasks
-        .filter { it.dateEpochDay == todayEpochDay && (settings.showCompletedOnToday || !it.completed) }
-        .sortedWith(
-            if (byPriority) {
-                compareBy<TaskEntity> { it.completed }
-                    .thenByDescending { it.priority }
-                    .thenBy { TaskOrder.timeRank(it.timeMinutes) }
-                    .thenBy { it.id }
-            } else {
-                // Time first, then the manual order a drag wrote, so reordering
-                // only changes the order inside one time slot.
-                compareBy<TaskEntity> { it.completed }
-                    .thenBy { TaskOrder.timeRank(it.timeMinutes) }
-                    .thenBy { TaskOrder.manualRank(it.sortOrder) }
-                    .thenBy { it.id }
-            },
-        )
-
+    val today = local.today
     val query = local.query
     val searching = query.isNotBlank()
-    val visible = when {
-        searching -> tasks
-            .filter {
-                it.title.contains(query, ignoreCase = true) || it.notes.contains(query, ignoreCase = true)
-            }
-            .sortedBy { it.dateEpochDay }
-        local.filter == TodayFilter.UPCOMING -> tasks
-            .filter { !it.completed && it.dateEpochDay > todayEpochDay }
-            .sortedBy { it.dateEpochDay }
-        local.filter == TodayFilter.COMPLETED -> tasks
-            .filter { it.completed }
-            .sortedByDescending { it.completedAtEpochMs }
-        local.filter == TodayFilter.STARRED -> tasks
-            .filter { it.starred }
-            .sortedBy { it.dateEpochDay }
-        local.filter == TodayFilter.CATEGORY -> tasks
-            .filter { it.categoryId == local.filterCategoryId }
-            .sortedBy { it.dateEpochDay }
-        else -> todayTasks
-    }
-
     val smartOptions = SmartOptions(
         dates = settings.smartDates,
         times = settings.smartTimes,
@@ -400,13 +447,15 @@ private fun buildTodayState(
 
     return TodayUiState(
         today = today,
-        tasks = tasks,
+        // Every shown row, so a selected task can still be found when a
+        // segment switch takes it off the list.
+        tasks = (rows.overdue + rows.todayTasks + rows.visible).distinctBy { it.id },
         categories = categories,
         filter = local.filter,
         filterCategoryId = local.filterCategoryId,
         query = query,
         searchOpen = local.searchOpen,
-        byPriority = byPriority,
+        byPriority = settings.todaySort == "PRIORITY",
         selectedIds = local.selectedIds,
         pendingDelete = local.pendingDelete,
         contextTask = local.contextTask,
@@ -421,10 +470,13 @@ private fun buildTodayState(
             parsed.reminderMinutesBefore,
         ),
         categoryById = categories.associateBy { it.id },
-        overdue = overdue,
-        todayTasks = todayTasks,
-        visibleTasks = visible,
-        openTodayCount = tasks.count { !it.completed && it.dateEpochDay <= todayEpochDay },
-        doneTodayCount = tasks.count { it.completed && it.dateEpochDay == todayEpochDay },
+        overdue = rows.overdue,
+        todayTasks = rows.todayTasks,
+        visibleTasks = rows.visible,
+        completedHasMore = local.filter == TodayFilter.COMPLETED && !searching &&
+            rows.visible.size >= local.completedLimit,
+        openTodayCount = rows.openTodayCount,
+        doneTodayCount = rows.doneTodayCount,
     )
 }
+

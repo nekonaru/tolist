@@ -65,6 +65,7 @@
     <string name="add_word">Tambah</string>
     <string name="complete_word">Selesaikan</string>
     <string name="clear_word">Hapus pilihan</string>
+    <string name="load_more_word">Muat lagi</string>
     <string name="remove_word">Hapus</string>
     <string name="today_word">Hari ini</string>
     <string name="tomorrow_word">Besok</string>
