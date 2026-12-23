@@ -97,6 +97,7 @@
 | **Kalender bulanan** | Titik per hari untuk setiap tugas dan kemunculan, ketuk hari untuk melihat daftarnya, dengan strip minggu untuk minggu yang dipilih |
 | **Review hari ini** | Hitungan selesai, dikerjakan dan terlewat, selesai minggu ini dan rangkaian tugas berulang, dengan satu ketukan untuk memindahkan yang belum selesai ke besok |
 | **Pencarian global** | Satu kolom dari Lainnya yang mencari tugas (termasuk judul subtugas), catatan dan templat, dengan hasil dikelompokkan per jenis |
+| **Statistik mingguan** | Tujuh hari tugas selesai, menit fokus, konsistensi kebiasaan dan rangkaian saat ini, dengan grafik batang per hari dan perubahan dibanding minggu sebelumnya |
 
 ### Buat Pintar
 

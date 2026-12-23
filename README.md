@@ -97,6 +97,7 @@
 | **Month calendar** | Per-day dots for every task and occurrence, tap a day to see its list, with a week strip for the selected week |
 | **Today review** | Done, to do and overdue counts, completed this week and repeat streaks, with one tap to move unfinished tasks to tomorrow |
 | **Global search** | One field from More that searches tasks (including subtask titles), notes and templates, with results grouped by type |
+| **Weekly statistics** | Seven days of completed tasks, focus minutes, habit consistency and the current streak, with a bar chart per day and the change against the week before |
 
 ### Smart Create
 

@@ -83,6 +83,13 @@ object ToIcons {
         circle(12f, 12f, 3.5f)
     }
 
+    val Stats: ImageVector = stroke("stats", 1.8f) {
+        line(4f, 20f, 20f, 20f)
+        line(7.5f, 20f, 7.5f, 12.5f)
+        line(12f, 20f, 12f, 6f)
+        line(16.5f, 20f, 16.5f, 10f)
+    }
+
     val Clock: ImageVector = stroke("clock", 1.8f) {
         circle(12f, 12f, 8f)
         moveTo(12f, 7f)
