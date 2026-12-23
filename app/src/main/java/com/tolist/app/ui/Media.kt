@@ -2,10 +2,12 @@ package com.tolist.app.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.widget.VideoView
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.webkit.MimeTypeMap
+import androidx.exifinterface.media.ExifInterface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -51,7 +54,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.tolist.app.R
+import com.tolist.app.domain.AttachmentCopyResult
+import com.tolist.app.domain.ImageOrientation
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
@@ -59,7 +65,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-fun decodeSampledFile(path: String, maxSize: Int = 1200): Bitmap? {
+fun decodeSampledFile(path: String, maxSize: Int = 2048): Bitmap? {
     return try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
@@ -68,43 +74,100 @@ fun decodeSampledFile(path: String, maxSize: Int = 1200): Bitmap? {
         while (bounds.outWidth / sample > maxSize || bounds.outHeight / sample > maxSize) {
             sample *= 2
         }
-        BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+        val decoded = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+        decoded?.let { applyExifOrientation(path, it) }
     } catch (e: Exception) {
         null
+    }
+}
+
+/**
+ * Turns a freshly decoded bitmap upright from the file's EXIF orientation.
+ * The unrotated source is recycled when a new bitmap is created, since the
+ * caller only ever sees the result.
+ */
+private fun applyExifOrientation(path: String, bitmap: Bitmap): Bitmap {
+    val orientation = try {
+        ExifInterface(path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+    } catch (e: Exception) {
+        ExifInterface.ORIENTATION_NORMAL
+    }
+    val transform = ImageOrientation.transform(orientation)
+    if (transform.rotation == 0 && !transform.mirrorHorizontal) return bitmap
+    return try {
+        val matrix = Matrix()
+        matrix.postRotate(transform.rotation.toFloat())
+        if (transform.mirrorHorizontal) matrix.postScale(-1f, 1f)
+        val upright = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        if (upright != bitmap) bitmap.recycle()
+        upright
+    } catch (e: Exception) {
+        bitmap
     }
 }
 
 private const val MAX_ATTACHMENT_BYTES = 25_000_000L
 
-fun copyAttachment(context: Context, uri: Uri, kind: String): String? {
+/**
+ * Copies a picked file into the attachment folder, stopping at [maxBytes].
+ * A partial file is always removed, and the caller gets a reason it can show
+ * to the user instead of a silent null.
+ */
+fun copyAttachment(
+    context: Context,
+    uri: Uri,
+    kind: String,
+    maxBytes: Long = MAX_ATTACHMENT_BYTES,
+): AttachmentCopyResult {
+    var target: File? = null
+    var keep = false
     return try {
         val dir = File(context.filesDir, "attachments").apply { mkdirs() }
         val mime = context.contentResolver.getType(uri)
         val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
             ?: if (kind == "image") "jpg" else "m4a"
-        val target = File(dir, "${UUID.randomUUID()}.$ext")
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            target.outputStream().use { output ->
-                val buffer = ByteArray(8192)
-                var total = 0L
-                var read = input.read(buffer)
-                while (read >= 0) {
-                    total += read
-                    if (total > MAX_ATTACHMENT_BYTES) {
-                        target.delete()
-                        return null
-                    }
-                    output.write(buffer, 0, read)
-                    read = input.read(buffer)
-                }
+        val file = File(dir, "${UUID.randomUUID()}.$ext")
+        target = file
+        val input = context.contentResolver.openInputStream(uri)
+        val result = if (input == null) {
+            AttachmentCopyResult.ReadFailed
+        } else {
+            val written = input.use { source ->
+                file.outputStream().use { output -> copyLimited(source, output, maxBytes) }
+            }
+            when {
+                !written -> AttachmentCopyResult.TooLarge
+                file.length() <= 0L -> AttachmentCopyResult.ReadFailed
+                else -> AttachmentCopyResult.Success(file.absolutePath)
             }
         }
-        if (target.exists() && target.length() > 0) target.absolutePath else null
+        keep = result is AttachmentCopyResult.Success
+        result
     } catch (e: Exception) {
-        null
+        AttachmentCopyResult.ReadFailed
+    } finally {
+        if (!keep) target?.delete()
     }
 }
 
+/** Copies [source] to [sink] and returns false as soon as [maxBytes] is passed. */
+private fun copyLimited(source: java.io.InputStream, sink: java.io.OutputStream, maxBytes: Long): Boolean {
+    val buffer = ByteArray(8192)
+    var total = 0L
+    var read = source.read(buffer)
+    while (read >= 0) {
+        total += read
+        if (total > maxBytes) return false
+        sink.write(buffer, 0, read)
+        read = source.read(buffer)
+    }
+    return true
+}
+
+/**
+ * Saves a cropped bitmap as JPEG. The pixels are already upright, so no EXIF
+ * orientation is carried over (and none is needed).
+ */
 fun saveCroppedBitmap(context: Context, bitmap: Bitmap): String? {
     return try {
         val dir = File(context.filesDir, "attachments").apply { mkdirs() }
@@ -160,6 +223,7 @@ fun CropDialog(
     onCropped: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var bitmap by remember(sourcePath) { mutableStateOf<Bitmap?>(null) }
     var crop by remember(sourcePath) { mutableStateOf<Rect?>(null) }
     var aspect by remember(sourcePath) { mutableStateOf(0f) }
@@ -253,7 +317,19 @@ fun CropDialog(
                                 val cropped = Bitmap.createBitmap(current, left, top, right - left, bottom - top)
                                 val saved = saveCroppedBitmap(context, cropped)
                                 if (saved != null) {
-                                    close { onCropped(saved) }
+                                    // The cropped file replaces the original,
+                                    // which is removed only once the new one
+                                    // is safely on disk.
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            try {
+                                                File(sourcePath).delete()
+                                            } catch (e: Exception) {
+                                                // The orphan cleanup catches it later.
+                                            }
+                                        }
+                                        close { onCropped(saved) }
+                                    }
                                 } else {
                                     failed = true
                                 }

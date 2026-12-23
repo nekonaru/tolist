@@ -2,6 +2,25 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.27.0
+
+Backups that always restore, encrypted restores that stay small in memory, and attachments that report what went wrong.
+
+### New features
+
+- **Chunked encrypted backups.** A new export writes the TLST2 format: 1 MiB AES-256-GCM chunks with a counter nonce and an authenticated final chunk. A restore holds one chunk in memory instead of the whole file, so a large encrypted backup no longer risks running out of memory. Backups in the old TLST1 format still import.
+
+### Improvements
+
+- **One set of backup limits.** Export and import share the same limits (250 MB in total, 50 MB per attachment, 10 MB of JSON). An export that could not be restored is refused before it is written, with a message that names the limits instead of sharing a broken file.
+- **Smaller, verified backups.** The JSON is written without indentation, attachments are streamed with a fixed buffer, and every export is read back and checked before it is shared.
+- **Photo orientation.** Photos are decoded upright from their EXIF orientation, in thumbnails, the gallery and the editor.
+- **Sharper crops.** The crop editor keeps up to 2048 px instead of 1200, and the original file is removed once the cropped file is saved.
+
+### Bug fixes
+
+- **Silent attachment failures.** A picked photo, audio or video that is too large or cannot be read now shows a message, and a small progress indicator runs while it is copied. A partial file is never left behind.
+
 ## v2.26.0
 
 Work in progress survives: a focus timer, a draft and a delete-undo now outlive a tab change, a lock and process death.
