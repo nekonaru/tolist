@@ -41,6 +41,14 @@ class ToListRepository(context: Context) : TodayDataSource, EditorDataSource {
     val galleryAttachments: Flow<List<TaskAttachmentEntity>> get() = taskRepo.galleryAttachments
     val taskCompletions: Flow<List<TaskCompletionEntity>> get() = taskRepo.taskCompletions
 
+    /** Completion history inside one window, for the statistics screen. */
+    fun taskCompletionsBetween(fromMs: Long, toMs: Long): Flow<List<TaskCompletionEntity>> =
+        taskRepo.completionsBetween(fromMs, toMs)
+
+    /** Focus sessions finished inside one window, for the statistics screen. */
+    fun focusSessionsBetween(fromMs: Long, toMs: Long): Flow<List<FocusSessionEntity>> =
+        focusRepo.sessionsBetween(fromMs, toMs)
+
     fun attachmentsOf(taskId: Long): Flow<List<TaskAttachmentEntity>> = taskRepo.attachmentsOf(taskId)
 
     /** Finished occurrences of [taskId], newest first. */

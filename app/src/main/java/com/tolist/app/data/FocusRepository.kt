@@ -6,6 +6,10 @@ import kotlinx.coroutines.flow.Flow
 class FocusRepository(private val db: ToListDatabase) {
     val focusSessions: Flow<List<FocusSessionEntity>> = db.focusSessionDao().observeRecent()
 
+    /** Sessions finished inside one window, for the statistics screen. */
+    fun sessionsBetween(fromMs: Long, toMs: Long): Flow<List<FocusSessionEntity>> =
+        db.focusSessionDao().observeBetween(fromMs, toMs)
+
     /**
      * Records a focus session once per start time. The unique index on
      * startedAtEpochMs makes a duplicate from the timer screen and the alarm

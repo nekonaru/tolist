@@ -2,6 +2,14 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.36.0
+
+More now opens a Statistics screen: the last seven days of completed tasks, focus minutes and habit consistency at a glance, compared with the week before.
+
+### New features
+
+- **Weekly statistics.** The new Statistics entry in More shows a summary card with completed tasks and focus minutes plus their change against the previous week, a seven day bar chart of tasks per day, each habit's consistency dots with the overall habit rate, and the best current habit streak. The screen reads only the two week window it needs through narrow database queries, and an empty state appears until there is something to show.
+
 ## v2.35.0
 
 Deleted tasks now wait in a Trash for 30 days, and text shared from another app opens as a quick add draft.

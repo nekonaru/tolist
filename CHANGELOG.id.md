@@ -2,6 +2,14 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.36.0
+
+Lainnya kini membuka layar Statistik: tujuh hari terakhir tugas selesai, menit fokus dan konsistensi kebiasaan sekilas, dibanding minggu sebelumnya.
+
+### Fitur baru
+
+- **Statistik mingguan.** Entri Statistik baru di Lainnya menampilkan kartu ringkasan berisi tugas selesai dan menit fokus beserta perubahannya dibanding minggu lalu, grafik batang tujuh hari untuk tugas per hari, titik konsistensi setiap kebiasaan dengan persentase kebiasaan keseluruhan, dan rangkaian kebiasaan terbaik saat ini. Layar ini hanya membaca jendela dua minggu yang dibutuhkannya lewat query database yang sempit, dan tampilan kosong muncul sampai ada yang bisa ditampilkan.
+
 ## v2.35.0
 
 Tugas yang dihapus kini menunggu di Tempat sampah selama 30 hari, dan teks yang dibagikan dari aplikasi lain terbuka sebagai draf tambah cepat.

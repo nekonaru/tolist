@@ -44,6 +44,10 @@ class TaskRepository(private val core: RepositoryCore) {
     val galleryAttachments: Flow<List<TaskAttachmentEntity>> = db.attachmentDao().observeAllWithTask()
     val taskCompletions: Flow<List<TaskCompletionEntity>> = db.taskCompletionDao().observeAll()
 
+    /** Completion history inside one window, for the statistics screen. */
+    fun completionsBetween(fromMs: Long, toMs: Long): Flow<List<TaskCompletionEntity>> =
+        db.taskCompletionDao().observeBetween(fromMs, toMs)
+
     fun attachmentsOf(taskId: Long): Flow<List<TaskAttachmentEntity>> = db.attachmentDao().observeByTask(taskId)
 
     /** Finished occurrences of [taskId], newest first. */

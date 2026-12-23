@@ -105,6 +105,7 @@ private enum class MoreDest(val depth: Int) {
     SETTINGS(1),
     GALLERY(1),
     TODAY_REVIEW(1),
+    STATS(1),
     TRASH(1),
 }
 
@@ -487,6 +488,7 @@ private fun ToListAppContent(
                                                 onOpenSmart = { smartOpen = true },
                                                 onOpenGallery = { moreDest = MoreDest.GALLERY },
                                                 onOpenTodayReview = { moreDest = MoreDest.TODAY_REVIEW },
+                                                onOpenStats = { moreDest = MoreDest.STATS },
                                                 onOpenTrash = { moreDest = MoreDest.TRASH },
                                             )
                                             MoreDest.SEARCH -> GlobalSearchScreen(
@@ -510,6 +512,10 @@ private fun ToListAppContent(
                                                 repo = repo,
                                                 onToggleComplete = toggleComplete,
                                                 onOpenTask = ::openTask,
+                                                onBack = { moreDest = MoreDest.ROOT },
+                                            )
+                                            MoreDest.STATS -> StatsScreen(
+                                                repo = repo,
                                                 onBack = { moreDest = MoreDest.ROOT },
                                             )
                                             MoreDest.TRASH -> TrashScreen(

@@ -46,6 +46,7 @@ fun MoreScreen(
     onOpenSmart: () -> Unit,
     onOpenGallery: () -> Unit,
     onOpenTodayReview: () -> Unit,
+    onOpenStats: () -> Unit,
     onOpenTrash: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -62,6 +63,7 @@ fun MoreScreen(
         Triple(ToIcons.Note, R.string.more_notes, onOpenNotes),
         Triple(ToIcons.Target, R.string.more_perfect_day, onOpenPerfectDay),
         Triple(ToIcons.Check, R.string.more_today_review, onOpenTodayReview),
+        Triple(ToIcons.Stats, R.string.more_stats, onOpenStats),
         Triple(ToIcons.Image, R.string.more_gallery, onOpenGallery),
         Triple(ToIcons.Sparkles, R.string.more_smart, onOpenSmart),
         Triple(ToIcons.Menu, R.string.more_categories, onOpenCategories),

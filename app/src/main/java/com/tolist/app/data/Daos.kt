@@ -248,6 +248,13 @@ interface TaskCompletionDao {
     @Query("SELECT * FROM task_completions WHERE taskId = :taskId ORDER BY dateEpochDay ASC, id ASC")
     suspend fun getByTask(taskId: Long): List<TaskCompletionEntity>
 
+    /** Completions checked off between the two moments, for the statistics window. */
+    @Query(
+        "SELECT * FROM task_completions WHERE completedAtEpochMs BETWEEN :fromMs AND :toMs " +
+            "ORDER BY completedAtEpochMs ASC",
+    )
+    fun observeBetween(fromMs: Long, toMs: Long): Flow<List<TaskCompletionEntity>>
+
     @Query("SELECT COUNT(*) FROM task_completions WHERE taskId = :taskId AND dateEpochDay = :day")
     suspend fun countFor(taskId: Long, day: Long): Int
 
@@ -367,6 +374,13 @@ interface FocusSessionDao {
 
     @Query("SELECT * FROM focus_sessions ORDER BY finishedAtEpochMs DESC")
     fun observeAllSessions(): Flow<List<FocusSessionEntity>>
+
+    /** Sessions finished between the two moments, for the statistics window. */
+    @Query(
+        "SELECT * FROM focus_sessions WHERE finishedAtEpochMs BETWEEN :fromMs AND :toMs " +
+            "ORDER BY finishedAtEpochMs ASC",
+    )
+    fun observeBetween(fromMs: Long, toMs: Long): Flow<List<FocusSessionEntity>>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertOnce(session: FocusSessionEntity): Long
