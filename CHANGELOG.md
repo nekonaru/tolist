@@ -2,6 +2,14 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.31.0
+
+The repository is split by domain, with the old class kept as a thin facade.
+
+### Improvements
+
+- **Smaller repository classes.** The one large repository is now a set of domain repositories (tasks, habits, notes, focus, backup, routine and maintenance) over one shared core, and ToListRepository delegates to them, so call sites and behavior stay the same.
+
 ## v2.30.0
 
 The Today screen's logic now lives in a ViewModel, with unit tests for it.
