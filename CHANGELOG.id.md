@@ -2,6 +2,26 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.34.0
+
+Layar Hari Ini mendapat header dan daftar baru: hero mengecil saat digulir, baris tugas ringkas dan dikelompokkan per waktu, satu tombol Tambah menggantikan dua tombol bawah, dan Material You masuk ke pilihan tema.
+
+### Fitur baru
+
+- **Warna Material You.** Tema punya pilihan Material You di samping delapan skin: di Android 12 ke atas aplikasi mengikuti warna dari wallpaper dalam mode terang dan gelap. Memilih skin atau tema kustom mematikannya lagi.
+
+### Peningkatan
+
+- **Header Hari Ini yang mengecil.** Hero dimulai sebagai blok sapaan dan melipat menjadi satu baris ringkas berisi tanggal, sisa tugas dan cincin progres saat digulir, sementara gradien mesh tetap di belakang keduanya. Tarik ke bawah di bagian atas untuk membukanya lagi, dan lemparan gulir berhenti di keadaan terdekat.
+- **Baris tugas ringkas.** Baris Hari Ini setinggi 72 sampai 88 dp: centang, judul beserta jam, kategori, pengingat, pengulangan dan prioritas, serta bintang berbagi satu baris. Geser, sheet tekan lama dan subtugas inline tetap sama.
+- **Bagian per waktu.** Daftar Hari Ini dikelompokkan menjadi Terlewat, Pagi, Siang, Sore, Malam dan Tanpa waktu, dengan Selesai di rak yang bisa dilipat. Chip filter dan tombol waktu atau prioritas tetap seperti semula.
+- **Satu tombol Tambah.** Dua tombol bawah kini satu FAB Tambah, dan sheet tambah cepat, yang membaca apa yang kamu ketik sambil mengetik, menjadi satu-satunya input pintar di Hari Ini.
+- **Mode ubah urutan.** Pegangan tarik hanya muncul saat Ubah urutan aktif. Mode itu menampilkan hari sebagai satu daftar datar, jadi tarikan melewati batas bagian.
+- **Token desain.** Jarak, radius dan durasi animasi berasal dari satu objek token bersama di file Hari Ini yang berubah.
+- **Plural dan locale.** Sisa hitungan di Hari Ini, widget dan kategori memakai plural, dan tanggal widget serta notifikasi tetap memakai locale bahasa aplikasi.
+- **Target sentuh lebih besar.** Centang, bintang, pegangan tarik dan baris subtugas berukuran 48 dp, dan TalkBack mendapat aksi kustom selesai, bintang, hapus, naik dan turun di setiap baris.
+- **Prioritas dengan kata.** Prioritas selalu tertulis di samping warnanya, tidak pernah warna saja.
+
 ## v2.33.0
 
 Draf editor yang belum disimpan bertahan setelah proses dimatikan, dan layar Hari Ini meminta setiap daftar ke database alih-alih menyaring seluruh tabel tugas.

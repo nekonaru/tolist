@@ -2,6 +2,26 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.34.0
+
+The Today screen gets a redesigned header and list: the hero collapses as you scroll, rows are compact and grouped by time of day, one Add button replaces the two bottom buttons, and Material You joins the theme choices.
+
+### New features
+
+- **Material You colors.** Themes has a Material You option next to the eight skins: on Android 12 and later the app follows the colors from your wallpaper in light and dark. Picking a skin or a custom theme turns it off again.
+
+### Improvements
+
+- **Collapsing Today header.** The hero starts as the greeting block and folds into one compact row with the date, the tasks left and the progress ring as you scroll, while the gradient mesh stays behind both. A pull down at the top unfolds it again, and a fling settles to the nearer state.
+- **Compact task rows.** A Today row is 72 to 88 dp tall: the check, the title with its time, category, reminder, repeat and priority, and the star share one line. Swipe, the long press sheet and the inline subtasks are unchanged.
+- **Time-of-day sections.** The Today list is grouped under Overdue, Morning, Afternoon, Evening, Night and No time, and Completed sits in a shelf you can fold. The filter chips and the time or priority toggle stay as they were.
+- **One Add button.** The two bottom buttons are now a single Add FAB, and the quick add sheet, which parses what you type as you type, is the only smart input on Today.
+- **Reorder mode.** The drag handle appears only when Reorder is on. That mode shows the day as one flat list, so a drag crosses sections instead of stopping at an edge.
+- **Design tokens.** Spacing, radii and motion durations come from one shared token object in the changed Today files.
+- **Plurals and locale.** The remaining Today, widget and category counts use plurals, and widget and notification dates keep using the app language's locale.
+- **Bigger touch targets.** Task checks, stars, drag handles and subtask rows are 48 dp, and TalkBack gets complete, star, delete, move up and move down as custom actions on a row.
+- **Priority with words.** Priority is always written next to its color, never color alone.
+
 ## v2.33.0
 
 Unsaved editor drafts survive a process death, and the Today screen asks the database for each list instead of filtering the whole task table.
