@@ -50,6 +50,24 @@ object PinLockLogic {
     }
 }
 
+/**
+ * Guards the forgot-PIN reset, which deletes every task, habit and note.
+ * The word is typed by hand and the button waits out a countdown, so a
+ * single accidental tap can never wipe the device.
+ */
+object ForgotPinLogic {
+    /** Seconds the wipe button stays disabled after the dialog opens. */
+    const val COUNTDOWN_SECONDS = 10
+
+    /** True only for the confirmation word, ignoring case and outer spaces. */
+    fun matchesWord(typed: String, requiredWord: String): Boolean =
+        requiredWord.isNotBlank() && typed.trim().equals(requiredWord, ignoreCase = true)
+
+    /** The wipe button is enabled only after the countdown and with the word typed. */
+    fun canWipe(secondsLeft: Int, typed: String, requiredWord: String): Boolean =
+        secondsLeft <= 0 && matchesWord(typed, requiredWord)
+}
+
 /** Decides whether a stored PIN hash is the old SHA-256 form and may be upgraded. */
 object PinHashLogic {
     const val PBKDF2_PREFIX = "pbkdf2:"

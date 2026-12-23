@@ -23,7 +23,25 @@ object CalendarLogic {
      * only. A read-only calendar is never used as a fallback.
      */
     fun writableCalendarId(rows: List<CalendarRow>): Long =
-        rows.firstOrNull { it.id > 0L && it.accessLevel >= ACCESS_CONTRIBUTOR }?.id ?: 0L
+        writableCalendars(rows).firstOrNull()?.id ?: 0L
+
+    /** Every calendar a task may be written to, in the order they were given. */
+    fun writableCalendars(rows: List<CalendarRow>): List<CalendarRow> = rows.filter(::isWritable)
+
+    /** True for a calendar row that exists and allows at least contributions. */
+    fun isWritable(row: CalendarRow): Boolean =
+        row.id > 0L && row.accessLevel >= ACCESS_CONTRIBUTOR
+
+    /**
+     * The calendar the user picked when it is still writable, otherwise the
+     * first writable one. A deleted or now read-only calendar never blocks a
+     * sync, and a stale id is never written to.
+     */
+    fun chooseCalendarId(preferredId: Long, rows: List<CalendarRow>): Long {
+        val writable = writableCalendars(rows)
+        if (writable.any { it.id == preferredId }) return preferredId
+        return writable.firstOrNull()?.id ?: 0L
+    }
 
     /**
      * One calendar event: a one hour event at the task time, or a whole day

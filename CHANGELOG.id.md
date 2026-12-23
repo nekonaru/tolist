@@ -2,6 +2,24 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.29.0
+
+Pengerasan alur kunci dan cadangan, kebijakan keamanan yang lebih jelas, dan dukungan Android 16 (target SDK 36).
+
+### Fitur baru
+
+- **Kredensial perangkat di dialog lupa PIN.** Lupa PIN kini menawarkan sidik jari, wajah atau PIN perangkat untuk membuka aplikasi tanpa menghapus apa pun, dan hanya PIN aplikasi yang dihapus.
+- **Pilihan kalender.** Sinkron kalender bisa menulis ke kalender yang kamu pilih, bukan selalu kalender pertama yang bisa ditulis.
+
+### Peningkatan
+
+- **Lupa PIN dijaga.** Penghapusan semua data kini membutuhkan kata HAPUS yang diketik dan hitungan mundur 10 detik, jadi satu ketukan tak sengaja tidak bisa menghapus semuanya.
+- **Ekspor terenkripsi lebih dulu.** Saat PIN aktif, ekspor meminta PIN lagi, jalur terenkripsi menjadi bawaan, dan ekspor biasa butuh ketukan kedua. Frasa sandi cadangan minimal 8 karakter, dengan petunjuk kekuatan.
+- **Aksi Selesai di notifikasi butuh buka kunci.** Di Android 12 ke atas dengan PIN aktif, aksi Selesai pada pengingat meminta perangkat dibuka kuncinya lebih dulu.
+- **Peringatan data kalender.** Pengaturan menyatakan bahwa judul, catatan dan waktu tugas ditulis ke kalender pilihan dan bisa sampai ke cloud akun yang tersinkron.
+- **Target SDK 36.** Aplikasi kini menargetkan Android 16 (API 36) dan tetap berjalan di Android 8.0 (API 26), dibangun dengan compile SDK 36.
+- **Kebijakan keamanan.** SECURITY.md kini menyatakan dengan jelas apa yang dilindungi PIN, apa yang dilindungi sandbox Android, dan apa yang tidak bisa dilindungi keduanya.
+
 ## v2.28.0
 
 Penyelesaian dan pengingat yang lebih andal: notifikasi lama tidak bisa lagi menyelesaikan kemunculan berikutnya, setiap penyelesaian bisa diurungkan, dan rangkaian kebiasaan mingguan dihitung per minggu.

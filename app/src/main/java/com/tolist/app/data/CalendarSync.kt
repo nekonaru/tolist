@@ -8,12 +8,15 @@ import com.tolist.app.domain.CalendarLogic
 import java.time.ZoneId
 
 object CalendarSync {
+    /** A calendar on the device that tasks can be written to. */
+    data class DeviceCalendar(val id: Long, val name: String, val account: String)
+
     /**
-     * The first writable calendar, or 0 when none allows edits. Never falls
-     * back to a read-only calendar, and a provider failure reads as no
-     * calendar instead of crashing the app.
+     * Every visible calendar row, best access first. A provider failure reads
+     * as no calendar instead of crashing the app, and without the calendar
+     * permission the query returns nothing.
      */
-    private fun firstCalendarId(context: Context): Long {
+    private fun calendarRows(context: Context): List<CalendarLogic.CalendarRow> {
         val projection = arrayOf(
             CalendarContract.Calendars._ID,
             CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
@@ -32,19 +35,64 @@ object CalendarSync {
                 }
             }
         } catch (e: Exception) {
-            return 0L
+            return emptyList()
         }
-        return CalendarLogic.writableCalendarId(rows)
+        return rows
+    }
+
+    /**
+     * The calendars the user can pick from, with their display name and
+     * account, in the same order as [calendarRows]. Read-only calendars are
+     * left out because an event could never be written to them.
+     */
+    fun writableCalendars(context: Context): List<DeviceCalendar> {
+        val projection = arrayOf(
+            CalendarContract.Calendars._ID,
+            CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
+            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+            CalendarContract.Calendars.ACCOUNT_NAME,
+        )
+        val result = mutableListOf<DeviceCalendar>()
+        try {
+            context.contentResolver.query(
+                CalendarContract.Calendars.CONTENT_URI,
+                projection,
+                "${CalendarContract.Calendars.VISIBLE} = 1",
+                null,
+                "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} DESC, ${CalendarContract.Calendars._ID} ASC",
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val row = CalendarLogic.CalendarRow(cursor.getLong(0), cursor.getInt(1))
+                    if (!CalendarLogic.isWritable(row)) continue
+                    result.add(
+                        DeviceCalendar(
+                            id = row.id,
+                            name = cursor.getString(2) ?: "",
+                            account = cursor.getString(3) ?: "",
+                        ),
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            return emptyList()
+        }
+        return result
     }
 
     /**
      * Updates the task's event in place when it already exists, otherwise
-     * inserts one. A task without a time becomes an all-day event. The device
-     * reminder is only written when [withReminder] is true, because tolist
-     * already notifies on its own. Returns the event id, or 0 when nothing
-     * could be written.
+     * inserts one into [preferredCalendarId] (or the first writable calendar
+     * when that one is gone or read-only). A task without a time becomes an
+     * all-day event. The device reminder is only written when [withReminder]
+     * is true, because tolist already notifies on its own. Returns the event
+     * id, or 0 when nothing could be written.
      */
-    fun upsert(context: Context, task: TaskEntity, withReminder: Boolean = false): Long {
+    fun upsert(
+        context: Context,
+        task: TaskEntity,
+        withReminder: Boolean = false,
+        preferredCalendarId: Long = 0L,
+    ): Long {
         val resolver = context.contentResolver
         val window = CalendarLogic.eventWindow(
             task.dateEpochDay,
@@ -81,7 +129,7 @@ object CalendarSync {
             }
         }
         if (eventId <= 0L) {
-            val calendarId = firstCalendarId(context)
+            val calendarId = CalendarLogic.chooseCalendarId(preferredCalendarId, calendarRows(context))
             if (calendarId <= 0L) return 0L
             values.put(CalendarContract.Events.CALENDAR_ID, calendarId)
             val uri = try {
