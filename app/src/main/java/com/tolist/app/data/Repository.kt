@@ -29,7 +29,7 @@ class ToListRepository(context: Context) : TodayDataSource, EditorDataSource {
     val appScope: CoroutineScope get() = core.appScope
 
     override val settings: Flow<AppSettings> get() = core.prefs.settings
-    override val tasks: Flow<List<TaskEntity>> get() = taskRepo.tasks
+    val tasks: Flow<List<TaskEntity>> get() = taskRepo.tasks
     override val categories: Flow<List<CategoryEntity>> get() = taskRepo.categories
     val habits: Flow<List<HabitEntity>> get() = habitRepo.habits
     val habitLogs: Flow<List<HabitLogEntity>> get() = habitRepo.habitLogs
@@ -49,9 +49,26 @@ class ToListRepository(context: Context) : TodayDataSource, EditorDataSource {
     fun tasksByDate(day: Long): Flow<List<TaskEntity>> = taskRepo.tasksByDate(day)
     fun upcoming(fromDay: Long): Flow<List<TaskEntity>> = taskRepo.upcoming(fromDay)
     fun completedTasks(): Flow<List<TaskEntity>> = taskRepo.completedTasks()
-    fun starredTasks(): Flow<List<TaskEntity>> = taskRepo.starredTasks()
-    fun tasksByCategory(categoryId: Long): Flow<List<TaskEntity>> = taskRepo.tasksByCategory(categoryId)
+    override fun starredTasks(): Flow<List<TaskEntity>> = taskRepo.starredTasks()
+    override fun tasksByCategory(categoryId: Long): Flow<List<TaskEntity>> = taskRepo.tasksByCategory(categoryId)
     fun searchTasks(query: String): Flow<List<TaskEntity>> = taskRepo.searchTasks(query)
+
+    // The Today screen's slices, each filtered by the database.
+
+    override fun tasksOnDay(day: Long, includeCompleted: Boolean): Flow<List<TaskEntity>> =
+        taskRepo.tasksOnDay(day, includeCompleted)
+
+    override fun overdueTasks(day: Long): Flow<List<TaskEntity>> = taskRepo.overdueTasks(day)
+
+    override fun upcomingTasks(day: Long): Flow<List<TaskEntity>> = taskRepo.upcomingTasks(day)
+
+    override fun completedTasksPage(limit: Int): Flow<List<TaskEntity>> = taskRepo.completedTasksPage(limit)
+
+    override fun matchingTasks(query: String): Flow<List<TaskEntity>> = taskRepo.matchingTasks(query)
+
+    override fun openCountUpTo(day: Long): Flow<Int> = taskRepo.openCountUpTo(day)
+
+    override fun completedCountOn(day: Long): Flow<Int> = taskRepo.completedCountOn(day)
     fun taskById(id: Long): Flow<TaskEntity?> = taskRepo.taskById(id)
     override fun subtasksOf(taskId: Long): Flow<List<SubTaskEntity>> = taskRepo.subtasksOf(taskId)
     fun noteById(id: Long): Flow<NoteEntity?> = noteRepo.noteById(id)

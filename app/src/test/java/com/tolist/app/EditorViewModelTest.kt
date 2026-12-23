@@ -9,6 +9,7 @@ import com.tolist.app.data.TaskCompletionEntity
 import com.tolist.app.data.TaskEntity
 import com.tolist.app.domain.ParsedTask
 import com.tolist.app.ui.AttachmentError
+import com.tolist.app.ui.EditorDraft
 import com.tolist.app.ui.EditorEffect
 import com.tolist.app.ui.EditorError
 import com.tolist.app.ui.EditorViewModel
@@ -21,12 +22,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -68,13 +72,23 @@ class EditorViewModelTest {
         updatedAtEpochMs = updatedAt,
     )
 
-    private fun TestScope.viewModel(fake: FakeEditorDataSource = FakeEditorDataSource()): EditorViewModel =
+    private fun TestScope.viewModel(
+        fake: FakeEditorDataSource = FakeEditorDataSource(),
+        handle: SavedStateHandle = SavedStateHandle(),
+    ): EditorViewModel =
         EditorViewModel(
             repo = fake,
-            savedStateHandle = SavedStateHandle(),
+            savedStateHandle = handle,
             now = { now },
             today = { day },
         )
+
+    /** What the framework keeps of a SavedStateHandle when the process dies. */
+    private fun SavedStateHandle.afterProcessDeath(): SavedStateHandle {
+        val restored = SavedStateHandle()
+        keys().forEach { key -> restored[key] = get<Any>(key) }
+        return restored
+    }
 
     @Test
     fun newTaskStartsCleanAndTheDirtyFlagFollowsEdits() = runTest {
@@ -457,6 +471,129 @@ class EditorViewModelTest {
 
         assertEquals(7L, completed?.id)
         assertEquals(EditorEffect.CLOSE, viewModel.effects.first())
+    }
+
+    // The draft kept in the saved state across a process death.
+
+    @Test
+    fun draftFieldsComeBackAfterProcessDeath() = runTest {
+        val handle = SavedStateHandle()
+        val first = viewModel(handle = handle)
+        first.open(0L)
+        first.setTitle("Buy milk")
+        first.setNotes("two liters")
+        first.setPriority(3)
+        first.toggleStar()
+        first.setDate(day.plusDays(1))
+        first.setTime(600)
+        first.setDeadline(day.plusDays(2))
+        first.setReminder(15)
+        first.setRepeatType("WEEKLY")
+        first.setRepeatInterval(2)
+        first.setNewSubText("Bread")
+        first.addSubtask()
+        first.beginAttachmentCopy()
+        first.attachmentCopied("/files/a.m4a", "audio")
+        advanceUntilIdle()
+
+        val second = viewModel(handle = handle.afterProcessDeath())
+        second.open(0L)
+        val state = second.uiState.value
+
+        assertEquals("Buy milk", state.title)
+        assertEquals("two liters", state.notes)
+        assertEquals(3, state.priority)
+        assertTrue(state.starred)
+        assertEquals(day.plusDays(1), state.date)
+        assertTrue(state.hasTime)
+        assertEquals(600, state.timeMinutes)
+        assertTrue(state.hasDeadline)
+        assertEquals(day.plusDays(2), state.deadline)
+        assertEquals(15, state.reminder)
+        assertEquals("WEEKLY", state.repeatType)
+        assertEquals(2, state.repeatInterval)
+        assertEquals(listOf("Bread" to false), state.subtasks.map { it.title to it.done })
+        assertEquals(listOf("/files/a.m4a" to "audio"), state.attachments.map { it.path to it.kind })
+        assertTrue(state.dirty)
+    }
+
+    @Test
+    fun draftOfAnotherTaskIsDropped() = runTest {
+        val fake = FakeEditorDataSource()
+        fake.tasks[7] = row(7, title = "Seven")
+        fake.tasks[8] = row(8, title = "Eight")
+        val handle = SavedStateHandle()
+        val first = viewModel(fake, handle)
+        first.open(7L)
+        first.setTitle("Edited seven")
+        advanceUntilIdle()
+        val restoredHandle = handle.afterProcessDeath()
+
+        val second = viewModel(fake, restoredHandle)
+        second.open(8L)
+
+        assertEquals("Eight", second.uiState.value.title)
+        assertNull(EditorDraft.readFrom(restoredHandle))
+    }
+
+    @Test
+    fun restoredDraftIsDirtyAgainstTheLoadedRow() = runTest {
+        val fake = FakeEditorDataSource()
+        fake.tasks[7] = row(7, title = "Report")
+        val handle = SavedStateHandle()
+        val first = viewModel(fake, handle)
+        first.open(7L)
+        first.setTitle("Edited")
+        advanceUntilIdle()
+
+        val other = FakeEditorDataSource()
+        other.tasks[7] = row(7, title = "Report")
+        val second = viewModel(other, handle.afterProcessDeath())
+        second.open(7L)
+
+        assertEquals("Edited", second.uiState.value.title)
+        assertTrue(second.uiState.value.dirty)
+    }
+
+    @Test
+    fun theDraftIsWrittenOnlyAfterTheDebounce() = runTest {
+        val handle = SavedStateHandle()
+        val viewModel = viewModel(handle = handle)
+        viewModel.open(0L)
+        viewModel.setTitle("Typed")
+
+        advanceTimeBy(299)
+        assertNull(EditorDraft.readFrom(handle))
+        advanceTimeBy(2)
+        assertEquals("Typed", EditorDraft.readFrom(handle)?.title)
+    }
+
+    @Test
+    fun draftIsClearedAfterASave() = runTest {
+        val handle = SavedStateHandle()
+        val viewModel = viewModel(handle = handle)
+        viewModel.open(0L)
+        viewModel.setTitle("Keep me")
+        advanceUntilIdle()
+        assertNotNull(EditorDraft.readFrom(handle))
+
+        viewModel.save()
+        advanceUntilIdle()
+        assertNull(EditorDraft.readFrom(handle))
+    }
+
+    @Test
+    fun draftIsClearedAfterADiscard() = runTest {
+        val handle = SavedStateHandle()
+        val viewModel = viewModel(handle = handle)
+        viewModel.open(0L)
+        viewModel.setTitle("Throw away")
+        advanceUntilIdle()
+
+        viewModel.requestBack()
+        viewModel.confirmDiscard()
+        advanceUntilIdle()
+        assertNull(EditorDraft.readFrom(handle))
     }
 }
 

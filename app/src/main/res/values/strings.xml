@@ -65,6 +65,7 @@
     <string name="add_word">Add</string>
     <string name="complete_word">Complete</string>
     <string name="clear_word">Clear</string>
+    <string name="load_more_word">Load more</string>
     <string name="remove_word">Remove</string>
     <string name="today_word">Today</string>
     <string name="tomorrow_word">Tomorrow</string>

@@ -2,6 +2,19 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.33.0
+
+Unsaved editor drafts survive a process death, and the Today screen asks the database for each list instead of filtering the whole task table.
+
+### Improvements
+
+- **Today lists from the database.** The Today screen no longer filters and sorts every task in memory: today, overdue, upcoming, completed, starred, category and search are each one query, and only the small result is sorted for the time or priority toggle.
+- **Completed paging.** The Completed segment loads 100 tasks at a time with a Load more button, so a long history is not loaded at once.
+
+### Bug fixes
+
+- **Editor draft lost after process death.** An unsaved edit in the task editor now comes back after Android kills the app in the background: the fields, subtasks and staged attachment paths are written to the saved state as they change and restored on reopen, then cleared by a save or a discard.
+
 ## v2.32.0
 
 The task editor's logic now lives in a ViewModel, with unit tests for it.

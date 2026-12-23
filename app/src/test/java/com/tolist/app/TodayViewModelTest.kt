@@ -7,6 +7,7 @@ import com.tolist.app.data.SubTaskEntity
 import com.tolist.app.data.TaskAttachmentEntity
 import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.TodayDataSource
+import com.tolist.app.ui.COMPLETED_PAGE_SIZE
 import com.tolist.app.ui.TodayFilter
 import com.tolist.app.ui.TodayViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -15,6 +16,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -273,10 +275,30 @@ class TodayViewModelTest {
         viewModel.moveToTomorrow(viewModel.uiState.value.tasks.first())
         assertEquals(listOf(1L to day.plusDays(1)), fake.movedTo)
     }
+
+    @Test
+    fun completedSegmentLoadsOnePageAtATime() = runTest {
+        val fake = FakeTodayDataSource()
+        fake.tasks.value = (1..250L).map { task(it, completed = true, completedAt = it) }
+        val viewModel = viewModel(fake)
+        viewModel.setFilter(TodayFilter.COMPLETED)
+
+        assertEquals(COMPLETED_PAGE_SIZE, viewModel.uiState.value.visibleTasks.size)
+        assertTrue(viewModel.uiState.value.completedHasMore)
+
+        viewModel.loadMoreCompleted()
+        assertEquals(2 * COMPLETED_PAGE_SIZE, viewModel.uiState.value.visibleTasks.size)
+        assertEquals(2 * COMPLETED_PAGE_SIZE, fake.completedLimit)
+        assertTrue(viewModel.uiState.value.completedHasMore)
+
+        viewModel.loadMoreCompleted()
+        assertEquals(250, viewModel.uiState.value.visibleTasks.size)
+        assertFalse(viewModel.uiState.value.completedHasMore)
+    }
 }
 
 private class FakeTodayDataSource : TodayDataSource {
-    override val tasks = MutableStateFlow<List<TaskEntity>>(emptyList())
+    val tasks = MutableStateFlow<List<TaskEntity>>(emptyList())
     override val categories = MutableStateFlow<List<CategoryEntity>>(emptyList())
     override val settings = MutableStateFlow(AppSettings())
 
@@ -286,6 +308,41 @@ private class FakeTodayDataSource : TodayDataSource {
     var restored: List<DeletedTask>? = null
     var discarded: List<DeletedTask>? = null
     var renumbered: List<Long>? = null
+    var completedLimit = 0
+
+    override fun tasksOnDay(day: Long, includeCompleted: Boolean): Flow<List<TaskEntity>> =
+        tasks.map { list -> list.filter { it.dateEpochDay == day && (includeCompleted || !it.completed) } }
+
+    override fun overdueTasks(day: Long): Flow<List<TaskEntity>> =
+        tasks.map { list -> list.filter { !it.completed && it.dateEpochDay < day } }
+
+    override fun upcomingTasks(day: Long): Flow<List<TaskEntity>> =
+        tasks.map { list -> list.filter { !it.completed && it.dateEpochDay > day }.sortedBy { it.dateEpochDay } }
+
+    override fun completedTasksPage(limit: Int): Flow<List<TaskEntity>> {
+        completedLimit = limit
+        return tasks.map { list ->
+            list.filter { it.completed }.sortedByDescending { it.completedAtEpochMs }.take(limit)
+        }
+    }
+
+    override fun starredTasks(): Flow<List<TaskEntity>> =
+        tasks.map { list -> list.filter { it.starred }.sortedBy { it.dateEpochDay } }
+
+    override fun tasksByCategory(categoryId: Long): Flow<List<TaskEntity>> =
+        tasks.map { list -> list.filter { it.categoryId == categoryId }.sortedBy { it.dateEpochDay } }
+
+    override fun matchingTasks(query: String): Flow<List<TaskEntity>> =
+        tasks.map { list ->
+            list.filter { it.title.contains(query, true) || it.notes.contains(query, true) }
+                .sortedBy { it.dateEpochDay }
+        }
+
+    override fun openCountUpTo(day: Long): Flow<Int> =
+        tasks.map { list -> list.count { !it.completed && it.dateEpochDay <= day } }
+
+    override fun completedCountOn(day: Long): Flow<Int> =
+        tasks.map { list -> list.count { it.completed && it.dateEpochDay == day } }
 
     override suspend fun setTodaySort(value: String) {
         settings.value = settings.value.copy(todaySort = value)
