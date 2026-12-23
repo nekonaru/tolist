@@ -121,6 +121,15 @@ class BackupRepository(private val core: RepositoryCore) {
         }
         root.put("taskCompletions", completionsJson)
 
+        val remindersJson = JSONArray()
+        db.taskReminderDao().observeAll().first().forEach { reminder ->
+            remindersJson.put(JSONObject().apply {
+                put("taskId", reminder.taskId)
+                put("minutesBefore", reminder.minutesBefore)
+            })
+        }
+        root.put("taskReminders", remindersJson)
+
         val attachmentsJson = JSONArray()
         db.attachmentDao().observeAll().first().forEach { attachment ->
             attachmentsJson.put(JSONObject().apply {
@@ -349,6 +358,7 @@ class BackupRepository(private val core: RepositoryCore) {
         val tasks: List<TaskEntity>,
         val subtasks: List<SubTaskEntity>,
         val taskCompletions: List<TaskCompletionEntity>,
+        val taskReminders: List<TaskReminderEntity>,
         val habitLogs: List<HabitLogEntity>,
         val notes: List<NoteEntity>,
         val focusSessions: List<FocusSessionEntity>,
@@ -543,6 +553,7 @@ class BackupRepository(private val core: RepositoryCore) {
             db.withTransaction {
                 db.subTaskDao().deleteAll()
                 db.taskCompletionDao().deleteAll()
+                db.taskReminderDao().deleteAll()
                 db.habitLogDao().deleteAll()
                 db.taskDao().deleteAll()
                 db.habitDao().deleteAll()
@@ -556,6 +567,7 @@ class BackupRepository(private val core: RepositoryCore) {
                 prepared.tasks.forEach { db.taskDao().insert(it) }
                 prepared.subtasks.forEach { db.subTaskDao().insert(it) }
                 prepared.taskCompletions.forEach { db.taskCompletionDao().insert(it) }
+                prepared.taskReminders.forEach { db.taskReminderDao().insert(it) }
                 prepared.attachments.forEach { db.attachmentDao().insert(it) }
                 prepared.habitLogs.forEach { db.habitLogDao().insert(it) }
                 prepared.notes.forEach { db.noteDao().insert(it) }
@@ -598,8 +610,8 @@ class BackupRepository(private val core: RepositoryCore) {
                 }
                 ReminderScheduler.cancelFocus(appContext)
                 NotifHelper.cancelAll(appContext)
-                db.taskDao().getOpenWithReminder().forEach { task ->
-                    ReminderScheduler.scheduleTask(appContext, task)
+                db.taskDao().getOpen().forEach { task ->
+                    core.rescheduleTask(task.id)
                 }
                 core.refreshWidgets()
                 core.tasksOnce().forEach { core.syncCalendarFor(it.id) }
@@ -613,7 +625,7 @@ class BackupRepository(private val core: RepositoryCore) {
                 movedFiles.forEach { it.delete() }
                 // Keep the reminders of the old data working.
                 oldTasks.filter { !it.completed }.forEach { task ->
-                    ReminderScheduler.scheduleTask(appContext, task)
+                    core.rescheduleTask(task.id)
                 }
             }
             ImportResult.INVALID
@@ -759,6 +771,33 @@ class BackupRepository(private val core: RepositoryCore) {
                 )
             }
 
+            // A task can hold several reminders. An older backup has no
+            // array, so its single reminder on the task becomes the first row.
+            val taskReminders = mutableListOf<TaskReminderEntity>()
+            val seenReminders = mutableSetOf<Pair<Long, Int>>()
+            if (root.has("taskReminders")) {
+                val remindersJson = root.optJSONArray("taskReminders") ?: JSONArray()
+                for (i in 0 until remindersJson.length()) {
+                    val item = remindersJson.getJSONObject(i)
+                    val taskId = item.getLong("taskId")
+                    val minutes = item.getInt("minutesBefore")
+                    if (taskId !in taskIds) throw IllegalArgumentException("reminder parent")
+                    if (minutes < 0 || !BackupValidation.isValidReminder(minutes)) {
+                        throw IllegalArgumentException("reminder minutes")
+                    }
+                    if (!seenReminders.add(taskId to minutes)) {
+                        throw IllegalArgumentException("duplicate reminder")
+                    }
+                    taskReminders.add(TaskReminderEntity(taskId = taskId, minutesBefore = minutes))
+                }
+            } else {
+                tasks.filter { it.reminderMinutesBefore >= 0 }.forEach { task ->
+                    taskReminders.add(
+                        TaskReminderEntity(taskId = task.id, minutesBefore = task.reminderMinutesBefore),
+                    )
+                }
+            }
+
             val habitLogs = mutableListOf<HabitLogEntity>()
             val seenLogs = mutableSetOf<Pair<Long, Long>>()
             val habitLogsJson = root.optJSONArray("habitLogs") ?: JSONArray()
@@ -899,6 +938,7 @@ class BackupRepository(private val core: RepositoryCore) {
                 tasks = tasks,
                 subtasks = subtasks,
                 taskCompletions = taskCompletions,
+                taskReminders = taskReminders,
                 habitLogs = habitLogs,
                 notes = notes,
                 focusSessions = focusSessions,

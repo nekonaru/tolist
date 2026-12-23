@@ -11,6 +11,7 @@ import com.tolist.app.data.SubTaskEntity
 import com.tolist.app.data.TaskAttachmentEntity
 import com.tolist.app.data.TaskCompletionEntity
 import com.tolist.app.data.TaskEntity
+import com.tolist.app.data.TaskReminderEntity
 import com.tolist.app.data.TemplateEntity
 import com.tolist.app.data.ToListDatabase
 import com.tolist.app.data.ToListRepository
@@ -96,6 +97,8 @@ class BackupRoundtripTest {
         db.taskCompletionDao().insert(
             TaskCompletionEntity(taskId = taskId, dateEpochDay = day, completedAtEpochMs = 4_000L),
         )
+        db.taskReminderDao().insert(TaskReminderEntity(taskId = taskId, minutesBefore = 30))
+        db.taskReminderDao().insert(TaskReminderEntity(taskId = taskId, minutesBefore = 10))
         db.attachmentDao().insert(
             TaskAttachmentEntity(taskId = taskId, path = attachmentFile.absolutePath, kind = "image", sortOrder = 0),
         )
@@ -114,6 +117,7 @@ class BackupRoundtripTest {
         db.subTaskDao().deleteAll()
         db.attachmentDao().deleteAll()
         db.taskCompletionDao().deleteAll()
+        db.taskReminderDao().deleteAll()
         db.habitLogDao().deleteAll()
         db.taskDao().deleteAll()
         db.habitDao().deleteAll()
@@ -142,6 +146,8 @@ class BackupRoundtripTest {
         val restoredCompletion = db.taskCompletionDao().getByTask(taskId).single()
         assertEquals(day, restoredCompletion.dateEpochDay)
         assertEquals(4_000L, restoredCompletion.completedAtEpochMs)
+
+        assertEquals(listOf(10, 30), db.taskReminderDao().getByTask(taskId).map { it.minutesBefore })
 
         val restoredCategory = db.categoryDao().getById(categoryId)
         assertNotNull(restoredCategory)
@@ -201,6 +207,40 @@ class BackupRoundtripTest {
         // The whole file is rejected before the database is touched.
         assertNull(db.taskDao().getById(1L))
         assertTrue(db.taskCompletionDao().observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun anOldBackupReminderLandsInTheTable() = runTest {
+        val db = repository.database()
+        val file = File(context.cacheDir, "old-reminder.json")
+        file.writeText(
+            """{"app":"tolist","version":1,"tasks":[{"id":1,"title":"Old","categoryId":0,""" +
+                """"priority":1,"dateEpochDay":20000,"timeMinutes":-1,"deadlineEpochDay":-1,""" +
+                """"reminderMinutesBefore":30,"repeatType":"NONE","repeatInterval":1,"repeatWeekdays":0}]}""",
+        )
+        val uri = Uri.parse("content://com.tolist.app.test/old-reminder")
+        shadowOf(context.contentResolver).registerInputStream(uri, file.inputStream())
+
+        assertTrue(repository.importBackup(uri))
+        assertEquals(listOf(30), db.taskReminderDao().getByTask(1L).map { it.minutesBefore })
+    }
+
+    @Test
+    fun importRejectsAReminderForAMissingTask() = runTest {
+        val db = repository.database()
+        val file = File(context.cacheDir, "orphan-reminder.json")
+        file.writeText(
+            """{"app":"tolist","version":1,"tasks":[{"id":1,"title":"Real","categoryId":0,""" +
+                """"priority":1,"dateEpochDay":20000,"timeMinutes":-1,"deadlineEpochDay":-1,""" +
+                """"reminderMinutesBefore":-1,"repeatType":"NONE","repeatInterval":1,"repeatWeekdays":0}],""" +
+                """"taskReminders":[{"taskId":99,"minutesBefore":10}]}""",
+        )
+        val uri = Uri.parse("content://com.tolist.app.test/orphan-reminder")
+        shadowOf(context.contentResolver).registerInputStream(uri, file.inputStream())
+
+        assertFalse(repository.importBackup(uri))
+        assertNull(db.taskDao().getById(1L))
+        assertTrue(db.taskReminderDao().getAll().isEmpty())
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.tolist.app.domain
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -77,4 +78,55 @@ object ReminderDedupe {
         if (triggerMs == Long.MAX_VALUE) return false
         return lastNotifiedMs < triggerMs
     }
+}
+
+/**
+ * The alarm slots of one task. Each reminder gets its own slot and request
+ * code, so one alarm never replaces another. Slot 0 keeps the request code the
+ * single reminder used before, so an alarm left by an older version is
+ * replaced instead of ringing twice.
+ */
+object ReminderSlots {
+    /** The most reminders one task keeps. The editor offers five. */
+    const val MAX: Int = 8
+
+    // A prime large enough that two slots of different tasks never share a
+    // code for realistic task ids.
+    private const val STRIDE: Int = 1_000_003
+
+    /** The request code of the single reminder used before multiple existed. */
+    fun legacyRequestCode(taskId: Long): Int = (taskId * 31 + 7).toInt()
+
+    /** The request code of one reminder slot of a task. */
+    fun requestCode(taskId: Long, slot: Int): Int = legacyRequestCode(taskId) + slot * STRIDE
+
+    /** Reminder offsets as stored: no negatives, no duplicates, lowest first, capped. */
+    fun normalized(reminders: List<Int>): List<Int> =
+        reminders.filter { it >= 0 }.distinct().sorted().take(MAX)
+}
+
+/**
+ * The snooze choices offered on a reminder: a short wait, an hour, or
+ * tomorrow morning. The configured snooze duration stays the default quick
+ * action, these are the presets next to it.
+ */
+object SnoozePresets {
+    enum class Preset { TEN_MINUTES, ONE_HOUR, TOMORROW_MORNING }
+
+    /** 09:00, the start of tomorrow's morning. */
+    const val MORNING_HOUR: Int = 9
+
+    /** When a preset snooze rings, from [now]. */
+    fun trigger(preset: Preset, now: LocalDateTime): LocalDateTime = when (preset) {
+        Preset.TEN_MINUTES -> now.plusMinutes(10)
+        Preset.ONE_HOUR -> now.plusHours(1)
+        Preset.TOMORROW_MORNING -> now.toLocalDate().plusDays(1).atTime(MORNING_HOUR, 0)
+    }
+
+    /** The same moment as epoch millis in [zoneId], for the alarm manager. */
+    fun triggerMs(preset: Preset, nowMs: Long, zoneId: ZoneId): Long =
+        trigger(preset, java.time.Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDateTime())
+            .atZone(zoneId)
+            .toInstant()
+            .toEpochMilli()
 }

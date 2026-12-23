@@ -1,6 +1,7 @@
 package com.tolist.app.reminder
 
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -19,7 +20,9 @@ import com.tolist.app.data.RepositoryProvider
 import com.tolist.app.data.TaskEntity
 import com.tolist.app.domain.ReminderAction
 import com.tolist.app.domain.ReminderDedupe
+import com.tolist.app.domain.ReminderSlots
 import com.tolist.app.domain.ReminderText
+import com.tolist.app.domain.SnoozePresets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -32,12 +35,16 @@ object ReminderIntents {
     const val ACTION_ALARM = "com.tolist.app.ALARM"
     const val ACTION_COMPLETE = "com.tolist.app.COMPLETE"
     const val ACTION_SNOOZE = "com.tolist.app.SNOOZE"
+    const val ACTION_SNOOZE_OPTIONS = "com.tolist.app.SNOOZE_OPTIONS"
     const val EXTRA_TASK_ID = "task_id"
     const val EXTRA_KIND = "kind"
     const val EXTRA_LABEL = "label"
 
     /** The occurrence date a notification action belongs to. */
     const val EXTRA_OCCURRENCE_DATE = "occurrence_date"
+
+    /** The snooze preset of an action, by [com.tolist.app.domain.SnoozePresets.Preset] name. */
+    const val EXTRA_SNOOZE_PRESET = "snooze_preset"
     const val KIND_TASK = "task"
     const val KIND_FOCUS = "focus"
 }
@@ -74,22 +81,25 @@ object ReminderScheduler {
         )
     }
 
-    fun taskRequestCode(taskId: Long): Int = (taskId * 31 + 7).toInt()
+    /** The request code of a task's first reminder, and of its snooze. */
+    fun taskRequestCode(taskId: Long): Int = ReminderSlots.legacyRequestCode(taskId)
 
     fun focusRequestCode(): Int = 900001
 
-    fun triggerMs(task: TaskEntity): Long {
+    /** The moment one reminder of a task fires, or Long.MAX_VALUE when it never does. */
+    fun triggerMs(dateEpochDay: Long, timeMinutes: Int, minutesBefore: Int): Long {
+        if (minutesBefore < 0) return Long.MAX_VALUE
         val minDay = LocalDate.of(1900, 1, 1).toEpochDay()
         val maxDay = LocalDate.of(2200, 12, 31).toEpochDay()
-        if (task.dateEpochDay !in minDay..maxDay) return Long.MAX_VALUE
-        val date = LocalDate.ofEpochDay(task.dateEpochDay)
-        val time = if (task.timeMinutes in 0..1439) {
-            LocalDateTime.of(date, java.time.LocalTime.of(task.timeMinutes / 60, task.timeMinutes % 60))
+        if (dateEpochDay !in minDay..maxDay) return Long.MAX_VALUE
+        val date = LocalDate.ofEpochDay(dateEpochDay)
+        val time = if (timeMinutes in 0..1439) {
+            LocalDateTime.of(date, java.time.LocalTime.of(timeMinutes / 60, timeMinutes % 60))
         } else {
             LocalDateTime.of(date, java.time.LocalTime.of(9, 0))
         }
         return time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() -
-            task.reminderMinutesBefore.toLong() * 60_000L
+            minutesBefore.toLong() * 60_000L
     }
 
     private fun snoozePrefs(context: Context) =
@@ -106,21 +116,41 @@ object ReminderScheduler {
         snoozePrefs(context).edit().remove(taskId.toString()).apply()
     }
 
-    fun scheduleTask(context: Context, task: TaskEntity) {
-        if (task.completed || task.reminderMinutesBefore < 0) {
-            cancelTask(context, task.id)
-            return
+    /**
+     * Schedules one alarm per reminder of [task], each in its own slot. Stale
+     * slots are cancelled first, so a removed reminder never rings.
+     */
+    fun scheduleTask(context: Context, task: TaskEntity, reminders: List<Int>) {
+        cancelTaskAlarms(context, task.id)
+        if (task.completed) return
+        val slots = ReminderSlots.normalized(reminders)
+        if (slots.isEmpty()) return
+        val now = System.currentTimeMillis()
+        slots.forEachIndexed { slot, minutes ->
+            val triggerMs = triggerMs(task.dateEpochDay, task.timeMinutes, minutes)
+            if (triggerMs <= now) return@forEachIndexed
+            scheduleAt(
+                context = context,
+                requestCode = ReminderSlots.requestCode(task.id, slot),
+                triggerMs = triggerMs,
+                taskId = task.id,
+                kind = ReminderIntents.KIND_TASK,
+            )
         }
-        val triggerMs = triggerMs(task)
-        if (triggerMs <= System.currentTimeMillis()) {
-            cancelTask(context, task.id)
-            return
-        }
+    }
+
+    /**
+     * Replaces every reminder alarm of a task with one snooze alarm, so no
+     * other reminder rings while it waits.
+     */
+    fun scheduleSnooze(context: Context, taskId: Long, triggerMs: Long) {
+        cancelTaskAlarms(context, taskId)
+        saveSnooze(context, taskId, triggerMs)
         scheduleAt(
             context = context,
-            requestCode = taskRequestCode(task.id),
+            requestCode = taskRequestCode(taskId),
             triggerMs = triggerMs,
-            taskId = task.id,
+            taskId = taskId,
             kind = ReminderIntents.KIND_TASK,
         )
     }
@@ -167,9 +197,18 @@ object ReminderScheduler {
         )
     }
 
-    fun cancelTask(context: Context, taskId: Long) {
+    /** Cancels every reminder alarm of a task, leaving its snooze marker. */
+    fun cancelTaskAlarms(context: Context, taskId: Long) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        alarmManager.cancel(alarmPendingIntent(context, taskRequestCode(taskId), taskId, ReminderIntents.KIND_TASK))
+        for (slot in 0 until ReminderSlots.MAX) {
+            alarmManager.cancel(
+                alarmPendingIntent(context, ReminderSlots.requestCode(taskId, slot), taskId, ReminderIntents.KIND_TASK),
+            )
+        }
+    }
+
+    fun cancelTask(context: Context, taskId: Long) {
+        cancelTaskAlarms(context, taskId)
         clearSnooze(context, taskId)
     }
 
@@ -281,6 +320,58 @@ object NotifHelper {
 
     fun taskNotificationId(taskId: Long): Int = (taskId * 10 + 3).toInt()
 
+    private fun openPending(context: Context, taskId: Long): PendingIntent {
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(ReminderIntents.EXTRA_TASK_ID, taskId)
+        }
+        return PendingIntent.getActivity(
+            context,
+            taskNotificationId(taskId),
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /**
+     * The pending intent of one snooze choice. A null [preset] is the quick
+     * action, which uses the snooze duration from settings.
+     */
+    private fun snoozePending(
+        context: Context,
+        task: TaskEntity,
+        preset: SnoozePresets.Preset?,
+        requestCode: Int,
+    ): PendingIntent {
+        val intent = Intent(context, NotificationActionReceiver::class.java).apply {
+            action = ReminderIntents.ACTION_SNOOZE
+            putExtra(ReminderIntents.EXTRA_TASK_ID, task.id)
+            putExtra(ReminderIntents.EXTRA_OCCURRENCE_DATE, task.dateEpochDay)
+            if (preset != null) putExtra(ReminderIntents.EXTRA_SNOOZE_PRESET, preset.name)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun taskBody(context: Context, task: TaskEntity): String {
+        // A real date in the app language, not the ISO form.
+        val dateText = ReminderText.dateText(task.dateEpochDay, LanguagePrefs.locale(context))
+        return listOfNotNull(task.notes.ifBlank { null }, dateText).joinToString(" - ")
+    }
+
+    private fun notifyTask(context: Context, taskId: Long, notification: Notification) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        try {
+            manager.notify(taskNotificationId(taskId), notification)
+        } catch (e: SecurityException) {
+            // Posting without permission fails silently in the notification manager on newer Android.
+        }
+    }
+
     fun showTaskNotification(
         context: Context,
         task: TaskEntity,
@@ -289,16 +380,7 @@ object NotifHelper {
         pinSet: Boolean = false,
     ) {
         ensureChannels(context, soundUris.first, soundUris.second)
-        val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(ReminderIntents.EXTRA_TASK_ID, task.id)
-        }
-        val openPending = PendingIntent.getActivity(
-            context,
-            taskNotificationId(task.id),
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val base = taskNotificationId(task.id)
         val completeIntent = Intent(context, NotificationActionReceiver::class.java).apply {
             action = ReminderIntents.ACTION_COMPLETE
             putExtra(ReminderIntents.EXTRA_TASK_ID, task.id)
@@ -308,28 +390,21 @@ object NotifHelper {
         }
         val completePending = PendingIntent.getBroadcast(
             context,
-            taskNotificationId(task.id) + 1,
+            base + 1,
             completeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val snoozeIntent = Intent(context, NotificationActionReceiver::class.java).apply {
-            action = ReminderIntents.ACTION_SNOOZE
+        val optionsIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+            action = ReminderIntents.ACTION_SNOOZE_OPTIONS
             putExtra(ReminderIntents.EXTRA_TASK_ID, task.id)
             putExtra(ReminderIntents.EXTRA_OCCURRENCE_DATE, task.dateEpochDay)
-            putExtra("snooze_minutes", snoozeMinutes)
         }
-        val snoozePending = PendingIntent.getBroadcast(
+        val optionsPending = PendingIntent.getBroadcast(
             context,
-            taskNotificationId(task.id) + 2,
-            snoozeIntent,
+            base + 3,
+            optionsIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        // A real date in the app language, not the ISO form.
-        val dateText = ReminderText.dateText(task.dateEpochDay, LanguagePrefs.locale(context))
-        val body = listOfNotNull(
-            task.notes.ifBlank { null },
-            dateText,
-        ).joinToString(" - ")
         // With a PIN set, Done is a real change to the data, so on Android 12+
         // the system requires the device to be unlocked before it runs.
         val completeAction = NotificationCompat.Action.Builder(
@@ -339,6 +414,7 @@ object NotifHelper {
         )
             .setAuthenticationRequired(pinSet && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             .build()
+        val body = taskBody(context, task)
         val notification = NotificationCompat.Builder(context, reminderChannelId(soundUris.first))
             .setSmallIcon(R.drawable.ic_stat_tolist)
             .setContentTitle(task.title)
@@ -349,17 +425,54 @@ object NotifHelper {
             .setVisibility(
                 if (pinSet) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PRIVATE,
             )
-            .setContentIntent(openPending)
+            .setContentIntent(openPending(context, task.id))
             .addAction(completeAction)
-            .addAction(0, context.getString(R.string.notif_snooze), snoozePending)
+            // The quick action keeps the configured duration, and the preset
+            // choices sit one tap away because a notification shows three
+            // actions at most.
+            .addAction(
+                0,
+                context.getString(R.string.notif_snooze_minutes, snoozeMinutes),
+                snoozePending(context, task, null, base + 2),
+            )
+            .addAction(0, context.getString(R.string.notif_snooze_more), optionsPending)
             .setAutoCancel(true)
             .build()
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        try {
-            manager.notify(taskNotificationId(task.id), notification)
-        } catch (e: SecurityException) {
-            // Posting without permission fails silently in the notification manager on newer Android.
+        notifyTask(context, task.id, notification)
+    }
+
+    /**
+     * Replaces a reminder notification with its snooze presets: ten minutes,
+     * one hour, or tomorrow at 09:00.
+     */
+    fun showSnoozeOptions(
+        context: Context,
+        task: TaskEntity,
+        soundUris: Pair<String, String>,
+        pinSet: Boolean = false,
+    ) {
+        ensureChannels(context, soundUris.first, soundUris.second)
+        val base = taskNotificationId(task.id)
+        val choices = listOf(
+            SnoozePresets.Preset.TEN_MINUTES to R.string.snooze_ten_minutes,
+            SnoozePresets.Preset.ONE_HOUR to R.string.snooze_one_hour,
+            SnoozePresets.Preset.TOMORROW_MORNING to R.string.snooze_tomorrow_morning,
+        )
+        val builder = NotificationCompat.Builder(context, reminderChannelId(soundUris.first))
+            .setSmallIcon(R.drawable.ic_stat_tolist)
+            .setContentTitle(task.title)
+            .setContentText(context.getString(R.string.snooze_choose))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(
+                if (pinSet) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PRIVATE,
+            )
+            .setContentIntent(openPending(context, task.id))
+            .setAutoCancel(true)
+        choices.forEachIndexed { index, (preset, label) ->
+            builder.addAction(0, context.getString(label), snoozePending(context, task, preset, base + 4 + index))
         }
+        notifyTask(context, task.id, builder.build())
     }
 
     fun showFocusFinished(context: Context, label: String, soundUris: Pair<String, String>, pinSet: Boolean = false) {
@@ -490,20 +603,34 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         repo.setTaskCompleted(task, true)
                         NotifHelper.cancelTaskNotification(ui, taskId)
                     }
-                    ReminderIntents.ACTION_SNOOZE -> {
+                    ReminderIntents.ACTION_SNOOZE_OPTIONS -> {
                         if (!task.completed) {
                             val currentSettings = repo.prefs.current()
-                            val minutes = currentSettings.snoozeMinutes.coerceAtLeast(1)
-                            NotifHelper.cancelTaskNotification(ui, taskId)
-                            val triggerMs = System.currentTimeMillis() + minutes.toLong() * 60_000L
-                            ReminderScheduler.saveSnooze(context, taskId, triggerMs)
-                            ReminderScheduler.scheduleAt(
-                                context = context,
-                                requestCode = ReminderScheduler.taskRequestCode(taskId),
-                                triggerMs = triggerMs,
-                                taskId = taskId,
-                                kind = ReminderIntents.KIND_TASK,
+                            NotifHelper.showSnoozeOptions(
+                                ui,
+                                task,
+                                currentSettings.alarmSoundUri to currentSettings.notificationSoundUri,
+                                currentSettings.pinHash.isNotBlank(),
                             )
+                        } else {
+                            NotifHelper.cancelTaskNotification(ui, taskId)
+                        }
+                    }
+                    ReminderIntents.ACTION_SNOOZE -> {
+                        if (!task.completed) {
+                            val preset = intent.getStringExtra(ReminderIntents.EXTRA_SNOOZE_PRESET)
+                                ?.let { name -> SnoozePresets.Preset.entries.firstOrNull { it.name == name } }
+                            val now = System.currentTimeMillis()
+                            val triggerMs = if (preset != null) {
+                                SnoozePresets.triggerMs(preset, now, ZoneId.systemDefault())
+                            } else {
+                                val minutes = repo.prefs.current().snoozeMinutes.coerceAtLeast(1)
+                                now + minutes.toLong() * 60_000L
+                            }
+                            NotifHelper.cancelTaskNotification(ui, taskId)
+                            // The snooze replaces every reminder alarm of the
+                            // task, so nothing else rings while it waits.
+                            ReminderScheduler.scheduleSnooze(context, taskId, triggerMs)
                         } else {
                             NotifHelper.cancelTaskNotification(ui, taskId)
                         }
@@ -544,19 +671,22 @@ class BootReceiver : BroadcastReceiver() {
                 val settings = repo.prefs.current()
                 val sounds = settings.alarmSoundUri to settings.notificationSoundUri
                 val tasks = repo.tasks.first()
+                val remindersByTask = repo.remindersByTask()
                 val now = System.currentTimeMillis()
-                tasks.filter { !it.completed && it.reminderMinutesBefore >= 0 }.forEach { task ->
+                tasks.filter { !it.completed && remindersByTask[it.id]?.isNotEmpty() == true }.forEach { task ->
+                    val reminders = remindersByTask[task.id].orEmpty()
                     val snoozedAt = ReminderScheduler.snoozeTrigger(context, task.id)
-                    val trigger = ReminderScheduler.triggerMs(task)
+                    val triggers = reminders
+                        .map { ReminderScheduler.triggerMs(task.dateEpochDay, task.timeMinutes, it) }
+                        .filter { it != Long.MAX_VALUE }
+                    // The latest reminder that already passed decides whether
+                    // one is worth delivering late.
+                    val trigger = triggers.filter { it <= now }.maxOrNull()
+                        ?: triggers.minOrNull()
+                        ?: Long.MAX_VALUE
                     val lastNotified = NotifiedStore.last(context, task.id)
                     when {
-                        snoozedAt > now -> ReminderScheduler.scheduleAt(
-                            context = context,
-                            requestCode = ReminderScheduler.taskRequestCode(task.id),
-                            triggerMs = snoozedAt,
-                            taskId = task.id,
-                            kind = ReminderIntents.KIND_TASK,
-                        )
+                        snoozedAt > now -> ReminderScheduler.scheduleSnooze(context, task.id, snoozedAt)
                         repostMissed && ReminderDedupe.isMissed(trigger, now) -> {
                             if (ReminderDedupe.shouldPost(trigger, lastNotified)) {
                                 NotifHelper.showTaskNotification(
@@ -568,8 +698,10 @@ class BootReceiver : BroadcastReceiver() {
                                 )
                                 NotifiedStore.record(context, task.id, now)
                             }
+                            // The remaining reminders of the task still ring.
+                            ReminderScheduler.scheduleTask(context, task, reminders)
                         }
-                        else -> ReminderScheduler.scheduleTask(context, task)
+                        else -> ReminderScheduler.scheduleTask(context, task, reminders)
                     }
                 }
                 NotifiedStore.prune(context, tasks.map { it.id }.toSet())

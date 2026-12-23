@@ -122,7 +122,7 @@ class EditorViewModelTest {
         assertEquals(day.plusDays(1), state.date)
         assertTrue(state.hasTime)
         assertEquals(540, state.timeMinutes)
-        assertEquals(10, state.reminder)
+        assertEquals(listOf(10), state.reminders)
         assertEquals(2, state.priority)
         assertEquals("DAILY", state.repeatType)
         assertEquals(3, state.repeatWeekdays)
@@ -182,11 +182,30 @@ class EditorViewModelTest {
         viewModel.setTitle("Report")
         viewModel.setDate(day.minusDays(1))
         viewModel.setTime(10 * 60)
-        viewModel.setReminder(0)
+        viewModel.toggleReminder(0)
         viewModel.save()
 
         assertEquals(EditorError.REMINDER_PAST, viewModel.uiState.value.error)
         assertTrue(fake.savedTasks.isEmpty())
+    }
+
+    @Test
+    fun remindersAreToggledAsAListAndSavedTogether() = runTest {
+        val fake = FakeEditorDataSource()
+        fake.tasks[7] = row(7)
+        fake.reminderRows[7] = listOf(10)
+        val viewModel = viewModel(fake)
+        viewModel.open(7L)
+        assertEquals(listOf(10), viewModel.uiState.value.reminders)
+
+        // A chip adds its reminder, and tapping it again removes it.
+        viewModel.toggleReminder(30)
+        assertEquals(listOf(10, 30), viewModel.uiState.value.reminders)
+        viewModel.toggleReminder(10)
+        assertEquals(listOf(30), viewModel.uiState.value.reminders)
+
+        viewModel.save()
+        assertEquals(listOf(30), fake.savedReminders.single())
     }
 
     @Test
@@ -487,7 +506,7 @@ class EditorViewModelTest {
         first.setDate(day.plusDays(1))
         first.setTime(600)
         first.setDeadline(day.plusDays(2))
-        first.setReminder(15)
+        first.toggleReminder(15)
         first.setRepeatType("WEEKLY")
         first.setRepeatInterval(2)
         first.setNewSubText("Bread")
@@ -509,7 +528,7 @@ class EditorViewModelTest {
         assertEquals(600, state.timeMinutes)
         assertTrue(state.hasDeadline)
         assertEquals(day.plusDays(2), state.deadline)
-        assertEquals(15, state.reminder)
+        assertEquals(listOf(15), state.reminders)
         assertEquals("WEEKLY", state.repeatType)
         assertEquals(2, state.repeatInterval)
         assertEquals(listOf("Bread" to false), state.subtasks.map { it.title to it.done })
@@ -601,14 +620,17 @@ private class FakeEditorDataSource : EditorDataSource {
     override val categories = MutableStateFlow<List<CategoryEntity>>(emptyList())
     val completions = MutableStateFlow<List<TaskCompletionEntity>>(emptyList())
     val tasks = mutableMapOf<Long, TaskEntity>()
+    val reminderRows = mutableMapOf<Long, List<Int>>()
     var subRows: List<SubTaskEntity> = emptyList()
     var attachmentRows: List<TaskAttachmentEntity> = emptyList()
 
     val savedTasks = mutableListOf<TaskEntity>()
     val savedSubtasks = mutableListOf<List<SubTaskEntity>>()
     val savedAttachments = mutableListOf<List<Pair<String, String>>>()
+    val savedReminders = mutableListOf<List<Int>>()
     val duplicatedTasks = mutableListOf<TaskEntity>()
     val duplicatedSubtasks = mutableListOf<List<SubTaskEntity>>()
+    val duplicatedReminders = mutableListOf<List<Int>>()
     val deletedTasks = mutableListOf<TaskEntity>()
     var saveCalls = 0
     var saveGate: CompletableDeferred<Unit>? = null
@@ -621,16 +643,20 @@ private class FakeEditorDataSource : EditorDataSource {
 
     override suspend fun attachments(taskId: Long): List<TaskAttachmentEntity> = attachmentRows
 
+    override suspend fun reminders(taskId: Long): List<Int> = reminderRows[taskId].orEmpty()
+
     override suspend fun saveTask(
         task: TaskEntity,
         subtasks: List<SubTaskEntity>,
         attachments: List<Pair<String, String>>,
+        reminders: List<Int>,
     ): Long {
         saveCalls++
         saveGate?.await()
         savedTasks += task
         savedSubtasks += subtasks
         savedAttachments += attachments
+        savedReminders += reminders
         return 1L
     }
 
@@ -638,9 +664,11 @@ private class FakeEditorDataSource : EditorDataSource {
         task: TaskEntity,
         subtasks: List<SubTaskEntity>,
         attachments: List<Pair<String, String>>,
+        reminders: List<Int>,
     ): Long {
         duplicatedTasks += task
         duplicatedSubtasks += subtasks
+        duplicatedReminders += reminders
         return 1L
     }
 

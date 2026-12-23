@@ -140,9 +140,17 @@ class RepositoryCore(context: Context) {
             ReminderScheduler.cancelTask(appContext, task.id)
             NotifHelper.cancelTaskNotification(appContext, task.id)
         } else {
-            ReminderScheduler.scheduleTask(appContext, task)
+            ReminderScheduler.scheduleTask(appContext, task, remindersOf(task.id))
         }
     }
+
+    /** The reminder offsets of one task, in slot order. */
+    suspend fun remindersOf(taskId: Long): List<Int> =
+        db.taskReminderDao().getByTask(taskId).map { it.minutesBefore }
+
+    /** Every task's reminder offsets, keyed by task, for the boot reschedule. */
+    suspend fun remindersByTask(): Map<Long, List<Int>> =
+        db.taskReminderDao().getAll().groupBy({ it.taskId }, { it.minutesBefore })
 
     suspend fun initSeed() {
         if (flags.getBoolean("seeded_v1", false)) return

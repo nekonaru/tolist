@@ -128,6 +128,7 @@ fun reminderLabel(reminderMinutesBefore: Int): String {
     return when (reminderMinutesBefore) {
         -1 -> stringResource(R.string.rem_none)
         0 -> stringResource(R.string.rem_at_time)
+        60 -> stringResource(R.string.rem_one_hour)
         1440 -> stringResource(R.string.rem_one_day)
         else -> stringResource(R.string.rem_minutes, reminderMinutesBefore)
     }

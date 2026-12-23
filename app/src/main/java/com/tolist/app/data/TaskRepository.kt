@@ -3,6 +3,7 @@ package com.tolist.app.data
 import androidx.room.withTransaction
 import com.tolist.app.domain.AttachmentCleanup
 import com.tolist.app.domain.AttachmentFiles
+import com.tolist.app.domain.ReminderSlots
 import com.tolist.app.domain.RepeatLogic
 import com.tolist.app.domain.TrashLogic
 import com.tolist.app.reminder.NotifHelper
@@ -155,9 +156,15 @@ class TaskRepository(private val core: RepositoryCore) {
         task: TaskEntity,
         subtasks: List<SubTaskEntity>,
         attachments: List<Pair<String, String>>,
+        reminders: List<Int>,
     ): Long {
         val now = System.currentTimeMillis()
+        // The reminder table is the source of truth. The task column keeps the
+        // earliest offset for older readers: the calendar alert and the meta
+        // chip on a task row.
+        val cleanReminders = ReminderSlots.normalized(reminders)
         val stamped = task.copy(
+            reminderMinutesBefore = cleanReminders.maxOrNull() ?: -1,
             createdAtEpochMs = if (task.id == 0L) now else task.createdAtEpochMs.takeIf { it != 0L } ?: now,
             updatedAtEpochMs = now,
         )
@@ -179,6 +186,10 @@ class TaskRepository(private val core: RepositoryCore) {
                     TaskAttachmentEntity(taskId = newId, path = path, kind = kind, sortOrder = index),
                 )
             }
+            db.taskReminderDao().deleteByTask(newId)
+            cleanReminders.forEach { minutes ->
+                db.taskReminderDao().insert(TaskReminderEntity(taskId = newId, minutesBefore = minutes))
+            }
             newId
         }
         val keptPaths = attachments.map { it.first }.toSet()
@@ -198,8 +209,13 @@ class TaskRepository(private val core: RepositoryCore) {
             task,
             db.subTaskDao().getByTask(task.id),
             db.attachmentDao().getByTask(task.id).map { it.path to it.kind },
+            reminders(task.id),
         )
     }
+
+    /** The reminder offsets of one task, in slot order. */
+    suspend fun reminders(taskId: Long): List<Int> =
+        db.taskReminderDao().getByTask(taskId).map { it.minutesBefore }
 
     /**
      * Saves [task] as a new task and copies its attachment files to fresh
@@ -210,6 +226,7 @@ class TaskRepository(private val core: RepositoryCore) {
         task: TaskEntity,
         subtasks: List<SubTaskEntity>,
         attachments: List<Pair<String, String>>,
+        reminders: List<Int>,
     ): Long = withContext(Dispatchers.IO) {
         val attachmentDir = File(core.appContext.filesDir, "attachments").apply { mkdirs() }
         val taken = attachmentDir.listFiles()?.map { it.name }?.toSet() ?: emptySet()
@@ -230,7 +247,7 @@ class TaskRepository(private val core: RepositoryCore) {
                 }
             }
         }
-        saveTask(task.copy(id = 0), subtasks, copied)
+        saveTask(task.copy(id = 0), subtasks, copied, reminders)
     }
 
     /**
@@ -571,6 +588,6 @@ class TaskRepository(private val core: RepositoryCore) {
         )
         val subs = template.subtaskTitles.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
             .map { SubTaskEntity(taskId = 0, title = it) }
-        return saveTask(task, subs, emptyList())
+        return saveTask(task, subs, emptyList(), listOf(template.reminderMinutesBefore))
     }
 }

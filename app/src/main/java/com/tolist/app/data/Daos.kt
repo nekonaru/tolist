@@ -124,9 +124,6 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND calendarEventId > 0")
     suspend fun getWithCalendarEvent(): List<TaskEntity>
 
-    @Query("SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND completed = 0 AND reminderMinutesBefore >= 0")
-    suspend fun getOpenWithReminder(): List<TaskEntity>
-
     @Query("SELECT COUNT(*) FROM tasks WHERE deletedAtEpochMs = 0 AND completed = 0 AND dateEpochDay <= :day")
     fun observeOpenCountUpTo(day: Long): Flow<Int>
 
@@ -277,6 +274,27 @@ interface TaskCompletionDao {
     suspend fun deleteByTask(taskId: Long)
 
     @Query("DELETE FROM task_completions")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface TaskReminderDao {
+    @Query("SELECT * FROM task_reminders ORDER BY taskId ASC, minutesBefore ASC")
+    fun observeAll(): Flow<List<TaskReminderEntity>>
+
+    @Query("SELECT * FROM task_reminders ORDER BY taskId ASC, minutesBefore ASC")
+    suspend fun getAll(): List<TaskReminderEntity>
+
+    @Query("SELECT * FROM task_reminders WHERE taskId = :taskId ORDER BY minutesBefore ASC")
+    suspend fun getByTask(taskId: Long): List<TaskReminderEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(reminder: TaskReminderEntity): Long
+
+    @Query("DELETE FROM task_reminders WHERE taskId = :taskId")
+    suspend fun deleteByTask(taskId: Long)
+
+    @Query("DELETE FROM task_reminders")
     suspend fun deleteAll()
 }
 

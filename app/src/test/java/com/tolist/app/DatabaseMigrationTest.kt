@@ -232,7 +232,47 @@ class DatabaseMigrationTest {
     }
 
     @Test
-    fun migrate1To5ThroughAllMigrations() {
+    fun migrate5To6MovesTheSingleReminderIntoTheTable() {
+        helper.createDatabase(databaseName, 5).apply {
+            fun insertTask(id: Long, reminder: Int) {
+                execSQL(
+                    "INSERT INTO tasks (id, title, notes, categoryId, priority, starred, dateEpochDay, " +
+                        "timeMinutes, deadlineEpochDay, reminderMinutesBefore, repeatType, repeatInterval, " +
+                        "repeatWeekdays, repeatAnchorDay, attachmentPath, attachmentKind, calendarEventId, " +
+                        "completed, completedAtEpochMs, createdAtEpochMs, updatedAtEpochMs, sortOrder, deletedAtEpochMs) VALUES " +
+                        "($id, 'Task $id', '', 0, 1, 0, 20000, 540, -1, $reminder, 'NONE', 1, 0, 0, '', '', 0, " +
+                        "0, 0, 0, 0, 0, 0)",
+                )
+            }
+            insertTask(1, 10)
+            insertTask(2, -1)
+            insertTask(3, 1440)
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(databaseName, 6, true, ToListDatabase.MIGRATION_5_6)
+
+        db.query("SELECT taskId, minutesBefore FROM task_reminders ORDER BY taskId").use { cursor ->
+            assertEquals(2, cursor.count)
+            assertTrue(cursor.moveToFirst())
+            assertEquals(1L, cursor.getLong(0))
+            assertEquals(10, cursor.getInt(1))
+            assertTrue(cursor.moveToNext())
+            assertEquals(3L, cursor.getLong(0))
+            assertEquals(1440, cursor.getInt(1))
+        }
+        // One task keeps one row per offset.
+        try {
+            db.execSQL("INSERT INTO task_reminders (taskId, minutesBefore) VALUES (1, 10)")
+            fail("a duplicate reminder was accepted")
+        } catch (e: SQLiteConstraintException) {
+            // Expected: the unique index is in place.
+        }
+        db.close()
+    }
+
+    @Test
+    fun migrate1To6ThroughAllMigrations() {
         helper.createDatabase(databaseName, 1).apply {
             insertLegacyTask(this, 1, "/data/user/0/com.tolist.app/files/attachments/legacy.jpg", "image")
             close()
@@ -240,12 +280,13 @@ class DatabaseMigrationTest {
 
         val db = helper.runMigrationsAndValidate(
             databaseName,
-            5,
+            6,
             true,
             ToListDatabase.MIGRATION_1_2,
             ToListDatabase.MIGRATION_2_3,
             ToListDatabase.MIGRATION_3_4,
             ToListDatabase.MIGRATION_4_5,
+            ToListDatabase.MIGRATION_5_6,
         )
 
         db.query("SELECT title, deletedAtEpochMs FROM tasks WHERE id = 1").use { cursor ->
@@ -256,6 +297,11 @@ class DatabaseMigrationTest {
         db.query("SELECT COUNT(*) FROM attachments").use { cursor ->
             assertTrue(cursor.moveToFirst())
             assertEquals(1, cursor.getInt(0))
+        }
+        // The legacy task had no reminder, so the new table starts empty.
+        db.query("SELECT COUNT(*) FROM task_reminders").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(0, cursor.getInt(0))
         }
         db.close()
     }

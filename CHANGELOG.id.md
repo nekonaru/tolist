@@ -2,6 +2,19 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.37.0
+
+Satu tugas kini bisa punya beberapa pengingat, masing-masing dengan alarmnya sendiri, dan pengingat bisa ditunda 10 menit, 1 jam atau besok pagi.
+
+### Fitur baru
+
+- **Beberapa pengingat.** Chip pengingat di editor tugas kini bisa dinyalakan dan dimatikan: tugas menyimpan sebanyak yang kamu pilih (tepat waktu, 10 atau 30 menit, 1 jam atau 1 hari sebelumnya), dan setiap pengingat menjadwalkan alarmnya sendiri. Database naik ke skema 6 dengan migrasi 5 ke 6 yang diuji, yang memindahkan pengingat tunggal lama ke tabel baru, dan menyelesaikan atau menghapus tugas membatalkan semuanya bersama.
+- **Preset tunda.** Notifikasi pengingat tetap memakai durasi tunda dari pengaturan sebagai aksi cepat dan menawarkan 10 menit, 1 jam serta besok pukul 09.00 satu ketukan lagi. Tunda menggantikan alarm lain dari tugas itu, jadi tidak ada yang berbunyi dua kali selama menunggu.
+
+### Peningkatan
+
+- **Cadangan menyimpan semua pengingat.** Cadangan yang diekspor memuat baris pengingat (tetap versi format 1), impor memvalidasinya terhadap tugasnya, dan pengingat tunggal dari cadangan lama dipulihkan ke tabel baru.
+
 ## v2.36.0
 
 Lainnya kini membuka layar Statistik: tujuh hari terakhir tugas selesai, menit fokus dan konsistensi kebiasaan sekilas, dibanding minggu sebelumnya.

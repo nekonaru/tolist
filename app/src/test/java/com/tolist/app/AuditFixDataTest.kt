@@ -68,6 +68,7 @@ class AuditFixDataTest {
             task.copy(id = 0, title = "Photo task (copy)"),
             emptyList(),
             repository.attachments(taskId).map { it.path to it.kind },
+            repository.reminders(taskId),
         )
 
         assertNotEquals(taskId, copyId)

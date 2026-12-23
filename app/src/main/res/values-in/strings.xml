@@ -52,7 +52,12 @@
     <string name="notif_focus_title">Sesi fokus selesai</string>
     <string name="notif_focus_hidden">Sesi selesai. Buka tolist untuk melihatnya.</string>
     <string name="notif_complete">Selesai</string>
-    <string name="notif_snooze">Tunda</string>
+    <string name="notif_snooze_minutes">Tunda %1$d mnt</string>
+    <string name="notif_snooze_more">Opsi tunda</string>
+    <string name="snooze_choose">Pilih kapan ingin diingatkan lagi</string>
+    <string name="snooze_ten_minutes">10 menit</string>
+    <string name="snooze_one_hour">1 jam</string>
+    <string name="snooze_tomorrow_morning">Besok 09.00</string>
     <string name="shortcut_create_short">Tugas baru</string>
     <string name="shortcut_create_long">Buat tugas baru</string>
     <string name="shortcut_today_short">Hari ini</string>
@@ -176,6 +181,7 @@
     <string name="rem_none">Tanpa pengingat</string>
     <string name="rem_at_time">Tepat waktu tugas</string>
     <string name="rem_minutes">%1$d menit sebelum</string>
+    <string name="rem_one_hour">1 jam sebelum</string>
     <string name="rem_one_day">1 hari sebelum</string>
     <string name="field_repeat">Pengulangan</string>
     <string name="repeat_none">Tidak pernah</string>

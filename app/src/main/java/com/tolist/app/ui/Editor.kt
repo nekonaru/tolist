@@ -65,6 +65,9 @@ import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 
+/** The reminder offsets the editor offers as chips. */
+private val REMINDER_CHOICES = listOf(0, 10, 30, 60, 1440)
+
 @Composable
 fun TaskEditorScreen(
     repo: ToListRepository,
@@ -304,13 +307,20 @@ fun TaskEditorScreen(
 
                 SectionTitle(stringResource(R.string.field_reminder))
                 Spacer(modifier = Modifier.height(8.dp))
+                // A chip adds its reminder, and a selected chip removes it
+                // again, so a task can hold several.
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    listOf(-1, 0, 5, 10, 15, 30, 60, 1440).forEachIndexed { index, value ->
-                        if (index > 0) Spacer(modifier = Modifier.width(8.dp))
+                    AppChip(
+                        text = stringResource(R.string.rem_none),
+                        selected = state.reminders.isEmpty(),
+                        onClick = viewModel::clearReminders,
+                    )
+                    REMINDER_CHOICES.forEach { value ->
+                        Spacer(modifier = Modifier.width(8.dp))
                         AppChip(
                             text = reminderLabel(value),
-                            selected = state.reminder == value,
-                            onClick = { viewModel.setReminder(value) },
+                            selected = value in state.reminders,
+                            onClick = { viewModel.toggleReminder(value) },
                         )
                     }
                 }

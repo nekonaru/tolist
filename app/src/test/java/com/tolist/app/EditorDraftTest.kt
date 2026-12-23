@@ -24,7 +24,7 @@ class EditorDraftTest {
         timeMinutes = 600,
         hasDeadline = true,
         deadlineEpochDay = 20_001,
-        reminder = 15,
+        reminders = listOf(15, 60),
         repeatType = "WEEKLY",
         repeatInterval = 2,
         repeatWeekdays = 5,

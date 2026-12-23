@@ -72,7 +72,7 @@ data class EditorUiState(
     val timeMinutes: Int = 9 * 60,
     val hasDeadline: Boolean = false,
     val deadline: LocalDate = LocalDate.now(),
-    val reminder: Int = -1,
+    val reminders: List<Int> = emptyList(),
     val repeatType: String = "NONE",
     val repeatInterval: Int = 1,
     val repeatWeekdays: Int = 0,
@@ -111,7 +111,7 @@ private data class EditorSnapshot(
     val timeMinutes: Int,
     val hasDeadline: Boolean,
     val deadlineEpochDay: Long,
-    val reminder: Int,
+    val reminders: List<Int>,
     val repeatType: String,
     val repeatInterval: Int,
     val repeatWeekdays: Int,
@@ -131,7 +131,7 @@ private fun snapshotOf(state: EditorUiState) = EditorSnapshot(
     timeMinutes = state.timeMinutes,
     hasDeadline = state.hasDeadline,
     deadlineEpochDay = state.deadline.toEpochDay(),
-    reminder = state.reminder,
+    reminders = state.reminders,
     repeatType = state.repeatType,
     repeatInterval = state.repeatInterval,
     repeatWeekdays = state.repeatWeekdays,
@@ -195,13 +195,15 @@ class EditorViewModel(
 
     private fun publish(next: EditorUiState) {
         val shown = next.copy(
-            reminderInPast = next.reminder >= 0 && next.existing?.completed != true &&
-                ReminderTime.isPast(
-                    next.date.toEpochDay(),
-                    if (next.hasTime) next.timeMinutes else -1,
-                    next.reminder,
-                    now(),
-                ),
+            reminderInPast = next.reminders.any { minutes ->
+                minutes >= 0 && next.existing?.completed != true &&
+                    ReminderTime.isPast(
+                        next.date.toEpochDay(),
+                        if (next.hasTime) next.timeMinutes else -1,
+                        minutes,
+                        now(),
+                    )
+            },
             dirty = baseline != null && snapshotOf(next) != baseline,
         )
         _uiState.value = shown
@@ -252,7 +254,7 @@ class EditorViewModel(
         timeMinutes = state.timeMinutes,
         hasDeadline = state.hasDeadline,
         deadlineEpochDay = state.deadline.toEpochDay(),
-        reminder = state.reminder,
+        reminders = state.reminders,
         repeatType = state.repeatType,
         repeatInterval = state.repeatInterval,
         repeatWeekdays = state.repeatWeekdays,
@@ -272,7 +274,7 @@ class EditorViewModel(
         timeMinutes = draft.timeMinutes,
         hasDeadline = draft.hasDeadline,
         deadline = LocalDate.ofEpochDay(draft.deadlineEpochDay),
-        reminder = draft.reminder,
+        reminders = draft.reminders,
         repeatType = draft.repeatType,
         repeatInterval = draft.repeatInterval,
         repeatWeekdays = draft.repeatWeekdays,
@@ -340,7 +342,7 @@ class EditorViewModel(
             hasTime = hasPrefillTime,
             timeMinutes = if (hasPrefillTime) prefill!!.timeMinutes else 9 * 60,
             deadline = today(),
-            reminder = prefill?.reminderMinutesBefore ?: -1,
+            reminders = listOfNotNull(prefill?.reminderMinutesBefore?.takeIf { it >= 0 }),
             repeatType = prefill?.repeatType ?: "NONE",
             repeatInterval = prefill?.repeatInterval ?: 1,
             repeatWeekdays = prefill?.repeatWeekdays ?: 0,
@@ -388,7 +390,7 @@ class EditorViewModel(
             timeMinutes = if (hasTime) task.timeMinutes else current.timeMinutes,
             hasDeadline = hasDeadline,
             deadline = if (hasDeadline) LocalDate.ofEpochDay(task.deadlineEpochDay) else current.deadline,
-            reminder = task.reminderMinutesBefore,
+            reminders = repo.reminders(taskId),
             repeatType = task.repeatType,
             repeatInterval = task.repeatInterval,
             repeatWeekdays = task.repeatWeekdays,
@@ -445,7 +447,20 @@ class EditorViewModel(
 
     fun setDeadline(date: LocalDate) = update { it.copy(deadline = date, hasDeadline = true) }
 
-    fun setReminder(minutesBefore: Int) = update { it.copy(reminder = minutesBefore) }
+    /**
+     * Adds a reminder offset, or removes it when it is already set, so one
+     * chip both adds and removes a reminder.
+     */
+    fun toggleReminder(minutesBefore: Int) = update {
+        val next = if (minutesBefore in it.reminders) {
+            it.reminders - minutesBefore
+        } else {
+            (it.reminders + minutesBefore).distinct().sorted()
+        }
+        it.copy(reminders = next)
+    }
+
+    fun clearReminders() = update { it.copy(reminders = emptyList()) }
 
     fun setRepeatType(type: String) = update {
         val weekdays = if (type == "CUSTOM" && it.repeatWeekdays == 0) weekdayBit(it.date.dayOfWeek) else it.repeatWeekdays
@@ -561,13 +576,14 @@ class EditorViewModel(
             update { it.copy(error = EditorError.CUSTOM_DAYS_REQUIRED) }
             return
         }
-        if (state.reminder >= 0 && state.existing?.completed != true &&
-            ReminderTime.isPast(
-                state.date.toEpochDay(),
-                if (state.hasTime) state.timeMinutes else -1,
-                state.reminder,
-                now(),
-            )
+        if (state.existing?.completed != true && state.reminders.any { minutes ->
+                ReminderTime.isPast(
+                    state.date.toEpochDay(),
+                    if (state.hasTime) state.timeMinutes else -1,
+                    minutes,
+                    now(),
+                )
+            }
         ) {
             update { it.copy(error = EditorError.REMINDER_PAST) }
             return
@@ -588,7 +604,7 @@ class EditorViewModel(
             dateEpochDay = state.date.toEpochDay(),
             timeMinutes = if (state.hasTime) state.timeMinutes else -1,
             deadlineEpochDay = if (state.hasDeadline) state.deadline.toEpochDay() else -1,
-            reminderMinutesBefore = state.reminder,
+            reminderMinutesBefore = state.reminders.maxOrNull() ?: -1,
             repeatType = state.repeatType,
             repeatInterval = state.repeatInterval.coerceAtLeast(1),
             repeatWeekdays = state.repeatWeekdays,
@@ -619,7 +635,7 @@ class EditorViewModel(
                     update { it.copy(saving = false, conflict = true) }
                     return@launch
                 }
-                repo.saveTask(entity, subList, attachmentPairs)
+                repo.saveTask(entity, subList, attachmentPairs, state.reminders)
                 finish()
             } catch (e: Exception) {
                 update { it.copy(saving = false, error = EditorError.SAVE_FAILED) }
@@ -690,6 +706,7 @@ class EditorViewModel(
                 ),
                 subList,
                 attachmentPairs,
+                state.reminders,
             )
             finish()
         }

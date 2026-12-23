@@ -72,7 +72,7 @@
 | Fitur | Deskripsi |
 |---------|-------------|
 | **Lembar tambah cepat** | Ketik secara alami dari layar Hari ini, lihat chip hasil baca, tambahkan dengan satu ketukan atau lanjut ke editor lengkap |
-| **Editor tugas lengkap** | Judul, catatan, kategori, prioritas, bintang, tanggal, jam, tenggat, pengulangan, pengingat, dan beberapa lampiran foto, audio atau video |
+| **Editor tugas lengkap** | Judul, catatan, kategori, prioritas, bintang, tanggal, jam, tenggat, pengulangan, beberapa pengingat, dan beberapa lampiran foto, audio atau video |
 | **Potong foto dan galeri** | Potong foto dengan preset bebas, 1:1, 4:3 atau 16:9, dan jelajahi semua lampiran foto, audio atau video di Galeri |
 | **Subtugas** | Tambah, centang dan hapus subtugas di dalam tugas |
 | **Pengulangan khusus** | Harian, mingguan, bulanan, tahunan, atau kombinasi hari apa pun, dengan interval seperti setiap 2 minggu |
@@ -159,7 +159,9 @@
 | Fitur | Deskripsi |
 |---------|-------------|
 | **Alarm eksak saat diizinkan** | Memakai alarm eksak saat sistem mengizinkan, dengan cadangan yang tetap aman |
-| **Tunda dan selesaikan** | Tangani pengingat langsung dari notifikasinya |
+| **Tunda dan selesaikan** | Tangani pengingat langsung dari notifikasinya, dengan durasi tunda dari pengaturan sebagai aksi cepat |
+| **Beberapa pengingat** | Satu tugas bisa punya beberapa pengingat (tepat waktu, 10 atau 30 menit, 1 jam atau 1 hari sebelumnya), masing-masing dengan alarmnya sendiri yang dibatalkan bersama tugasnya |
+| **Preset tunda** | Tunda 10 menit, 1 jam atau besok pukul 09.00, di samping durasi bawaan dari pengaturan |
 | **Bertahan setelah restart** | Alarm dijadwalkan ulang setelah boot, perubahan waktu atau update aplikasi, dan pengingat yang terlewat saat perangkat mati tetap dikirim |
 | **Suara pilihanmu** | Pilih nada alarm dan notifikasi, termasuk senyap, rekam suara alarm sendiri, dan atur durasi tunda |
 | **Sinkron kalender (opsional)** | Tugas juga bisa ditulis ke kalender perangkat yang kamu pilih, yang tanpa jam sebagai acara sepanjang hari, dengan alarm kalender opsional, mati secara bawaan |
