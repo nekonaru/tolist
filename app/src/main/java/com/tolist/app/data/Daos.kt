@@ -175,6 +175,9 @@ interface TaskCompletionDao {
     )
     suspend fun deleteLatestForTask(taskId: Long)
 
+    @Query("DELETE FROM task_completions WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
     @Query("DELETE FROM task_completions WHERE taskId = :taskId")
     suspend fun deleteByTask(taskId: Long)
 

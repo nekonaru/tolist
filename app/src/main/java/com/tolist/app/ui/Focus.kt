@@ -67,6 +67,7 @@ import com.tolist.app.data.ToListRepository
 import com.tolist.app.domain.FocusSessionLogic
 import com.tolist.app.domain.FocusSessionState
 import com.tolist.app.reminder.NotifHelper
+import com.tolist.app.reminder.ReminderScheduler
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -103,6 +104,7 @@ fun FocusScreen(
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var message by remember { mutableStateOf("") }
     var endRingtone by remember { mutableStateOf<android.media.Ringtone?>(null) }
+    var endTonePlaying by remember { mutableStateOf(false) }
     // One finalize per started session, so a recomposition before the store
     // clears cannot record or ring the same session twice.
     var finalizedStartedAt by remember { mutableLongStateOf(0L) }
@@ -136,23 +138,61 @@ fun FocusScreen(
     val activeLabel = session?.label?.takeIf { it.isNotBlank() } ?: selectedTitle
     val remainingText = formatCountdown(remainingMs)
 
-    fun playEndTone() {
-        val uri = NotifHelper.soundUri(context, settings.alarmSoundUri, RingtoneManager.TYPE_ALARM)
+    fun stopEndTone() {
         try {
             endRingtone?.stop()
         } catch (e: Exception) {
             // Already stopped.
         }
+        endRingtone = null
+        endTonePlaying = false
+    }
+
+    /**
+     * Plays the end tone once, for an automatic finish only. The sound is the
+     * same notification sound the end alarm uses, so the two paths sound
+     * alike, and the alarm is cancelled first (see finishSession) so they
+     * never play over each other.
+     */
+    fun playEndTone() {
+        if (!FocusSessionLogic.shouldPlayEndTone(autoFinished = true, alreadyPlaying = endTonePlaying)) return
+        val uri = NotifHelper.soundUri(context, settings.notificationSoundUri, RingtoneManager.TYPE_NOTIFICATION)
+            ?: return
         try {
-            endRingtone = RingtoneManager.getRingtone(context, uri)?.also { it.play() }
+            endRingtone = RingtoneManager.getRingtone(context, uri)?.also { ringtone ->
+                // Some devices loop an alarm ringtone forever.
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                    ringtone.isLooping = false
+                }
+                ringtone.play()
+                endTonePlaying = true
+            }
         } catch (e: Exception) {
-            // No sound available.
+            endRingtone = null
+            endTonePlaying = false
         }
+    }
+
+    // A tone that is left playing stops by itself after half a minute, and
+    // the Stop button stops it right away.
+    LaunchedEffect(endTonePlaying) {
+        if (!endTonePlaying) return@LaunchedEffect
+        delay(30_000L)
+        stopEndTone()
+    }
+
+    // Leaving the screen (another tab, the editor, process death) never
+    // leaves the tone running.
+    DisposableEffect(Unit) {
+        onDispose { stopEndTone() }
     }
 
     fun finishSession(finished: FocusSessionState, auto: Boolean) {
         if (finalizedStartedAt == finished.startedAtEpochMs) return
         finalizedStartedAt = finished.startedAtEpochMs
+        // The screen takes over the end of the session, so its alarm must not
+        // fire as well: one sound source only.
+        ReminderScheduler.cancelFocus(context)
         val now = System.currentTimeMillis()
         val elapsed = FocusSessionLogic.elapsedSeconds(finished, now, completed = auto)
         repo.appScope.launch {
@@ -167,7 +207,8 @@ fun FocusScreen(
             repo.focus.clear()
             message = context.getString(R.string.focus_saved)
         }
-        playEndTone()
+        // A manual finish stays quiet: the user stopped it on purpose.
+        if (auto) playEndTone()
     }
 
     fun cancelSession(cancelled: FocusSessionState) {
@@ -353,6 +394,17 @@ fun FocusScreen(
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     }
+                }
+                if (endTonePlaying) {
+                    OutlinedButton(
+                        onClick = { stopEndTone() },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        Icon(imageVector = ToIcons.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.focus_stop_sound))
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
                 if (!started) {
                     Button(

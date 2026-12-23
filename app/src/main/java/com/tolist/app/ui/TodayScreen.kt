@@ -80,6 +80,7 @@ private fun TaskContextSheet(
     task: TaskEntity,
     category: CategoryEntity?,
     onDismiss: () -> Unit,
+    onToggleComplete: (TaskEntity) -> Unit,
     onOpen: () -> Unit,
     onSelect: () -> Unit,
     onDelete: () -> Unit,
@@ -87,6 +88,8 @@ private fun TaskContextSheet(
     onMoveDown: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    // Set when Move to tomorrow needs the occurrence or the series choice.
+    var moveChoice by remember { mutableStateOf(false) }
     // Actions run on the app scope: the sheet is dismissed right after they
     // start, and a scope tied to the sheet would cancel them mid-write.
     val scope = repo.appScope
@@ -163,7 +166,7 @@ private fun TaskContextSheet(
                 label = stringResource(if (task.completed) R.string.reopen_task_word else R.string.complete_task_word),
                 icon = ToIcons.Check,
             ) {
-                scope.launch { repo.setTaskCompleted(task, !task.completed) }
+                onToggleComplete(task)
                 onDismiss()
             }
             ContextAction(
@@ -182,8 +185,15 @@ private fun TaskContextSheet(
                 onDismiss()
             }
             ContextAction(label = stringResource(R.string.move_tomorrow_word), icon = ToIcons.Calendar) {
-                scope.launch { repo.moveTaskToDate(task, LocalDate.now().plusDays(1)) }
-                onDismiss()
+                // A repeating task keeps its own schedule: the old anchor is
+                // right for one occurrence and wrong for the whole series, so
+                // the choice is offered instead of guessing.
+                if (task.repeatType == "NONE") {
+                    scope.launch { repo.moveTaskToDate(task, LocalDate.now().plusDays(1)) }
+                    onDismiss()
+                } else {
+                    moveChoice = true
+                }
             }
             if (onMoveUp != null) {
                 ContextAction(label = stringResource(R.string.move_up_word), icon = ToIcons.ChevronUp) {
@@ -214,6 +224,31 @@ private fun TaskContextSheet(
                 onDismiss()
             }
         }
+    }
+
+    if (moveChoice) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { moveChoice = false },
+            title = { Text(stringResource(R.string.move_tomorrow_word)) },
+            text = { Text(stringResource(R.string.move_repeat_body)) },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = {
+                        moveChoice = false
+                        scope.launch { repo.moveTaskToDate(task, LocalDate.now().plusDays(1)) }
+                        onDismiss()
+                    }) { Text(stringResource(R.string.move_this_occurrence)) }
+                    TextButton(onClick = {
+                        moveChoice = false
+                        scope.launch { repo.moveTaskToDate(task, LocalDate.now().plusDays(1), moveSeries = true) }
+                        onDismiss()
+                    }) { Text(stringResource(R.string.move_whole_series)) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { moveChoice = false }) { Text(stringResource(R.string.cancel_word)) }
+            },
+        )
     }
 }
 
@@ -295,6 +330,8 @@ fun TodayScreen(
     repo: ToListRepository,
     settings: AppSettings,
     snackbarHostState: SnackbarHostState,
+    onToggleComplete: (TaskEntity) -> Unit,
+    onBulkComplete: (List<TaskEntity>) -> Unit,
     onOpenTask: (Long) -> Unit,
     onAddTask: (LocalDate?) -> Unit,
     onMoreOptions: (ParsedTask) -> Unit,
@@ -509,10 +546,8 @@ fun TodayScreen(
                     )
                     TextButton(onClick = {
                         val picked = allTasks.filter { selectedIds.contains(it.id) }
-                        scope.launch {
-                            repo.bulkComplete(picked)
-                            selectedIds = emptySet()
-                        }
+                        onBulkComplete(picked)
+                        selectedIds = emptySet()
                     }) { Text(stringResource(R.string.complete_word)) }
                     TextButton(onClick = { confirmDeleteSelected = true }) {
                         Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
@@ -565,7 +600,7 @@ fun TodayScreen(
                             selectionMode = selectedIds.isNotEmpty(),
                             onClick = { if (selectedIds.isNotEmpty()) toggleSelect(task) else onOpenTask(task.id) },
                             onLongClick = { contextTask = task },
-                            onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
+                            onToggleComplete = { onToggleComplete(task) },
                             onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
                             onDeleteRequest = { pendingDelete = task },
                         )
@@ -605,7 +640,7 @@ fun TodayScreen(
                             selectionMode = selectedIds.isNotEmpty(),
                             onClick = { if (selectedIds.isNotEmpty()) toggleSelect(task) else onOpenTask(task.id) },
                             onLongClick = { contextTask = task },
-                            onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
+                            onToggleComplete = { onToggleComplete(task) },
                             onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
                             onDeleteRequest = { pendingDelete = task },
                             dragHandle = if (canReorder) {
@@ -657,7 +692,7 @@ fun TodayScreen(
                         selectionMode = selectedIds.isNotEmpty(),
                         onClick = { if (selectedIds.isNotEmpty()) toggleSelect(task) else onOpenTask(task.id) },
                         onLongClick = { contextTask = task },
-                        onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
+                        onToggleComplete = { onToggleComplete(task) },
                         onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
                         onDeleteRequest = { pendingDelete = task },
                     )
@@ -716,6 +751,7 @@ fun TodayScreen(
             task = contextValue,
             category = categoryById[contextValue.categoryId],
             onDismiss = { contextTask = null },
+            onToggleComplete = onToggleComplete,
             onOpen = { onOpenTask(contextValue.id) },
             onSelect = { selectedIds = selectedIds + contextValue.id },
             onDelete = { pendingDelete = contextValue },

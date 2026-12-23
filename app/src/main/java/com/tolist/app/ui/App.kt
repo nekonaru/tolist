@@ -183,6 +183,18 @@ private fun ToListAppContent(
     var moreNoteId by remember { mutableLongStateOf(0L) }
     val snackbarHostState = remember { SnackbarHostState() }
     val appScope = rememberCoroutineScope()
+    // One undo handler for every completion in the app, on the app scope so a
+    // tab change never commits the change before the undo can be chosen.
+    val completionUndo = remember(repo, snackbarHostState, context) {
+        CompletionUndo(repo, snackbarHostState, context)
+    }
+    val toggleComplete: (com.tolist.app.data.TaskEntity) -> Unit = { task ->
+        if (task.completed) {
+            repo.appScope.launch { repo.setTaskCompleted(task, false) }
+        } else {
+            completionUndo.complete(listOf(task))
+        }
+    }
     val contentAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
     val contentShift = remember { androidx.compose.animation.core.Animatable(0f) }
     var previousTab by remember { mutableStateOf(tab) }
@@ -366,6 +378,7 @@ private fun ToListAppContent(
                         taskId = editorTaskId,
                         presetDate = editorPresetDate,
                         prefill = editorPrefill,
+                        onToggleComplete = toggleComplete,
                         onBack = { editorOpen = false },
                         onOpenFocus = { taskId, label ->
                             focusRequestTaskId = taskId
@@ -405,6 +418,8 @@ private fun ToListAppContent(
                                     repo = repo,
                                     settings = settings,
                                     snackbarHostState = snackbarHostState,
+                                    onToggleComplete = toggleComplete,
+                                    onBulkComplete = { tasks -> completionUndo.complete(tasks) },
                                     onOpenTask = ::openTask,
                                     onAddTask = { date -> openNewTask(date ?: LocalDate.now(), null) },
                                     onMoreOptions = { parsed -> openNewTask(LocalDate.ofEpochDay(parsed.dateEpochDay), parsed) },
@@ -412,6 +427,7 @@ private fun ToListAppContent(
                                 )
                                 MainTab.CALENDAR -> CalendarScreen(
                                     repo = repo,
+                                    onToggleComplete = toggleComplete,
                                     onOpenTask = ::openTask,
                                     onAddTask = { date -> openNewTask(date, null) },
                                 )
@@ -469,6 +485,7 @@ private fun ToListAppContent(
                                             )
                                             MoreDest.TODAY_REVIEW -> TodayReviewScreen(
                                                 repo = repo,
+                                                onToggleComplete = toggleComplete,
                                                 onOpenTask = ::openTask,
                                                 onBack = { moreDest = MoreDest.ROOT },
                                             )

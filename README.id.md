@@ -297,7 +297,7 @@ UI aplikasi tersedia dalam **Bahasa Inggris** dan **Bahasa Indonesia**.
 2. Di bagian **Bahasa**, pilih **Sistem**, **English** atau **Bahasa Indonesia**
 3. Aplikasi memuat ulang dirinya dalam bahasa pilihan dan mengingatnya
 
-**Sistem** mengikuti bahasa perangkat. Bahasa Inggris adalah bahasa sumber. Widget dan notifikasi sistem mengikuti bahasa perangkat, bukan pilihan di aplikasi.
+**Sistem** mengikuti bahasa perangkat. Bahasa Inggris adalah bahasa sumber. Widget dan notifikasi sistem mengikuti pilihan yang sama, dan tanggalnya memakai locale pilihan itu.
 
 ---
 
@@ -420,7 +420,7 @@ Ketik tugas seperti kamu mengatakannya, misalnya "Ke dokter gigi besok jam 9 pag
 <details>
 <summary><b>Apa yang terjadi pada tugas berulang saat diselesaikan?</b></summary>
 
-Tugas pindah ke kemunculan berikutnya setelah hari ini. Subtugas direset, pengingat baru dijadwalkan, dan kemunculan yang selesai tetap tersimpan di riwayat penyelesaian tugas.
+Tugas pindah ke kemunculan berikutnya, tidak pernah lebih awal dari hari ini, jadi menyelesaikan tugas harian kemarin tetap menyisakan hari ini. Subtugas direset, pengingat baru dijadwalkan, dan kemunculan yang selesai tetap tersimpan di riwayat penyelesaian tugas. Urungkan di snackbar mengembalikan tugas persis seperti sebelumnya.
 
 </details>
 

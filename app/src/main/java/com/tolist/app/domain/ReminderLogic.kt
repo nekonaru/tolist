@@ -3,6 +3,9 @@ package com.tolist.app.domain
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 /**
  * When a task reminder fires. The editor and quick add share this rule:
@@ -30,6 +33,24 @@ object ReminderTime {
         if (reminderMinutesBefore < 0) return false
         return !trigger(dateEpochDay, timeMinutes, reminderMinutesBefore).isAfter(now)
     }
+}
+
+/**
+ * A notification action belongs to the occurrence it was posted for. A
+ * repeating task moves on after a completion while the old notification can
+ * still be on screen, so its Done action must not complete the next one.
+ */
+object ReminderAction {
+    fun matchesOccurrence(taskDateEpochDay: Long, intentDateEpochDay: Long?): Boolean =
+        intentDateEpochDay == null || intentDateEpochDay == taskDateEpochDay
+}
+
+/** User facing text of a reminder notification, in the app language. */
+object ReminderText {
+    /** The task date as a localized date, never the ISO form. */
+    fun dateText(epochDay: Long, locale: Locale): String =
+        LocalDate.ofEpochDay(epochDay)
+            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
 }
 
 /**

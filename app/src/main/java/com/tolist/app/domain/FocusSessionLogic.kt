@@ -54,4 +54,12 @@ object FocusSessionLogic {
     /** The moment the session ends, for the alarm when it is resumed. */
     fun endAtAfterResume(session: FocusSessionState, nowMs: Long): Long =
         nowMs + remainingMs(session, nowMs)
+
+    /**
+     * The end tone plays once, and only when the timer finished by itself.
+     * A manual finish and a tone that is already playing stay silent, so two
+     * sounds never overlap.
+     */
+    fun shouldPlayEndTone(autoFinished: Boolean, alreadyPlaying: Boolean): Boolean =
+        autoFinished && !alreadyPlaying
 }

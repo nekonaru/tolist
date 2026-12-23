@@ -231,6 +231,7 @@ private fun WeekStripDay(
 @Composable
 fun CalendarScreen(
     repo: ToListRepository,
+    onToggleComplete: (com.tolist.app.data.TaskEntity) -> Unit,
     onOpenTask: (Long) -> Unit,
     onAddTask: (LocalDate) -> Unit,
 ) {
@@ -500,7 +501,7 @@ fun CalendarScreen(
                             selectionMode = false,
                             onClick = { onOpenTask(task.id) },
                             onLongClick = { onOpenTask(task.id) },
-                            onToggleComplete = { scope.launch { repo.setTaskCompleted(task, !task.completed) } },
+                            onToggleComplete = { onToggleComplete(task) },
                             onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
                         )
                     }

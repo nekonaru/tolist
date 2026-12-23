@@ -135,6 +135,11 @@ private fun NoteCard(note: NoteEntity, onClick: () -> Unit) {
 @Composable
 fun NoteEditorScreen(repo: ToListRepository, noteId: Long, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // A save is in flight: the button is disabled and a second tap is ignored,
+    // so one note is never inserted twice.
+    var saving by remember(noteId) { mutableStateOf(false) }
+    var saveError by remember(noteId) { mutableStateOf("") }
     var existingState by remember(noteId) { mutableStateOf<NoteEntity?>(null) }
     LaunchedEffect(noteId) {
         existingState = if (noteId > 0) repo.noteById(noteId).first() else null
@@ -292,6 +297,14 @@ fun NoteEditorScreen(repo: ToListRepository, noteId: Long, onBack: () -> Unit) {
                 Spacer(modifier = Modifier.height(20.dp))
             }
         }
+        if (saveError.isNotEmpty()) {
+            Text(
+                text = saveError,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -305,25 +318,32 @@ fun NoteEditorScreen(repo: ToListRepository, noteId: Long, onBack: () -> Unit) {
             TextButton(onClick = ::requestBack) { Text(stringResource(R.string.cancel_word)) }
             Spacer(modifier = Modifier.width(8.dp))
             Button(
-                enabled = !(noteId > 0 && existingState == null),
+                enabled = !saving && !(noteId > 0 && existingState == null),
                 onClick = {
+                if (saving) return@Button
                 if (title.isBlank() && body.isBlank() && noteId == 0L) {
                     onBack()
                     return@Button
                 }
+                saving = true
                 scope.launch {
-                    repo.saveNote(
-                        NoteEntity(
-                            id = existing?.id ?: 0,
-                            title = title.trim(),
-                            body = body.trim(),
-                            pinned = pinned,
-                            colorHex = color,
-                            createdAtEpochMs = existing?.createdAtEpochMs ?: 0,
-                            updatedAtEpochMs = 0,
-                        ),
-                    )
-                    onBack()
+                    try {
+                        repo.saveNote(
+                            NoteEntity(
+                                id = existing?.id ?: 0,
+                                title = title.trim(),
+                                body = body.trim(),
+                                pinned = pinned,
+                                colorHex = color,
+                                createdAtEpochMs = existing?.createdAtEpochMs ?: 0,
+                                updatedAtEpochMs = 0,
+                            ),
+                        )
+                        onBack()
+                    } catch (e: Exception) {
+                        saving = false
+                        saveError = context.getString(R.string.editor_save_failed)
+                    }
                 }
             }) { Text(stringResource(R.string.save_word)) }
         }

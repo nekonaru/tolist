@@ -198,7 +198,8 @@ class ToListRepository(context: Context) {
 
     suspend fun initSeed() {
         if (flags.getBoolean("seeded_v1", false)) return
-        val indonesian = Locale.getDefault().language in listOf("id", "in")
+        // Seeded text follows the in-app language, not only the device one.
+        val indonesian = LanguagePrefs.isIndonesian(appContext)
         if (db.categoryDao().count() == 0) {
             val defaults = if (indonesian) {
                 listOf(
@@ -410,8 +411,24 @@ class ToListRepository(context: Context) {
         saveTask(task.copy(id = 0), subtasks, copied)
     }
 
-    suspend fun moveTaskToDate(task: TaskEntity, date: LocalDate) {
-        db.taskDao().update(task.copy(dateEpochDay = date.toEpochDay(), updatedAtEpochMs = System.currentTimeMillis()))
+    /**
+     * Moves a task to [date]. [moveSeries] moves a repeating task's whole
+     * schedule, so its month anchor follows the new day; without it only this
+     * occurrence moves and the series keeps its own grid.
+     */
+    suspend fun moveTaskToDate(task: TaskEntity, date: LocalDate, moveSeries: Boolean = false) {
+        val anchorDay = if (moveSeries && task.repeatType != "NONE" && task.repeatType != "CUSTOM") {
+            RepeatLogic.startAnchor(task.repeatType, date)
+        } else {
+            task.repeatAnchorDay
+        }
+        db.taskDao().update(
+            task.copy(
+                dateEpochDay = date.toEpochDay(),
+                repeatAnchorDay = anchorDay,
+                updatedAtEpochMs = System.currentTimeMillis(),
+            ),
+        )
         // The device calendar entry keeps the old day unless it is updated
         // here too, so a moved task would sit on two dates.
         withContext(NonCancellable) {
@@ -422,14 +439,15 @@ class ToListRepository(context: Context) {
     }
 
     /**
-     * Writes the completion history row for one finished occurrence. The
-     * same occurrence is recorded once, so a double tap never inflates the
+     * Writes the completion history row for one finished occurrence and
+     * returns its id, or null when nothing new was recorded. The same
+     * occurrence is recorded once, so a double tap never inflates the
      * history, and an already completed task has nothing new to record.
      */
-    private suspend fun recordCompletion(task: TaskEntity, now: Long) {
-        if (task.completed) return
-        if (db.taskCompletionDao().countFor(task.id, task.dateEpochDay) > 0) return
-        db.taskCompletionDao().insert(
+    private suspend fun recordCompletion(task: TaskEntity, now: Long): Long? {
+        if (task.completed) return null
+        if (db.taskCompletionDao().countFor(task.id, task.dateEpochDay) > 0) return null
+        return db.taskCompletionDao().insert(
             TaskCompletionEntity(
                 taskId = task.id,
                 dateEpochDay = task.dateEpochDay,
@@ -438,7 +456,12 @@ class ToListRepository(context: Context) {
         )
     }
 
-    private suspend fun completeTaskInDb(task: TaskEntity, now: Long) {
+    /** Returns the history row id written by this completion, if any. */
+    private suspend fun completeTaskInDb(task: TaskEntity, now: Long): Long? {
+        // The notification of the finished occurrence must not survive: for a
+        // repeating task the row stays open on its next date, and the old
+        // Done action would otherwise complete that one.
+        NotifHelper.cancelTaskNotification(appContext, task.id)
         if (task.repeatType != "NONE") {
             val nextDate = RepeatLogic.nextAfterCompletion(
                 current = LocalDate.ofEpochDay(task.dateEpochDay),
@@ -449,8 +472,9 @@ class ToListRepository(context: Context) {
                 anchorDay = task.repeatAnchorDay,
             )
             if (nextDate != null) {
+                var completionId: Long? = null
                 db.withTransaction {
-                    recordCompletion(task, now)
+                    completionId = recordCompletion(task, now)
                     db.taskDao().update(
                         task.copy(
                             dateEpochDay = nextDate.toEpochDay(),
@@ -463,19 +487,34 @@ class ToListRepository(context: Context) {
                         db.subTaskDao().update(sub.copy(done = false))
                     }
                 }
-                return
+                return completionId
             }
         }
+        var completionId: Long? = null
         db.withTransaction {
             db.taskDao().setCompleted(task.id, true, now)
-            recordCompletion(task, now)
+            completionId = recordCompletion(task, now)
         }
+        return completionId
     }
 
-    suspend fun setTaskCompleted(task: TaskEntity, completed: Boolean) {
+    /**
+     * What one completion changed, kept in memory so a snackbar can put it
+     * back: the row before it, its subtasks, and the history row it wrote.
+     */
+    data class CompletedTask(
+        val task: TaskEntity,
+        val subtasks: List<SubTaskEntity>,
+        val completionId: Long?,
+    )
+
+    suspend fun setTaskCompleted(task: TaskEntity, completed: Boolean): CompletedTask? {
         val now = System.currentTimeMillis()
+        var snapshot: CompletedTask? = null
         if (completed) {
-            completeTaskInDb(task, now)
+            val subtasks = db.subTaskDao().getByTask(task.id)
+            val completionId = completeTaskInDb(task, now)
+            snapshot = CompletedTask(task, subtasks, completionId)
         } else {
             db.withTransaction {
                 db.taskDao().setCompleted(task.id, false, 0)
@@ -487,6 +526,37 @@ class ToListRepository(context: Context) {
         withContext(NonCancellable) {
             rescheduleTask(task.id)
             syncCalendarFor(task.id)
+        }
+        refreshWidgets()
+        return snapshot
+    }
+
+    /**
+     * Puts back what [CompletedTask] captured: the old date and completed
+     * state, the subtasks as they were, and removes the history row of the
+     * completion that is being undone.
+     */
+    suspend fun undoCompletion(snapshots: List<CompletedTask>) {
+        if (snapshots.isEmpty()) return
+        db.withTransaction {
+            snapshots.forEach { snapshot ->
+                snapshot.completionId?.let { db.taskCompletionDao().deleteById(it) }
+                // A task deleted in the meantime comes back, so the undo never
+                // loses the row it promised to restore.
+                if (db.taskDao().getById(snapshot.task.id) == null) {
+                    db.taskDao().insert(snapshot.task)
+                } else {
+                    db.taskDao().update(snapshot.task)
+                }
+                db.subTaskDao().deleteByTask(snapshot.task.id)
+                snapshot.subtasks.forEach { db.subTaskDao().insert(it.copy(id = 0)) }
+            }
+        }
+        withContext(NonCancellable) {
+            snapshots.forEach {
+                rescheduleTask(it.task.id)
+                syncCalendarFor(it.task.id)
+            }
         }
         refreshWidgets()
     }
@@ -510,16 +580,22 @@ class ToListRepository(context: Context) {
         refreshWidgets()
     }
 
-    suspend fun bulkComplete(tasks: List<TaskEntity>) {
+    suspend fun bulkComplete(tasks: List<TaskEntity>): List<CompletedTask> {
         val now = System.currentTimeMillis()
-        tasks.forEach { completeTaskInDb(it, now) }
+        // Already completed rows have nothing to complete or undo.
+        val open = tasks.filter { !it.completed }
+        val done = open.map { task ->
+            val subtasks = db.subTaskDao().getByTask(task.id)
+            CompletedTask(task, subtasks, completeTaskInDb(task, now))
+        }
         withContext(NonCancellable) {
-            tasks.forEach {
+            open.forEach {
                 rescheduleTask(it.id)
                 syncCalendarFor(it.id)
             }
         }
         refreshWidgets()
+        return done
     }
 
     /**
@@ -756,7 +832,7 @@ class ToListRepository(context: Context) {
             flags.edit().putBoolean(flagKey, true).apply()
             return
         }
-        val indonesian = Locale.getDefault().language in listOf("id", "in")
+        val indonesian = LanguagePrefs.isIndonesian(appContext)
         val morning = if (indonesian) {
             listOf("Bangun dan minum air", "Olahraga ringan", "Mandi dan sarapan", "Tulis tiga prioritas hari ini")
         } else {

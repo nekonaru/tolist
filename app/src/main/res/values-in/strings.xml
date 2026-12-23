@@ -277,6 +277,7 @@
     <string name="habit_name_hint">Nama kebiasaan</string>
     <string name="habit_target">Hari per minggu</string>
     <string name="habit_streak">Rangkaian %1$d hari</string>
+    <string name="habit_streak_weeks">Rangkaian %1$d minggu</string>
     <string name="habit_this_week">Minggu ini</string>
     <string name="habit_done_today">Selesai hari ini</string>
     <string name="habit_day_done">%1$s, selesai</string>
@@ -291,6 +292,7 @@
     <string name="habit_year_detail_body">Setiap kotak adalah satu hari. Kotak terisi berarti kebiasaan selesai hari itu.</string>
     <string name="habit_milestone_title">Pencapaian baru</string>
     <string name="habit_milestone_body">%1$d hari berturut-turut. Pertahankan!</string>
+    <string name="habit_milestone_body_weeks">%1$d minggu berturut-turut. Pertahankan!</string>
     <string name="habit_milestone_keep">Lanjutkan</string>
     <string name="delete_habit_confirm_title">Hapus kebiasaan ini?</string>
     <string name="delete_habit_confirm_body">Riwayatnya juga akan dihapus.</string>
@@ -307,6 +309,7 @@
     <string name="focus_silent">Senyap</string>
     <string name="focus_tone">Nada tenang</string>
     <string name="focus_saved">Sesi tersimpan</string>
+    <string name="focus_stop_sound">Hentikan suara</string>
     <string name="focus_duration_label">Durasi</string>
     <string name="focus_in_progress">Sedang fokus</string>
 
@@ -382,12 +385,17 @@
     <string name="select_word">Pilih</string>
     <string name="open_word">Buka</string>
     <string name="move_tomorrow_word">Pindah ke besok</string>
+    <string name="move_repeat_body">Tugas ini berulang. Pindahkan hanya kemunculan ini, atau seluruh rangkaian beserta jadwalnya?</string>
+    <string name="move_this_occurrence">Kemunculan ini</string>
+    <string name="move_whole_series">Seluruh rangkaian</string>
     <string name="move_up_word">Naikkan</string>
     <string name="move_down_word">Turunkan</string>
     <string name="reorder_handle">Tarik untuk mengubah urutan</string>
     <string name="undo_word">Urungkan</string>
     <string name="task_deleted_message">Tugas dihapus</string>
     <string name="tasks_deleted_message">%1$d tugas dihapus</string>
+    <string name="task_completed_message">Tugas selesai</string>
+    <string name="tasks_completed_message">%1$d tugas selesai</string>
     <string name="recording_word">Merekam...</string>
     <string name="record_permission_denied">Izin mikrofon dibutuhkan untuk merekam suara.</string>
     <string name="record_failed">Gagal merekam. Coba lagi.</string>
@@ -450,9 +458,15 @@
     <string name="faq_q4">Bagaimana cara memakai Buat pintar?</string>
     <string name="faq_a4">Ketik tugas seperti kamu mengatakannya, misalnya "Ke dokter gigi besok jam 9 pagi @Kesehatan". tolist membaca tanggal, jam, kategori, dan prioritas, lalu membuka editor biasa untuk pemeriksaan akhir.</string>
     <string name="editor_reminder_past">Waktu pengingat ini sudah lewat. Pilih waktu lebih nanti atau tanpa pengingat.</string>
+    <string name="editor_reminder_past_warning">Waktu pengingat ini sudah lewat, jadi tidak akan berbunyi.</string>
     <string name="editor_repeat_reminder_helper">Pengingat berulang berbunyi sekali per kemunculan, dan menyelesaikan tugas menjadwalkan pengingat berikutnya.</string>
     <string name="editor_custom_days_required">Pilih minimal satu hari untuk pengulangan khusus.</string>
     <string name="editor_save_failed">Tugas gagal disimpan. Coba lagi.</string>
+    <string name="editor_task_loading">Tugas masih dimuat. Coba lagi sebentar.</string>
+    <string name="editor_task_missing">Tugas ini sudah tidak ada. Mungkin sudah dihapus.</string>
+    <string name="editor_conflict_title">Tugas berubah di tempat lain</string>
+    <string name="editor_conflict_body">Tugas ini berubah saat editor terbuka, misalnya diselesaikan dari pengingat. Muat ulang untuk melihat versi terbaru.</string>
+    <string name="editor_conflict_reload">Muat ulang</string>
     <string name="editor_discard_title">Buang perubahan?</string>
     <string name="editor_discard_body">Perubahan pada tugas ini belum tersimpan.</string>
     <string name="editor_discard_confirm">Buang</string>

@@ -45,14 +45,15 @@ class AuditFixTest {
     fun overdueTaskBeyondOneThousandDaysStillMovesForward() {
         val current = today.minusDays(1500)
         val next = RepeatLogic.nextAfterCompletion(current, today, "DAILY", 1)
-        assertEquals(today.plusDays(1), next)
+        // Today's occurrence is still due, so it is kept, never a past date.
+        assertEquals(today, next)
     }
 
     @Test
     fun ancientTaskStillMovesForward() {
         val current = LocalDate.of(1900, 1, 1)
         val next = RepeatLogic.nextAfterCompletion(current, today, "DAILY", 1)
-        assertTrue(next != null && next.isAfter(today))
+        assertTrue(next != null && !next.isBefore(today))
     }
 
     @Test
@@ -75,8 +76,9 @@ class AuditFixTest {
 
     @Test
     fun overdueMonthlyAndYearlyTasksMoveForward() {
-        assertTrue(RepeatLogic.nextAfterCompletion(today.minusMonths(40), today, "MONTHLY", 1)!!.isAfter(today))
-        assertTrue(RepeatLogic.nextAfterCompletion(today.minusYears(20), today, "YEARLY", 1)!!.isAfter(today))
+        // Never a past date: today's occurrence is kept when it is the one due.
+        assertTrue(!RepeatLogic.nextAfterCompletion(today.minusMonths(40), today, "MONTHLY", 1)!!.isBefore(today))
+        assertTrue(!RepeatLogic.nextAfterCompletion(today.minusYears(20), today, "YEARLY", 1)!!.isBefore(today))
     }
 
     @Test
@@ -104,9 +106,10 @@ class AuditFixTest {
             assertTrue(mask and RepeatLogic.weekdayBit(next.dayOfWeek) != 0)
             current = next
         }
-        // An overdue custom task starts from after today, not from its old date.
+        // An overdue custom task starts from today, not from its old date, and
+        // today itself is kept when it is a selected day.
         val overdue = RepeatLogic.nextAfterCompletion(today.minusDays(1500), today, "CUSTOM", 1, mask)!!
-        assertTrue(overdue.isAfter(today))
+        assertTrue(!overdue.isBefore(today))
         assertTrue(mask and RepeatLogic.weekdayBit(overdue.dayOfWeek) != 0)
     }
 

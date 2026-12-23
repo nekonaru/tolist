@@ -297,7 +297,7 @@ The app UI is available in **English** and **Bahasa Indonesia**.
 2. Under **Language**, pick **System**, **English** or **Bahasa Indonesia**
 3. The app restarts itself in the chosen language and remembers it
 
-**System** follows the device language. English is the source language. Widgets and system notifications follow the device language, not the in-app choice.
+**System** follows the device language. English is the source language. Widgets and system notifications follow the same choice, and their dates use its locale.
 
 ---
 
@@ -420,7 +420,7 @@ Type a task the way you would say it, like "Dentist tomorrow 9 am @Health". toli
 <details>
 <summary><b>What happens to a repeating task when I complete it?</b></summary>
 
-It moves to its next occurrence after today. Subtasks are reset, a new reminder is scheduled, and the finished occurrence stays in the task's completion history.
+It moves to its next occurrence, never earlier than today, so completing yesterday's daily task keeps today's. Subtasks are reset, a new reminder is scheduled, and the finished occurrence stays in the task's completion history. Undo in the snackbar puts the task back exactly as it was.
 
 </details>
 

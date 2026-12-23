@@ -14,9 +14,12 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.tolist.app.MainActivity
 import com.tolist.app.R
+import com.tolist.app.data.LanguagePrefs
 import com.tolist.app.data.RepositoryProvider
 import com.tolist.app.data.TaskEntity
+import com.tolist.app.domain.ReminderAction
 import com.tolist.app.domain.ReminderDedupe
+import com.tolist.app.domain.ReminderText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -32,6 +35,9 @@ object ReminderIntents {
     const val EXTRA_TASK_ID = "task_id"
     const val EXTRA_KIND = "kind"
     const val EXTRA_LABEL = "label"
+
+    /** The occurrence date a notification action belongs to. */
+    const val EXTRA_OCCURRENCE_DATE = "occurrence_date"
     const val KIND_TASK = "task"
     const val KIND_FOCUS = "focus"
 }
@@ -296,6 +302,9 @@ object NotifHelper {
         val completeIntent = Intent(context, NotificationActionReceiver::class.java).apply {
             action = ReminderIntents.ACTION_COMPLETE
             putExtra(ReminderIntents.EXTRA_TASK_ID, task.id)
+            // A repeating task moves on after this completion, so the action
+            // records which occurrence it was posted for.
+            putExtra(ReminderIntents.EXTRA_OCCURRENCE_DATE, task.dateEpochDay)
         }
         val completePending = PendingIntent.getBroadcast(
             context,
@@ -306,6 +315,7 @@ object NotifHelper {
         val snoozeIntent = Intent(context, NotificationActionReceiver::class.java).apply {
             action = ReminderIntents.ACTION_SNOOZE
             putExtra(ReminderIntents.EXTRA_TASK_ID, task.id)
+            putExtra(ReminderIntents.EXTRA_OCCURRENCE_DATE, task.dateEpochDay)
             putExtra("snooze_minutes", snoozeMinutes)
         }
         val snoozePending = PendingIntent.getBroadcast(
@@ -314,7 +324,8 @@ object NotifHelper {
             snoozeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val dateText = LocalDate.ofEpochDay(task.dateEpochDay).toString()
+        // A real date in the app language, not the ISO form.
+        val dateText = ReminderText.dateText(task.dateEpochDay, LanguagePrefs.locale(context))
         val body = listOfNotNull(
             task.notes.ifBlank { null },
             dateText,
@@ -390,6 +401,9 @@ object NotifHelper {
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // This is not an activity, so the in-app language is applied here
+        // for every string the notification builds.
+        val ui = LanguagePrefs.wrap(context)
         val kind = intent.getStringExtra(ReminderIntents.EXTRA_KIND) ?: ReminderIntents.KIND_TASK
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
@@ -414,13 +428,13 @@ class AlarmReceiver : BroadcastReceiver() {
                     // The saved timer is delivered now, so the screen must not
                     // keep showing it as running.
                     repo.focus.clearFromAlarm()
-                    NotifHelper.showFocusFinished(context, label, sounds, settings.pinHash.isNotBlank())
+                    NotifHelper.showFocusFinished(ui, label, sounds, settings.pinHash.isNotBlank())
                 } else {
                     val taskId = intent.getLongExtra(ReminderIntents.EXTRA_TASK_ID, 0)
                     val task = repo.getTask(taskId)
                     if (task != null && !task.completed) {
                         NotifHelper.showTaskNotification(
-                            context,
+                            ui,
                             task,
                             settings.snoozeMinutes,
                             sounds,
@@ -442,22 +456,36 @@ class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val taskId = intent.getLongExtra(ReminderIntents.EXTRA_TASK_ID, 0)
         if (taskId == 0L) return
+        val ui = LanguagePrefs.wrap(context)
+        // The occurrence the notification was posted for. Null for a
+        // notification posted by an older version, which keeps working.
+        val occurrence: Long? = if (intent.hasExtra(ReminderIntents.EXTRA_OCCURRENCE_DATE)) {
+            intent.getLongExtra(ReminderIntents.EXTRA_OCCURRENCE_DATE, 0L)
+        } else {
+            null
+        }
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val repo = RepositoryProvider.get(context)
                 val task = repo.getTask(taskId)
+                // A stale notification belongs to an occurrence that is
+                // already gone: drop the action and remove the notification
+                // instead of completing the next occurrence.
+                if (task == null || !ReminderAction.matchesOccurrence(task.dateEpochDay, occurrence)) {
+                    NotifHelper.cancelTaskNotification(ui, taskId)
+                    return@launch
+                }
                 when (intent.action) {
                     ReminderIntents.ACTION_COMPLETE -> {
-                        if (task != null) repo.setTaskCompleted(task, true)
-                        NotifHelper.cancelTaskNotification(context, taskId)
+                        repo.setTaskCompleted(task, true)
+                        NotifHelper.cancelTaskNotification(ui, taskId)
                     }
                     ReminderIntents.ACTION_SNOOZE -> {
-                        val currentTask = repo.getTask(taskId)
-                        if (currentTask != null && !currentTask.completed) {
+                        if (!task.completed) {
                             val currentSettings = repo.prefs.current()
                             val minutes = currentSettings.snoozeMinutes.coerceAtLeast(1)
-                            NotifHelper.cancelTaskNotification(context, taskId)
+                            NotifHelper.cancelTaskNotification(ui, taskId)
                             val triggerMs = System.currentTimeMillis() + minutes.toLong() * 60_000L
                             ReminderScheduler.saveSnooze(context, taskId, triggerMs)
                             ReminderScheduler.scheduleAt(
@@ -468,7 +496,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                                 kind = ReminderIntents.KIND_TASK,
                             )
                         } else {
-                            NotifHelper.cancelTaskNotification(context, taskId)
+                            NotifHelper.cancelTaskNotification(ui, taskId)
                         }
                     }
                 }
@@ -489,6 +517,9 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_DATE_CHANGED,
+            // Sent when exact alarm permission is granted. The literal keeps
+            // this working on API levels that predate the constant.
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
         )
         if (intent.action !in allowedActions) return
         // A missed reminder is only delivered late after a real restart. A
@@ -496,6 +527,7 @@ class BootReceiver : BroadcastReceiver() {
         // same reminder again.
         val repostMissed = intent.action == Intent.ACTION_BOOT_COMPLETED ||
             intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+        val ui = LanguagePrefs.wrap(context)
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -519,7 +551,7 @@ class BootReceiver : BroadcastReceiver() {
                         repostMissed && ReminderDedupe.isMissed(trigger, now) -> {
                             if (ReminderDedupe.shouldPost(trigger, lastNotified)) {
                                 NotifHelper.showTaskNotification(
-                                    context,
+                                    ui,
                                     task,
                                     settings.snoozeMinutes,
                                     sounds,

@@ -2,6 +2,31 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.28.0
+
+Penyelesaian dan pengingat yang lebih andal: notifikasi lama tidak bisa lagi menyelesaikan kemunculan berikutnya, setiap penyelesaian bisa diurungkan, dan rangkaian kebiasaan mingguan dihitung per minggu.
+
+### Fitur baru
+
+- **Urungkan penyelesaian.** Menyelesaikan tugas, termasuk tugas berulang yang pindah ke tanggal berikutnya dan pilihan banyak sekaligus, menampilkan Urungkan di snackbar, yang mengembalikan tanggal, status selesai, subtugas dan riwayat penyelesaiannya.
+- **Hentikan suara akhir fokus.** Sesi fokus yang selesai bisa dibisukan dengan Hentikan suara, dan nadanya berhenti sendiri setelah 30 detik atau saat layar ditutup.
+
+### Peningkatan
+
+- **Bahasa aplikasi di mana-mana.** Notifikasi, widget dan teks awal pertama kali mengikuti bahasa yang dipilih di aplikasi, bukan hanya bahasa perangkat, dan tanggal notifikasi diformat dengan locale itu, bukan ISO.
+- **Pindah tugas berulang dengan sadar.** Pindah ke besok kini menanyakan apakah hanya kemunculan ini atau seluruh rangkaian, dan seluruh rangkaian menyetel ulang jadwal bulanan atau tahunannya.
+- **Alarm tepat setelah izin.** Saat izin alarm tepat diberikan, pengingat langsung dijadwalkan ulang tanpa menunggu restart berikutnya.
+- **Kemunculan hari ini dipertahankan.** Menyelesaikan tugas harian yang terlewat tidak lagi melewati hari ini dan melompat ke besok.
+- **Rangkaian kebiasaan mingguan.** Kebiasaan dengan target mingguan di bawah tujuh menghitung minggu berturut-turut yang mencapai target, dan minggu yang masih berjalan tidak memutus rangkaian.
+
+### Perbaikan bug
+
+- **Pengingat lama menyelesaikan kemunculan berikutnya.** Notifikasi tugas berulang yang sudah selesai dihapus saat penyelesaian, dan aksi Selesai dari notifikasi lama diabaikan saat tanggalnya tidak lagi cocok dengan tugas.
+- **Simpan catatan ganda.** Editor catatan mengabaikan ketukan kedua pada Simpan selama yang pertama berjalan.
+- **Editor tugas basi.** Simpan tetap nonaktif sampai tugas dimuat, penyimpanan ditolak saat baris berubah di tengah jalan dengan opsi Muat ulang, dan tugas yang dihapus di tempat lain dilaporkan, bukan dibuat ulang.
+- **Pengingat hilang diam-diam.** Pengingat yang waktunya sudah lewat kini menampilkan peringatan di editor, bukan menghilang tanpa pesan.
+- **Suara akhir fokus bertumpuk.** Penyelesaian manual tidak berbunyi, dan penyelesaian otomatis membatalkan alarm akhirnya lebih dulu sehingga nada layar dan notifikasi tidak berbunyi bersamaan.
+
 ## v2.27.0
 
 Cadangan yang selalu bisa dipulihkan, pemulihan terenkripsi yang hemat memori, dan lampiran yang melaporkan kegagalannya.

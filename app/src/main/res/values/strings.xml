@@ -277,6 +277,7 @@
     <string name="habit_name_hint">Habit name</string>
     <string name="habit_target">Days per week</string>
     <string name="habit_streak">%1$d day streak</string>
+    <string name="habit_streak_weeks">%1$d week streak</string>
     <string name="habit_this_week">This week</string>
     <string name="habit_done_today">Done today</string>
     <string name="habit_day_done">%1$s, done</string>
@@ -291,6 +292,7 @@
     <string name="habit_year_detail_body">Each square is a day. Filled squares are days you finished this habit.</string>
     <string name="habit_milestone_title">Milestone reached</string>
     <string name="habit_milestone_body">%1$d days in a row. Keep it going!</string>
+    <string name="habit_milestone_body_weeks">%1$d weeks in a row. Keep it going!</string>
     <string name="habit_milestone_keep">Keep going</string>
     <string name="delete_habit_confirm_title">Delete this habit?</string>
     <string name="delete_habit_confirm_body">Its history will be removed too.</string>
@@ -307,6 +309,7 @@
     <string name="focus_silent">Silent</string>
     <string name="focus_tone">Calm tone</string>
     <string name="focus_saved">Session saved</string>
+    <string name="focus_stop_sound">Stop sound</string>
     <string name="focus_duration_label">Duration</string>
     <string name="focus_in_progress">In focus</string>
 
@@ -382,12 +385,17 @@
     <string name="select_word">Select</string>
     <string name="open_word">Open</string>
     <string name="move_tomorrow_word">Move to tomorrow</string>
+    <string name="move_repeat_body">This task repeats. Move only this occurrence, or the whole series with its schedule?</string>
+    <string name="move_this_occurrence">This occurrence</string>
+    <string name="move_whole_series">Whole series</string>
     <string name="move_up_word">Move up</string>
     <string name="move_down_word">Move down</string>
     <string name="reorder_handle">Drag to reorder</string>
     <string name="undo_word">Undo</string>
     <string name="task_deleted_message">Task deleted</string>
     <string name="tasks_deleted_message">%1$d tasks deleted</string>
+    <string name="task_completed_message">Task completed</string>
+    <string name="tasks_completed_message">%1$d tasks completed</string>
     <string name="recording_word">Recording...</string>
     <string name="record_permission_denied">Microphone permission is needed to record a sound.</string>
     <string name="record_failed">Could not record. Try again.</string>
@@ -450,9 +458,15 @@
     <string name="faq_q4">How do I use Smart create?</string>
     <string name="faq_a4">Type a task the way you would say it, like "Dentist tomorrow 9 am @Health". tolist reads the date, time, category, and priority, then opens the normal editor for a final check.</string>
     <string name="editor_reminder_past">This reminder time is already in the past. Pick a later time or no reminder.</string>
+    <string name="editor_reminder_past_warning">This reminder time has passed, so it will not ring.</string>
     <string name="editor_repeat_reminder_helper">A repeating reminder fires once per occurrence, and completing the task schedules the next one.</string>
     <string name="editor_custom_days_required">Pick at least one day for custom repeat.</string>
     <string name="editor_save_failed">Could not save the task. Please try again.</string>
+    <string name="editor_task_loading">The task is still loading. Try again in a moment.</string>
+    <string name="editor_task_missing">This task no longer exists. It may have been deleted.</string>
+    <string name="editor_conflict_title">Task changed elsewhere</string>
+    <string name="editor_conflict_body">This task changed while the editor was open, for example completed from a reminder. Reload it to see the latest version.</string>
+    <string name="editor_conflict_reload">Reload</string>
     <string name="editor_discard_title">Discard changes?</string>
     <string name="editor_discard_body">Your edits to this task are not saved yet.</string>
     <string name="editor_discard_confirm">Discard</string>

@@ -2,6 +2,31 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.28.0
+
+Reliable completions and reminders: an old notification can no longer finish the next occurrence, every completion can be undone, and a weekly habit's streak counts weeks.
+
+### New features
+
+- **Undo a completion.** Completing a task, including a repeating one that moves to its next date and a bulk selection, shows Undo in the snackbar, which restores its date, completed state, subtasks and completion history.
+- **Stop the focus end sound.** A finished focus session can be silenced with Stop sound, and the tone stops by itself after 30 seconds or when the screen closes.
+
+### Improvements
+
+- **In-app language everywhere.** Notifications, widgets and the first-run seed text follow the language chosen in the app instead of only the device language, and notification dates are formatted in that locale instead of ISO.
+- **Move a repeating task on purpose.** Move to tomorrow now asks whether to move only this occurrence or the whole series, and the whole series re-anchors its monthly or yearly schedule.
+- **Exact alarms after permission.** When exact alarm permission is granted, reminders are rescheduled right away instead of waiting for the next reboot.
+- **Today's occurrence is kept.** Completing an overdue daily task no longer skips today and jumps to tomorrow.
+- **Weekly habit streaks.** A habit with a weekly target below seven counts consecutive weeks that reached the target, and the week in progress never breaks the streak.
+
+### Bug fixes
+
+- **Stale reminder completed the next occurrence.** The notification of a finished repeating task is removed on completion, and a Done action from an old notification is ignored when its date no longer matches the task.
+- **Double note save.** The note editor ignores a second tap on Save while the first one runs.
+- **Stale task editor.** Save stays disabled until the task is loaded, a save is refused when the row changed in the meantime with a Reload option, and a task deleted elsewhere is reported instead of being recreated.
+- **Silent reminder loss.** A reminder whose time already passed now shows a warning in the editor instead of disappearing without a word.
+- **Focus end sound overlap.** A manual finish is quiet, and an automatic one cancels the end alarm first so the screen tone and the notification never play together.
+
 ## v2.27.0
 
 Backups that always restore, encrypted restores that stay small in memory, and attachments that report what went wrong.
