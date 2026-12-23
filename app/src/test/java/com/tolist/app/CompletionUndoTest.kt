@@ -105,7 +105,7 @@ class CompletionUndoTest {
         repository.moveTaskToDate(db.taskDao().getById(id)!!, LocalDate.of(2026, 6, 15), moveSeries = true)
         assertEquals(15, db.taskDao().getById(id)!!.repeatAnchorDay)
 
-        repository.moveTaskToDate(db.taskDao().getById(id)!!, LocalDate.of(2026, 6, 16))
+        repository.moveTaskToDate(db.taskDao().getById(id)!!, LocalDate.of(2026, 6, 16), moveSeries = false)
         assertEquals(15, db.taskDao().getById(id)!!.repeatAnchorDay)
     }
 }

@@ -422,7 +422,6 @@ private fun ToListAppContent(
                         when (tab) {
                                 MainTab.TODAY -> TodayScreen(
                                     repo = repo,
-                                    settings = settings,
                                     snackbarHostState = snackbarHostState,
                                     onToggleComplete = toggleComplete,
                                     onBulkComplete = { tasks -> completionUndo.complete(tasks) },

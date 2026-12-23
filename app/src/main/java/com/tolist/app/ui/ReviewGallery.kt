@@ -511,7 +511,7 @@ fun TodayReviewScreen(
             confirmLabel = stringResource(R.string.review_move_pending),
             onConfirm = {
                 scope.launch {
-                    toMove.forEach { repo.moveTaskToDate(it, today.plusDays(1)) }
+                    toMove.forEach { repo.moveTaskToDate(it, today.plusDays(1), moveSeries = false) }
                 }
                 confirmMove = false
             },

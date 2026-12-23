@@ -2,6 +2,14 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.30.0
+
+Logika layar Hari Ini kini berada di ViewModel, dengan unit test untuknya.
+
+### Peningkatan
+
+- **Layar Hari Ini yang bisa diuji.** Penyaringan, pengurutan, pencarian, pilihan, tambah cepat dan aksi konteks dipindahkan dari composable ke ViewModel Hari Ini, jadi layar hanya menggambar state dan mengirim event, dan logika daftarnya tercakup unit test JVM.
+
 ## v2.29.0
 
 Pengerasan alur kunci dan cadangan, kebijakan keamanan yang lebih jelas, dan dukungan Android 16 (target SDK 36).
