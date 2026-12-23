@@ -105,6 +105,7 @@ private enum class MoreDest(val depth: Int) {
     SETTINGS(1),
     GALLERY(1),
     TODAY_REVIEW(1),
+    TRASH(1),
 }
 
 @Composable
@@ -113,6 +114,7 @@ fun ToListApp(
     pendingTaskId: Long,
     pendingAction: String?,
     pendingFocus: Boolean,
+    pendingShareText: String = "",
     onConsumePending: () -> Unit,
 ) {
     // No default value: the first frame must never assume "no PIN". The
@@ -131,6 +133,7 @@ fun ToListApp(
             pendingTaskId = pendingTaskId,
             pendingAction = pendingAction,
             pendingFocus = pendingFocus,
+            pendingShareText = pendingShareText,
             onConsumePending = onConsumePending,
         )
     }
@@ -143,6 +146,7 @@ private fun ToListAppContent(
     pendingTaskId: Long,
     pendingAction: String?,
     pendingFocus: Boolean,
+    pendingShareText: String,
     onConsumePending: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -182,6 +186,8 @@ private fun ToListAppContent(
     var editorPresetDate by remember { mutableStateOf<LocalDate?>(null) }
     var editorPrefill by remember { mutableStateOf<ParsedTask?>(null) }
     var smartOpen by remember { mutableStateOf(false) }
+    // Text shared into the app, handed to Today's quick add sheet once.
+    var sharedDraft by remember { mutableStateOf("") }
     var focusRequestTaskId by remember { mutableStateOf(0L) }
     var focusRequestLabel by remember { mutableStateOf("") }
     var moreDest by remember { mutableStateOf(MoreDest.ROOT) }
@@ -279,7 +285,7 @@ private fun ToListAppContent(
     var pendingReplace by remember { mutableStateOf<(() -> Unit)?>(null) }
     var confirmReplace by remember { mutableStateOf(false) }
 
-    LaunchedEffect(pendingTaskId, pendingAction, pendingFocus, unlocked, settings.pinHash) {
+    LaunchedEffect(pendingTaskId, pendingAction, pendingFocus, pendingShareText, unlocked, settings.pinHash) {
         if (settings.pinHash.isNotBlank() && !unlocked) return@LaunchedEffect
         val replace: (() -> Unit) -> Unit = { action ->
             if (editorOpen) {
@@ -290,6 +296,16 @@ private fun ToListAppContent(
             }
         }
         when {
+            pendingShareText.isNotBlank() -> {
+                val draft = pendingShareText
+                replace {
+                    tab = MainTab.TODAY
+                    editorOpen = false
+                    smartOpen = false
+                    sharedDraft = draft
+                }
+                onConsumePending()
+            }
             pendingTaskId > 0 -> {
                 val target = pendingTaskId
                 replace { openTask(target) }
@@ -428,6 +444,8 @@ private fun ToListAppContent(
                                     onOpenTask = ::openTask,
                                     onAddTask = { date -> openNewTask(date ?: LocalDate.now(), null) },
                                     onMoreOptions = { parsed -> openNewTask(LocalDate.ofEpochDay(parsed.dateEpochDay), parsed) },
+                                    sharedDraft = sharedDraft,
+                                    onSharedDraftConsumed = { sharedDraft = "" },
                                 )
                                 MainTab.CALENDAR -> CalendarScreen(
                                     repo = repo,
@@ -469,6 +487,7 @@ private fun ToListAppContent(
                                                 onOpenSmart = { smartOpen = true },
                                                 onOpenGallery = { moreDest = MoreDest.GALLERY },
                                                 onOpenTodayReview = { moreDest = MoreDest.TODAY_REVIEW },
+                                                onOpenTrash = { moreDest = MoreDest.TRASH },
                                             )
                                             MoreDest.SEARCH -> GlobalSearchScreen(
                                                 repo = repo,
@@ -491,6 +510,10 @@ private fun ToListAppContent(
                                                 repo = repo,
                                                 onToggleComplete = toggleComplete,
                                                 onOpenTask = ::openTask,
+                                                onBack = { moreDest = MoreDest.ROOT },
+                                            )
+                                            MoreDest.TRASH -> TrashScreen(
+                                                repo = repo,
                                                 onBack = { moreDest = MoreDest.ROOT },
                                             )
                                             MoreDest.TEMPLATES -> TemplatesScreen(

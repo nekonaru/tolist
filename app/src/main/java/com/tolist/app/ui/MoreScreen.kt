@@ -46,6 +46,7 @@ fun MoreScreen(
     onOpenSmart: () -> Unit,
     onOpenGallery: () -> Unit,
     onOpenTodayReview: () -> Unit,
+    onOpenTrash: () -> Unit,
 ) {
     val context = LocalContext.current
     val versionName = remember {
@@ -65,6 +66,7 @@ fun MoreScreen(
         Triple(ToIcons.Sparkles, R.string.more_smart, onOpenSmart),
         Triple(ToIcons.Menu, R.string.more_categories, onOpenCategories),
         Triple(ToIcons.Sun, R.string.more_themes, onOpenThemes),
+        Triple(ToIcons.Delete, R.string.more_trash, onOpenTrash),
         Triple(ToIcons.Settings, R.string.settings_title, onOpenSettings),
     )
     LazyColumn(

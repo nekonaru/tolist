@@ -85,6 +85,8 @@
 | **Undo delete** | Deleting a task or a selection shows Undo in a snackbar, which restores it with its subtasks and attachments |
 | **Context sheet** | Long press for star, duplicate, share, move to tomorrow, move one place up or down, select, open or delete |
 | **Share and duplicate** | Send a task as text, or copy it with its subtasks and attachments |
+| **Trash** | Deleted tasks wait 30 days in More, where you can restore them or delete them forever |
+| **Share into tolist** | Share text or a link from another app and it opens in quick add, ready to save as a task |
 
 ### Views
 

@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.ToListDatabase
 import com.tolist.app.data.ToListRepository
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -112,9 +113,12 @@ class CompletionHistoryTest {
         val task = db.taskDao().getById(taskId)!!
 
         val deleted = repository.deleteTasksForUndo(listOf(task))
-        assertTrue(db.taskCompletionDao().getByTask(taskId).isEmpty())
+        // A delete only moves the row to the Trash, so its history waits with it.
+        assertEquals(1, db.taskCompletionDao().getByTask(taskId).size)
+        assertTrue(db.taskDao().observeTrashed().first().any { it.id == taskId })
 
         repository.restoreDeletedTasks(deleted)
         assertEquals(1, db.taskCompletionDao().getByTask(taskId).size)
+        assertTrue(db.taskDao().observeTrashed().first().none { it.id == taskId })
     }
 }

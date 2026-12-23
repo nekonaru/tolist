@@ -262,6 +262,16 @@
     <string name="more_perfect_day">Perfect day</string>
     <string name="more_categories">Categories</string>
     <string name="more_themes">Themes</string>
+<string name="more_trash">Trash</string>
+<string name="trash_title">Trash</string>
+<string name="trash_empty_title">Trash is empty</string>
+<string name="trash_empty_body">Deleted tasks wait here for 30 days before they are removed.</string>
+<string name="trash_retention_note">Tasks in the Trash are removed automatically after 30 days.</string>
+<string name="trash_deleted_on">Deleted %1$s</string>
+<string name="trash_restore">Restore</string>
+<string name="trash_delete_forever">Delete forever</string>
+<string name="trash_delete_confirm_title">Delete forever?</string>
+<string name="trash_delete_confirm_body">This task and its attachment files will be removed permanently. This cannot be undone.</string>
     <string name="more_smart">Smart create</string>
     <string name="more_search">Search</string>
     <string name="search_all_hint">Search tasks, notes and templates</string>

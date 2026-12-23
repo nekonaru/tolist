@@ -43,7 +43,7 @@ class RepositoryCore(context: Context) {
     private val flags: SharedPreferences = appContext.getSharedPreferences("flags", Context.MODE_PRIVATE)
     private val widgetRefreshGate = WidgetRefreshGate()
 
-    suspend fun tasksOnce(): List<TaskEntity> = db.taskDao().observeAll().first()
+    suspend fun tasksOnce(): List<TaskEntity> = db.taskDao().observeAllIncludingTrashed().first()
 
     /**
      * Open tasks only, which is all the home screen widgets ever show, so a
@@ -109,6 +109,8 @@ class RepositoryCore(context: Context) {
         ) == PackageManager.PERMISSION_GRANTED
         if (!granted) return
         val task = db.taskDao().getById(taskId) ?: return
+        // A trashed row keeps no calendar entry, and a restore syncs it again.
+        if (task.deletedAtEpochMs > 0) return
         withContext(Dispatchers.IO) {
             try {
                 if (task.completed) {
@@ -134,7 +136,7 @@ class RepositoryCore(context: Context) {
 
     suspend fun rescheduleTask(taskId: Long) {
         val task = db.taskDao().getById(taskId) ?: return
-        if (task.completed) {
+        if (task.completed || task.deletedAtEpochMs > 0) {
             ReminderScheduler.cancelTask(appContext, task.id)
             NotifHelper.cancelTaskNotification(appContext, task.id)
         } else {

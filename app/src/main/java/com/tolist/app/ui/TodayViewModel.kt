@@ -373,6 +373,11 @@ class TodayViewModel(
 
     fun openQuickAdd() = update { it.copy(quickAddOpen = true, quickAddText = "") }
 
+    /** Opens the quick add sheet with [text] already typed, for a share. */
+    fun openQuickAddWithText(text: String) = update {
+        it.copy(quickAddOpen = true, quickAddText = text)
+    }
+
     fun dismissQuickAdd() = update { it.copy(quickAddOpen = false, quickAddText = "") }
 
     fun setQuickAddText(text: String) = update { it.copy(quickAddText = text) }

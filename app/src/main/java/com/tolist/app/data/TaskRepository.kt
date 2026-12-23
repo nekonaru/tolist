@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.tolist.app.domain.AttachmentCleanup
 import com.tolist.app.domain.AttachmentFiles
 import com.tolist.app.domain.RepeatLogic
+import com.tolist.app.domain.TrashLogic
 import com.tolist.app.reminder.NotifHelper
 import com.tolist.app.reminder.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
@@ -16,9 +17,9 @@ import java.nio.file.Files
 import java.time.LocalDate
 
 /**
- * A task removed from the list but kept in memory so a snackbar can bring it
- * back with the same id, subtasks, attachment rows and completion history.
- * Attachment files stay on disk until the deletion is discarded.
+ * A task moved to the Trash, kept in memory so a snackbar can bring it back
+ * with the same id, subtasks, attachment rows and completion history. The row
+ * and its attachment files stay in place until the Trash is purged.
  */
 data class DeletedTask(
     val task: TaskEntity,
@@ -36,6 +37,8 @@ class TaskRepository(private val core: RepositoryCore) {
     private val db = core.db
 
     val tasks: Flow<List<TaskEntity>> = db.taskDao().observeAll()
+    /** Deleted tasks waiting in the Trash, newest first. */
+    val trashedTasks: Flow<List<TaskEntity>> = db.taskDao().observeTrashed()
     val categories: Flow<List<CategoryEntity>> = db.categoryDao().observeAll()
     val templates: Flow<List<TemplateEntity>> = db.templateDao().observeAll()
     val galleryAttachments: Flow<List<TaskAttachmentEntity>> = db.attachmentDao().observeAllWithTask()
@@ -381,16 +384,63 @@ class TaskRepository(private val core: RepositoryCore) {
         core.refreshWidgets()
     }
 
+    /**
+     * Moves a task to the Trash. Its reminder, notification and calendar entry
+     * go right away, while the row and its attachment files stay until the row
+     * is purged, so a restore brings everything back.
+     */
     suspend fun deleteTask(task: TaskEntity) {
+        moveToTrash(listOf(task))
+    }
+
+    private suspend fun moveToTrash(tasks: List<TaskEntity>, at: Long = System.currentTimeMillis()) {
+        if (tasks.isEmpty()) return
         val appContext = core.appContext
+        withContext(NonCancellable) {
+            tasks.forEach { task ->
+                ReminderScheduler.cancelTask(appContext, task.id)
+                NotifHelper.cancelTaskNotification(appContext, task.id)
+                if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
+            }
+            tasks.map { it.id }.chunked(500).forEach { db.taskDao().trashByIds(it, at) }
+        }
+        core.refreshWidgets()
+    }
+
+    /** Puts a trashed task back and schedules its reminder again. */
+    suspend fun restoreTask(task: TaskEntity) {
+        db.taskDao().restoreByIds(listOf(task.id))
+        withContext(NonCancellable) {
+            core.rescheduleTask(task.id)
+            core.syncCalendarFor(task.id)
+        }
+        core.refreshWidgets()
+    }
+
+    /** Removes one trashed task for good, with its attachment files. */
+    suspend fun deleteTaskForever(task: TaskEntity) {
         val attachmentPaths = db.attachmentDao().getByTask(task.id).map { it.path } + task.attachmentPath
         withContext(NonCancellable) {
-            ReminderScheduler.cancelTask(appContext, task.id)
-            NotifHelper.cancelTaskNotification(appContext, task.id)
-            if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
-            // Remove the rows first: a file still referenced by another task is
-            // then kept by deleteAttachmentFile instead of being deleted twice.
             db.taskDao().deleteById(task.id)
+            attachmentPaths.forEach { core.deleteAttachmentFile(it) }
+        }
+        core.refreshWidgets()
+    }
+
+    /**
+     * Drops trashed rows whose deletion is older than the retention window,
+     * with their attachment files. Runs at app start.
+     */
+    suspend fun purgeExpiredTrash(now: Long = System.currentTimeMillis()) {
+        val expired = db.taskDao().getTrashedBefore(TrashLogic.expiryCutoff(now))
+        if (expired.isEmpty()) return
+        val expiredIds = TrashLogic.expiredIds(expired.map { it.id to it.deletedAtEpochMs }, now)
+        if (expiredIds.isEmpty()) return
+        val attachmentPaths = expired.flatMap { task ->
+            db.attachmentDao().getByTask(task.id).map { it.path } + task.attachmentPath
+        }
+        withContext(NonCancellable) {
+            expiredIds.chunked(500).forEach { db.taskDao().deleteByIds(it) }
             attachmentPaths.forEach { core.deleteAttachmentFile(it) }
         }
         core.refreshWidgets()
@@ -415,12 +465,11 @@ class TaskRepository(private val core: RepositoryCore) {
     }
 
     /**
-     * A task removed from the list but kept in memory so a snackbar can bring
-     * it back with the same id, subtasks and attachment rows. Attachment files
-     * stay on disk until [discardDeletedTasks] runs.
+     * Moves tasks to the Trash and keeps a snapshot for the undo snackbar.
+     * The rows and files are not removed, so [restoreDeletedTasks] only has to
+     * clear the stamp and [discardDeletedTasks] has nothing left to do.
      */
     suspend fun deleteTasksForUndo(tasks: List<TaskEntity>): List<DeletedTask> {
-        val appContext = core.appContext
         val deleted = tasks.map { task ->
             DeletedTask(
                 task,
@@ -429,50 +478,26 @@ class TaskRepository(private val core: RepositoryCore) {
                 db.taskCompletionDao().getByTask(task.id),
             )
         }
-        withContext(NonCancellable) {
-            tasks.forEach { task ->
-                ReminderScheduler.cancelTask(appContext, task.id)
-                NotifHelper.cancelTaskNotification(appContext, task.id)
-                if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
-            }
-            tasks.map { it.id }.chunked(500).forEach { db.taskDao().deleteByIds(it) }
-        }
-        core.refreshWidgets()
+        moveToTrash(tasks)
         return deleted
     }
 
     suspend fun restoreDeletedTasks(deleted: List<DeletedTask>) {
         if (deleted.isEmpty()) return
-        val restoredIds = mutableListOf<Long>()
-        db.withTransaction {
-            deleted.forEach { item ->
-                // Keep the original id when it is still free. If a new task
-                // took it in the meantime, restore as a fresh row instead of
-                // overwriting that task.
-                val targetId = if (db.taskDao().getById(item.task.id) == null) {
-                    db.taskDao().insert(item.task)
-                } else {
-                    db.taskDao().insert(item.task.copy(id = 0))
-                }
-                item.subtasks.forEach { db.subTaskDao().insert(it.copy(id = 0, taskId = targetId)) }
-                item.attachments.forEach { db.attachmentDao().insert(it.copy(id = 0, taskId = targetId)) }
-                item.completions.forEach { db.taskCompletionDao().insert(it.copy(id = 0, taskId = targetId)) }
-                restoredIds.add(targetId)
-            }
-        }
-        restoredIds.forEach { id ->
+        val ids = deleted.map { it.task.id }
+        db.taskDao().restoreByIds(ids)
+        ids.forEach { id ->
             core.rescheduleTask(id)
             core.syncCalendarFor(id)
         }
         core.refreshWidgets()
     }
 
-    suspend fun discardDeletedTasks(deleted: List<DeletedTask>) {
-        deleted.forEach { item ->
-            item.attachments.forEach { core.deleteAttachmentFile(it.path) }
-            core.deleteAttachmentFile(item.task.attachmentPath)
-        }
-    }
+    /**
+     * The snackbar expired without Undo. The tasks simply stay in the Trash
+     * with their files, to be restored there or purged after 30 days.
+     */
+    suspend fun discardDeletedTasks(deleted: List<DeletedTask>) = Unit
 
     /** Writes a manual order to sortOrder, used after a drag or a move action. */
     suspend fun renumberSortOrder(orderedIds: List<Long>) {

@@ -2,6 +2,19 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.35.0
+
+Tugas yang dihapus kini menunggu di Tempat sampah selama 30 hari, dan teks yang dibagikan dari aplikasi lain terbuka sebagai draf tambah cepat.
+
+### Fitur baru
+
+- **Tempat sampah.** Menghapus tugas tidak langsung menghilangkannya: tugas pindah ke Tempat sampah di Lainnya, yang menampilkan tanggal hapus dan menyediakan Pulihkan atau Hapus permanen, dan baris yang lebih tua dari 30 hari dibersihkan otomatis saat aplikasi dibuka. Urungkan tetap mengembalikan tugas, dan file lampiran bertahan sampai barisnya benar-benar hilang.
+- **Bagikan ke tolist.** Membagikan teks atau tautan dari aplikasi lain, misalnya aksi Bagikan di browser, membuka tolist dengan teks yang sudah diketik di tambah cepat, siap disimpan sebagai tugas.
+
+### Peningkatan
+
+- **Cadangan memuat Tempat sampah.** Cadangan yang diekspor juga memuat tugas di Tempat sampah, dan mengimpornya memulihkan tugas itu ke Tempat sampah, jadi pemulihan tidak pernah kehilangan tugas yang masih bisa diselamatkan.
+
 ## v2.34.0
 
 Layar Hari Ini mendapat header dan daftar baru: hero mengecil saat digulir, baris tugas ringkas dan dikelompokkan per waktu, satu tombol Tambah menggantikan dua tombol bawah, dan Material You masuk ke pilihan tema.

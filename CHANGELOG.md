@@ -2,6 +2,19 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.35.0
+
+Deleted tasks now wait in a Trash for 30 days, and text shared from another app opens as a quick add draft.
+
+### New features
+
+- **Trash.** Deleting a task no longer removes it at once: it moves to the Trash in More, which shows its delete date and offers Restore or Delete forever, and rows older than 30 days are purged automatically when the app starts. Undo still brings a task back, and attachment files stay on disk until the row is really gone.
+- **Share into tolist.** Sharing text or a link from another app, for example a browser's Share action, opens tolist with the text already typed in the quick add sheet, ready to save as a task.
+
+### Improvements
+
+- **Backups include the Trash.** An exported backup holds trashed tasks too, and importing it restores them into the Trash, so a restore never loses a task that could still be recovered.
+
 ## v2.34.0
 
 The Today screen gets a redesigned header and list: the hero collapses as you scroll, rows are compact and grouped by time of day, one Add button replaces the two bottom buttons, and Material You joins the theme choices.

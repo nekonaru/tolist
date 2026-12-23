@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -134,5 +135,33 @@ class TodayQueriesTest {
 
         assertEquals(listOf("starred"), db.taskDao().observeStarred().first().map { it.title })
         assertEquals(listOf("in category"), db.taskDao().observeByCategory(7).first().map { it.title })
+    }
+
+    @Test
+    fun trashedRowsLeaveEveryListButStayForBackupAndRestore() = runBlocking {
+        val live = insert("live", 10, starred = true, categoryId = 7)
+        val trashed = insert("trashed", 10, starred = true, categoryId = 7)
+        db.taskDao().trashByIds(listOf(trashed), 500L)
+
+        // Every list query skips the Trash.
+        assertEquals(listOf("live"), db.taskDao().observeAll().first().map { it.title })
+        assertEquals(listOf("live"), db.taskDao().observeDay(10, includeCompleted = true).first().map { it.title })
+        assertEquals(listOf("live"), db.taskDao().observeOverdue(11).first().map { it.title })
+        assertEquals(listOf("live"), db.taskDao().observeStarred().first().map { it.title })
+        assertEquals(listOf("live"), db.taskDao().observeByCategory(7).first().map { it.title })
+        assertTrue(db.taskDao().observeMatching("trashed").first().isEmpty())
+        assertTrue(db.taskDao().search("trashed").first().isEmpty())
+        assertTrue(db.taskDao().getOpen().none { it.id == trashed })
+
+        // The Trash itself, the backup and the attachment cleanup still see it.
+        assertEquals(listOf("trashed"), db.taskDao().observeTrashed().first().map { it.title })
+        assertTrue(db.taskDao().observeAllIncludingTrashed().first().any { it.id == trashed })
+        assertEquals(1, db.taskDao().getTrashedBefore(500L).size)
+
+        // Restoring clears the stamp and brings it back to the lists.
+        db.taskDao().restoreByIds(listOf(trashed))
+        assertEquals(2, db.taskDao().observeDay(10, includeCompleted = true).first().size)
+        assertTrue(db.taskDao().observeTrashed().first().isEmpty())
+        assertEquals(live, db.taskDao().observeAll().first().first { it.title == "live" }.id)
     }
 }
