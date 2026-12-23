@@ -10,6 +10,7 @@ import android.widget.RemoteViews
 import androidx.core.graphics.ColorUtils
 import com.tolist.app.MainActivity
 import com.tolist.app.R
+import com.tolist.app.data.LanguagePrefs
 import com.tolist.app.data.RepositoryProvider
 import com.tolist.app.data.TaskEntity
 import com.tolist.app.domain.RepeatLogic
@@ -21,7 +22,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
 
 private const val DEFAULT_WIDGET_ACCENT = 0xFF2563EB.toInt()
 
@@ -117,6 +117,10 @@ object WidgetUpdater {
     }
 
     fun refreshFromTasks(context: Context, tasks: List<TaskEntity>, pinSet: Boolean) {
+        // A widget receiver is not an activity: read text in the in-app
+        // language and format dates with the same locale.
+        val ui = LanguagePrefs.wrap(context)
+        val locale = LanguagePrefs.locale(context)
         val today = LocalDate.now()
         val todayTasks = tasks
             .filter { !it.completed && it.dateEpochDay <= today.toEpochDay() }
@@ -129,14 +133,14 @@ object WidgetUpdater {
             }
             val timeText = if (task.timeMinutes in 0..1439) {
                 " " + LocalTime.of(task.timeMinutes / 60, task.timeMinutes % 60)
-                    .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()))
+                    .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
             } else {
                 ""
             }
             "$prefix ${task.title}$timeText"
         }
-        val lockedText = context.getString(R.string.widget_locked)
-        val todayContent = if (lines.isEmpty()) context.getString(R.string.widget_empty) else lines.joinToString("\n")
+        val lockedText = ui.getString(R.string.widget_locked)
+        val todayContent = if (lines.isEmpty()) ui.getString(R.string.widget_empty) else lines.joinToString("\n")
         val body = WidgetMask.body(pinSet, todayContent, lockedText)
         val openTasks = tasks.filter { !it.completed }
         val todayCount = openTasks.count { it.dateEpochDay == today.toEpochDay() }
@@ -156,17 +160,17 @@ object WidgetUpdater {
             .take(5)
             .map { task ->
                 val day = LocalDate.ofEpochDay(task.dateEpochDay)
-                val dateText = day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(Locale.getDefault()))
+                val dateText = day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale))
                 val timeText = if (task.timeMinutes in 0..1439) {
                     " " + LocalTime.of(task.timeMinutes / 60, task.timeMinutes % 60)
-                        .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()))
+                        .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
                 } else {
                     ""
                 }
                 "- ${task.title} ($dateText$timeText)"
             }
         val nextContent = if (upcomingLines.isEmpty()) {
-            context.getString(R.string.widget_next_empty)
+            ui.getString(R.string.widget_next_empty)
         } else {
             upcomingLines.joinToString("\n")
         }
@@ -211,8 +215,9 @@ object WidgetUpdater {
     }
 
     fun updateNextWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
+        val ui = LanguagePrefs.wrap(context)
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val body = prefs.getString(KEY_NEXT_BODY, null) ?: context.getString(R.string.widget_next_empty)
+        val body = prefs.getString(KEY_NEXT_BODY, null) ?: ui.getString(R.string.widget_next_empty)
         val views = RemoteViews(context.packageName, R.layout.widget_next)
         views.setTextViewText(R.id.widget_next_body, body)
         val openPending = PendingIntent.getActivity(
@@ -234,14 +239,17 @@ object WidgetUpdater {
     }
 
     fun updateInspirationWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
-        val quotes = context.resources.getStringArray(R.array.inspiration_quotes)
+        val ui = LanguagePrefs.wrap(context)
+        val quotes = ui.resources.getStringArray(R.array.inspiration_quotes)
         val dayOfYear = LocalDate.now().dayOfYear
         val quote = if (quotes.isEmpty()) "" else quotes[dayOfYear % quotes.size]
         val views = RemoteViews(context.packageName, R.layout.widget_inspiration)
         views.setTextViewText(R.id.widget_inspiration_text, quote)
         views.setTextViewText(
             R.id.widget_inspiration_date,
-            LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())),
+            LocalDate.now().format(
+                DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LanguagePrefs.locale(context)),
+            ),
         )
         val openPending = PendingIntent.getActivity(
             context,
@@ -271,7 +279,7 @@ object WidgetUpdater {
         }
         val views = RemoteViews(context.packageName, R.layout.widget_month)
         val monthTitle = month.format(
-            java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()),
+            java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", LanguagePrefs.locale(context)),
         )
         views.setTextViewText(R.id.month_title, monthTitle)
         val firstDayOffset = month.atDay(1).dayOfWeek.value - 1
@@ -311,23 +319,24 @@ object WidgetUpdater {
     }
 
     fun updateCountWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
+        val ui = LanguagePrefs.wrap(context)
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val current = prefs.getString(KEY_DATE, "") == LocalDate.now().toString()
         val todayCount = if (current) prefs.getInt(KEY_TODAY_COUNT, 0) else 0
         val overdueCount = if (current) prefs.getInt(KEY_OVERDUE_COUNT, 0) else 0
         val views = RemoteViews(context.packageName, R.layout.widget_count)
         views.setTextViewText(R.id.widget_count_number, (todayCount + overdueCount).toString())
-        views.setTextViewText(R.id.widget_count_label, context.getString(R.string.widget_count_title))
+        views.setTextViewText(R.id.widget_count_label, ui.getString(R.string.widget_count_title))
         views.setTextViewText(
             R.id.widget_count_overdue,
-            if (overdueCount > 0) context.getString(R.string.widget_count_overdue, overdueCount) else "",
+            if (overdueCount > 0) ui.getString(R.string.widget_count_overdue, overdueCount) else "",
         )
         views.setContentDescription(
             R.id.widget_count_root,
             if (overdueCount > 0) {
-                context.getString(R.string.widget_count_description_overdue, todayCount + overdueCount, overdueCount)
+                ui.getString(R.string.widget_count_description_overdue, todayCount + overdueCount, overdueCount)
             } else {
-                context.getString(R.string.widget_count_description, todayCount + overdueCount)
+                ui.getString(R.string.widget_count_description, todayCount + overdueCount)
             },
         )
         val openPending = PendingIntent.getActivity(
@@ -367,9 +376,10 @@ object WidgetUpdater {
             R.id.widget_week_count_0, R.id.widget_week_count_1, R.id.widget_week_count_2, R.id.widget_week_count_3,
             R.id.widget_week_count_4, R.id.widget_week_count_5, R.id.widget_week_count_6,
         )
+        val locale = LanguagePrefs.locale(context)
         for (index in 0..6) {
             val day = weekStart.plusDays(index.toLong())
-            views.setTextViewText(dayIds[index], day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault()))
+            views.setTextViewText(dayIds[index], day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, locale))
             views.setTextViewText(countIds[index], (counts.getOrNull(index) ?: 0).toString())
         }
         val openPending = PendingIntent.getActivity(
@@ -391,17 +401,18 @@ object WidgetUpdater {
     }
 
     fun updateTodayWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
+        val ui = LanguagePrefs.wrap(context)
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val cachedDate = prefs.getString(KEY_DATE, "")
         val body = if (cachedDate == LocalDate.now().toString()) {
-            prefs.getString(KEY_BODY, null) ?: context.getString(R.string.widget_empty)
+            prefs.getString(KEY_BODY, null) ?: ui.getString(R.string.widget_empty)
         } else {
-            context.getString(R.string.widget_empty)
+            ui.getString(R.string.widget_empty)
         }
         val views = RemoteViews(context.packageName, R.layout.widget_today)
         val dateText = LocalDate.now()
-            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()))
-        views.setTextViewText(R.id.widget_title, "${context.getString(R.string.widget_today_title)} - $dateText")
+            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LanguagePrefs.locale(context)))
+        views.setTextViewText(R.id.widget_title, "${ui.getString(R.string.widget_today_title)} - $dateText")
         views.setTextViewText(R.id.widget_body, body)
         val openPending = PendingIntent.getActivity(
             context,

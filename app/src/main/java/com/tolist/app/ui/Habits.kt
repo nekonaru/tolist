@@ -90,7 +90,7 @@ fun HabitsScreen(repo: ToListRepository) {
     var showDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<HabitEntity?>(null) }
     var detailHabitId by remember { mutableStateOf<Long?>(null) }
-    var milestone by remember { mutableStateOf(0) }
+    var milestone by remember { mutableStateOf<StreakMilestone?>(null) }
     val today = LocalDate.now()
     val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val logsByHabit = remember(logs) { logs.groupBy { it.habitId } }
@@ -135,11 +135,11 @@ fun HabitsScreen(repo: ToListRepository) {
                     .filter { it.done }
                     .map { LocalDate.ofEpochDay(it.dateEpochDay) }
                     .toSet()
-                val streak = HabitLogic.streak(doneDays, today)
+                val streak = HabitLogic.streak(doneDays, today, habit.targetPerWeek)
                 val weekCount = HabitLogic.countInWeek(doneDays, weekStart)
                 val color = habit.colorHex.toComposeColor()
                 val onToggle: (LocalDate) -> Unit = { day ->
-                    reachedMilestone(doneDays, day, today)?.let { milestone = it }
+                    reachedMilestone(doneDays, day, today, habit.targetPerWeek)?.let { milestone = it }
                     scope.launch { repo.toggleHabitDay(habit.id, day.toEpochDay()) }
                 }
                 HabitCard(
@@ -190,8 +190,8 @@ fun HabitsScreen(repo: ToListRepository) {
             onDismiss = { showDialog = false },
         )
     }
-    if (milestone > 0) {
-        HabitMilestoneDialog(streak = milestone, onDismiss = { milestone = 0 })
+    milestone?.let { reached ->
+        HabitMilestoneDialog(milestone = reached, onDismiss = { milestone = null })
     }
 }
 
@@ -255,7 +255,10 @@ private fun HabitCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = stringResource(R.string.habit_streak, streak),
+                    text = stringResource(
+                        if (habit.targetPerWeek in 1..6) R.string.habit_streak_weeks else R.string.habit_streak,
+                        streak,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -450,14 +453,19 @@ private fun HabitDetailScreen(
         logs.filter { it.done }.map { LocalDate.ofEpochDay(it.dateEpochDay) }.toSet()
     }
     val color = habit.colorHex.toComposeColor()
-    val currentStreak = HabitLogic.streak(doneDays, today)
-    val bestStreak = HabitLogic.bestStreak(doneDays)
+    val weeklyTarget = habit.targetPerWeek in 1..6
+    val currentStreak = HabitLogic.streak(doneDays, today, habit.targetPerWeek)
+    val bestStreak = if (weeklyTarget) {
+        HabitLogic.bestWeekStreak(doneDays, habit.targetPerWeek)
+    } else {
+        HabitLogic.bestStreak(doneDays)
+    }
     val weekCount = HabitLogic.countInWeek(doneDays, weekStart)
-    var milestone by remember { mutableStateOf(0) }
+    var milestone by remember { mutableStateOf<StreakMilestone?>(null) }
     var editing by remember { mutableStateOf(false) }
 
     fun toggleDay(day: LocalDate) {
-        reachedMilestone(doneDays, day, today)?.let { milestone = it }
+        reachedMilestone(doneDays, day, today, habit.targetPerWeek)?.let { milestone = it }
         scope.launch { repo.toggleHabitDay(habit.id, day.toEpochDay()) }
     }
 
@@ -571,8 +579,8 @@ private fun HabitDetailScreen(
     if (editing) {
         HabitEditDialog(repo = repo, habit = habit, onDismiss = { editing = false })
     }
-    if (milestone > 0) {
-        HabitMilestoneDialog(streak = milestone, onDismiss = { milestone = 0 })
+    milestone?.let { reached ->
+        HabitMilestoneDialog(milestone = reached, onDismiss = { milestone = null })
     }
 }
 
@@ -669,18 +677,30 @@ private fun HabitYearHeatmap(doneDays: Set<LocalDate>, color: Color) {
     }
 }
 
-private val milestoneStreaks = setOf(7, 30, 100)
+/** A reached streak, counted in days or in weeks for a weekly target. */
+private data class StreakMilestone(val value: Int, val weeks: Boolean)
 
-private fun reachedMilestone(doneDays: Set<LocalDate>, day: LocalDate, today: LocalDate): Int? {
+private val dayMilestones = setOf(7, 30, 100)
+private val weekMilestones = setOf(4, 12, 52)
+
+private fun reachedMilestone(
+    doneDays: Set<LocalDate>,
+    day: LocalDate,
+    today: LocalDate,
+    targetPerWeek: Int,
+): StreakMilestone? {
     if (day in doneDays) return null
-    return HabitLogic.streak(doneDays + day, today).takeIf { it in milestoneStreaks }
+    val weeks = targetPerWeek in 1..6
+    val streak = HabitLogic.streak(doneDays + day, today, targetPerWeek)
+    val milestones = if (weeks) weekMilestones else dayMilestones
+    return if (streak in milestones) StreakMilestone(streak, weeks) else null
 }
 
 @Composable
-private fun HabitMilestoneDialog(streak: Int, onDismiss: () -> Unit) {
+private fun HabitMilestoneDialog(milestone: StreakMilestone, onDismiss: () -> Unit) {
     val scale = remember { Animatable(0.5f) }
     val fade = remember { Animatable(0f) }
-    LaunchedEffect(streak) {
+    LaunchedEffect(milestone) {
         launch { fade.animateTo(1f, androidx.compose.animation.core.tween(Motion.Medium)) }
         scale.animateTo(1f, Motion.BouncySpring)
     }
@@ -714,7 +734,7 @@ private fun HabitMilestoneDialog(streak: Int, onDismiss: () -> Unit) {
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = streak.toString(),
+                            text = milestone.value.toString(),
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimary,
@@ -736,7 +756,10 @@ private fun HabitMilestoneDialog(streak: Int, onDismiss: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = stringResource(R.string.habit_milestone_body, streak),
+                    text = stringResource(
+                        if (milestone.weeks) R.string.habit_milestone_body_weeks else R.string.habit_milestone_body,
+                        milestone.value,
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

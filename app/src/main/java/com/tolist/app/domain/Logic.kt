@@ -40,10 +40,12 @@ object RepeatLogic {
     /**
      * The next date of a repeating task that was just completed on [current].
      *
-     * The result is always at least one step after [current], and when the
-     * task is overdue it is also after [today]. The step is computed from the
-     * date distance instead of walking one day at a time, so an ancient task
-     * moves to the future no matter how far behind it is.
+     * The result is always at least one step after [current]. When the task is
+     * overdue the result is also never before [today], so completing
+     * yesterday's daily task keeps today's occurrence instead of jumping to
+     * tomorrow. The step is computed from the date distance instead of
+     * walking one day at a time, so an ancient task moves to the future no
+     * matter how far behind it is.
      *
      * [anchorDay] keeps a monthly series on its start day: a task created on
      * Jan 31 gives Feb 28, then Mar 31, instead of Feb 28 and then Mar 28.
@@ -61,11 +63,13 @@ object RepeatLogic {
         anchorDay: Int = 0,
     ): LocalDate? {
         val step = interval.coerceAtLeast(1)
+        // The first date the next occurrence may fall on: today for an
+        // overdue task (its occurrence today is still due), else the day
+        // after the one just completed.
+        val floor = if (current.isBefore(today)) today else current.plusDays(1)
         if (repeatType == "CUSTOM") {
             if (weekdaysBitmask == 0) return null
-            var cursor = current.plusDays(1)
-            // An overdue task starts from after today, not from its old date.
-            if (current.isBefore(today)) cursor = maxOf(cursor, today.plusDays(1))
+            var cursor = maxOf(current.plusDays(1), floor)
             var guard = 0
             while (weekdaysBitmask and weekdayBit(cursor.dayOfWeek) == 0) {
                 cursor = cursor.plusDays(1)
@@ -75,22 +79,21 @@ object RepeatLogic {
             return cursor
         }
         if (repeatType == "NONE") return null
-        val bound = if (current.isBefore(today)) today else current
-        var steps = (stepsBetween(current, bound, repeatType).coerceAtLeast(0L) / step) + 1L
+        var steps = stepsBetween(current, floor, repeatType).coerceAtLeast(0L) / step
         var candidate = addSteps(current, repeatType, steps * step, anchorDay) ?: return null
         // Month and year arithmetic clamps (Jan 31 plus one month is Feb 28),
-        // so adjust one step at a time until the date is really after the bound.
+        // so adjust one step at a time until the date really reaches the floor.
         var guard = 0
-        while (!candidate.isAfter(bound) && guard < 100) {
+        while (candidate.isBefore(floor) && guard < 200) {
             steps++
             candidate = addSteps(current, repeatType, steps * step, anchorDay) ?: return null
             guard++
         }
         // And never skip an occurrence when the estimate landed too far.
         guard = 0
-        while (steps > 1L && guard < 100) {
+        while (steps > 0L && guard < 200) {
             val previous = addSteps(current, repeatType, (steps - 1L) * step, anchorDay) ?: break
-            if (!previous.isAfter(bound)) break
+            if (previous.isBefore(floor)) break
             steps--
             candidate = previous
             guard++
@@ -235,7 +238,19 @@ object SearchLogic {
 }
 
 object HabitLogic {
-    fun streak(doneDays: Set<LocalDate>, today: LocalDate): Int {
+    /** Monday of the week [day] belongs to. */
+    private fun weekStartOf(day: LocalDate): LocalDate =
+        day.with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+    /**
+     * Current streak. A habit with a full week target counts consecutive done
+     * days, with yesterday as a grace day. A habit whose target is fewer than
+     * seven days counts consecutive weeks that reached the target, and the
+     * week in progress only breaks the streak once it is over, since it can
+     * still reach the target.
+     */
+    fun streak(doneDays: Set<LocalDate>, today: LocalDate, targetPerWeek: Int = 7): Int {
+        if (targetPerWeek in 1..6) return weekStreak(doneDays, today, targetPerWeek)
         var cursor = when {
             doneDays.contains(today) -> today
             doneDays.contains(today.minusDays(1)) -> today.minusDays(1)
@@ -247,6 +262,45 @@ object HabitLogic {
             cursor = cursor.minusDays(1)
         }
         return count
+    }
+
+    /** Consecutive weeks that reached [targetPerWeek], newest week first. */
+    fun weekStreak(doneDays: Set<LocalDate>, today: LocalDate, targetPerWeek: Int): Int {
+        if (targetPerWeek <= 0) return 0
+        var weekStart = weekStartOf(today)
+        var weeks = 0
+        // The current week is still running: it counts once it is reached, but
+        // a short count today does not end the streak.
+        if (countInWeek(doneDays, weekStart) >= targetPerWeek) weeks++
+        weekStart = weekStart.minusWeeks(1)
+        var guard = 0
+        while (countInWeek(doneDays, weekStart) >= targetPerWeek && guard < 10000) {
+            weeks++
+            weekStart = weekStart.minusWeeks(1)
+            guard++
+        }
+        return weeks
+    }
+
+    /** Longest run of consecutive weeks that reached [targetPerWeek]. */
+    fun bestWeekStreak(doneDays: Set<LocalDate>, targetPerWeek: Int): Int {
+        if (targetPerWeek <= 0 || doneDays.isEmpty()) return 0
+        var cursor = weekStartOf(doneDays.min())
+        val last = weekStartOf(doneDays.max())
+        var best = 0
+        var run = 0
+        var guard = 0
+        while (!cursor.isAfter(last) && guard < 10000) {
+            if (countInWeek(doneDays, cursor) >= targetPerWeek) {
+                run++
+                if (run > best) best = run
+            } else {
+                run = 0
+            }
+            cursor = cursor.plusWeeks(1)
+            guard++
+        }
+        return best
     }
 
     fun countInWeek(doneDays: Set<LocalDate>, weekStart: LocalDate): Int {

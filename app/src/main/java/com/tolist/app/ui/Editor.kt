@@ -129,6 +129,7 @@ fun TaskEditorScreen(
     taskId: Long,
     presetDate: LocalDate? = null,
     prefill: ParsedTask? = null,
+    onToggleComplete: (TaskEntity) -> Unit,
     onBack: () -> Unit,
     onOpenFocus: (Long, String) -> Unit,
 ) {
@@ -140,10 +141,15 @@ fun TaskEditorScreen(
     val completions by completionsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     var existingState by remember(taskId) { mutableStateOf<TaskEntity?>(null) }
+    var loaded by remember(taskId) { mutableStateOf(taskId == 0L) }
     LaunchedEffect(taskId) {
         existingState = if (taskId > 0) repo.getTask(taskId) else null
+        loaded = true
     }
     val existing = existingState
+    // The row was deleted elsewhere: the editor says so instead of saving the
+    // empty form as a brand new task.
+    val missing = taskId > 0 && loaded && existing == null
 
     var initialized by rememberSaveable(taskId) { mutableStateOf(false) }
     var title by rememberSaveable(taskId) { mutableStateOf(prefill?.title ?: "") }
@@ -178,6 +184,8 @@ fun TaskEditorScreen(
     val subs = rememberSaveable(taskId, saver = SubDraftSaver) { mutableStateListOf<SubDraft>() }
     // A save is in flight: the button is disabled and a second tap is ignored.
     var saving by remember(taskId) { mutableStateOf(false) }
+    // The row changed elsewhere (completed from a reminder) while it was open.
+    var conflict by remember(taskId) { mutableStateOf(false) }
     // Attachment copies in flight, and the last failure to show.
     var copying by remember(taskId) { mutableIntStateOf(0) }
     var attachError by remember(taskId) { mutableStateOf("") }
@@ -293,6 +301,12 @@ fun TaskEditorScreen(
         // A second tap while the first save is still running must not insert
         // the task twice.
         if (saving) return
+        // Saving before the row has loaded would write a new task with the
+        // default fields, and a row that no longer exists cannot be saved.
+        if (taskId > 0 && existing == null) {
+            errorText = context.getString(if (missing) R.string.editor_task_missing else R.string.editor_task_loading)
+            return
+        }
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) {
             errorText = context.getString(R.string.title_required)
@@ -345,6 +359,20 @@ fun TaskEditorScreen(
         saving = true
         scope.launch {
             try {
+                // The row may have changed while the editor was open, for
+                // example completed from a reminder. Writing the whole stale
+                // row would undo that, so the latest row is compared first.
+                val latest = if (entity.id > 0L) repo.getTask(entity.id) else null
+                if (entity.id > 0L && latest == null) {
+                    saving = false
+                    errorText = context.getString(R.string.editor_task_missing)
+                    return@launch
+                }
+                if (latest != null && latest.updatedAtEpochMs != base?.updatedAtEpochMs) {
+                    saving = false
+                    conflict = true
+                    return@launch
+                }
                 repo.saveTask(entity, subEntities, attachments.map { it.path to it.kind })
                 onBack()
             } catch (e: Exception) {
@@ -442,6 +470,14 @@ fun TaskEditorScreen(
                 if (errorText.isNotEmpty()) {
                     Text(
                         text = errorText,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                if (missing && errorText.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.editor_task_missing),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(top = 6.dp),
@@ -558,6 +594,18 @@ fun TaskEditorScreen(
                             onClick = { reminder = value },
                         )
                     }
+                }
+                // A reminder whose moment already passed is dropped by the
+                // scheduler, so say it here instead of losing it silently.
+                if (reminder >= 0 && existing?.completed != true &&
+                    ReminderTime.isPast(date.toEpochDay(), if (hasTime) timeMinutes else -1, reminder)
+                ) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.editor_reminder_past_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -817,9 +865,21 @@ fun TaskEditorScreen(
                     Row {
                         OutlinedButton(
                             onClick = {
+                                // The row may have been completed from a
+                                // reminder while this editor was open, so the
+                                // toggle works on the latest row, never on the
+                                // stale one that could finish the next
+                                // occurrence.
                                 scope.launch {
-                                    repo.setTaskCompleted(existing, !existing.completed)
-                                    onBack()
+                                    val latest = repo.getTask(existing.id)
+                                    when {
+                                        latest == null -> errorText = context.getString(R.string.editor_task_missing)
+                                        latest.updatedAtEpochMs != existing.updatedAtEpochMs -> conflict = true
+                                        else -> {
+                                            onToggleComplete(latest)
+                                            onBack()
+                                        }
+                                    }
                                 }
                             },
                             modifier = Modifier.weight(1f),
@@ -857,7 +917,7 @@ fun TaskEditorScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = { save() },
-                        enabled = !saving && !(taskId > 0 && existing == null),
+                        enabled = !saving && !missing && !(taskId > 0 && existing == null),
                     ) {
                         if (saving) {
                             androidx.compose.material3.CircularProgressIndicator(
@@ -900,6 +960,28 @@ fun TaskEditorScreen(
                 onBack()
             },
             onDismiss = { confirmDiscard = false },
+        )
+    }
+
+    if (conflict) {
+        ConfirmDialog(
+            title = stringResource(R.string.editor_conflict_title),
+            body = stringResource(R.string.editor_conflict_body),
+            confirmLabel = stringResource(R.string.editor_conflict_reload),
+            onConfirm = {
+                conflict = false
+                scope.launch {
+                    val latest = repo.getTask(taskId)
+                    if (latest == null) {
+                        existingState = null
+                    } else {
+                        // Reloading replaces the fields with the stored row.
+                        initialized = false
+                        existingState = latest
+                    }
+                }
+            },
+            onDismiss = { conflict = false },
         )
     }
 

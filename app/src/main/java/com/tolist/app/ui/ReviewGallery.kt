@@ -329,7 +329,12 @@ private fun VideoAttachmentRow(path: String, onOpen: () -> Unit) {
 }
 
 @Composable
-fun TodayReviewScreen(repo: ToListRepository, onOpenTask: (Long) -> Unit, onBack: () -> Unit) {
+fun TodayReviewScreen(
+    repo: ToListRepository,
+    onToggleComplete: (com.tolist.app.data.TaskEntity) -> Unit,
+    onOpenTask: (Long) -> Unit,
+    onBack: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val tasks by repo.tasks.collectAsStateWithLifecycle(initialValue = emptyList())
     val completions by repo.taskCompletions.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -413,7 +418,7 @@ fun TodayReviewScreen(repo: ToListRepository, onOpenTask: (Long) -> Unit, onBack
                     CircleCheck(
                         completed = false,
                         color = MaterialTheme.colorScheme.primary,
-                        onClick = { scope.launch { repo.setTaskCompleted(task, true) } },
+                        onClick = { onToggleComplete(task) },
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(
