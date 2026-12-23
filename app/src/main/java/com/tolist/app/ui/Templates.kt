@@ -1,5 +1,6 @@
 ﻿package com.tolist.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -126,16 +128,18 @@ fun TemplateEditorScreen(repo: ToListRepository, templateId: Long, onBack: () ->
     LaunchedEffect(templateId) {
         existingState = if (templateId > 0) repo.database().templateDao().getById(templateId) else null
     }
-    var initialized by remember(templateId) { mutableStateOf(false) }
-    var title by remember(templateId) { mutableStateOf("") }
-    var notes by remember(templateId) { mutableStateOf("") }
-    var categoryId by remember(templateId) { mutableLongStateOf(0L) }
-    var priority by remember(templateId) { mutableIntStateOf(1) }
-    var reminder by remember(templateId) { mutableIntStateOf(-1) }
-    var repeatType by remember(templateId) { mutableStateOf("NONE") }
-    var subtasksText by remember(templateId) { mutableStateOf("") }
+    var initialized by rememberSaveable(templateId) { mutableStateOf(false) }
+    // Saveable, so a draft survives the lock overlay and process death.
+    var title by rememberSaveable(templateId) { mutableStateOf("") }
+    var notes by rememberSaveable(templateId) { mutableStateOf("") }
+    var categoryId by rememberSaveable(templateId) { mutableLongStateOf(0L) }
+    var priority by rememberSaveable(templateId) { mutableIntStateOf(1) }
+    var reminder by rememberSaveable(templateId) { mutableIntStateOf(-1) }
+    var repeatType by rememberSaveable(templateId) { mutableStateOf("NONE") }
+    var subtasksText by rememberSaveable(templateId) { mutableStateOf("") }
     var errorText by remember(templateId) { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
 
     LaunchedEffect(existingState) {
         val loaded = existingState
@@ -151,10 +155,24 @@ fun TemplateEditorScreen(repo: ToListRepository, templateId: Long, onBack: () ->
         }
     }
 
+    val existing = existingState
+    val dirty = title != (existing?.title ?: "") ||
+        notes != (existing?.notes ?: "") ||
+        categoryId != (existing?.categoryId ?: 0L) ||
+        priority != (existing?.priority ?: 1) ||
+        reminder != (existing?.reminderMinutesBefore ?: -1) ||
+        repeatType != (existing?.repeatType ?: "NONE") ||
+        subtasksText != (existing?.subtaskTitles ?: "")
+
+    fun requestBack() {
+        if (dirty) confirmDiscard = true else onBack()
+    }
+    BackHandler { requestBack() }
+
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(
             title = stringResource(if (templateId > 0) R.string.edit_template else R.string.new_template),
-            onBack = onBack,
+            onBack = ::requestBack,
         )
         LazyColumn(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
             item {
@@ -240,14 +258,13 @@ fun TemplateEditorScreen(repo: ToListRepository, templateId: Long, onBack: () ->
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val existing = existingState
             if (existing != null) {
                 TextButton(onClick = { confirmDelete = true }) {
                     Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
                 }
             }
             Spacer(modifier = Modifier.weight(1f))
-            TextButton(onClick = onBack) { Text(stringResource(R.string.cancel_word)) }
+            TextButton(onClick = ::requestBack) { Text(stringResource(R.string.cancel_word)) }
             Spacer(modifier = Modifier.width(8.dp))
             Button(
                 enabled = !(templateId > 0 && existingState == null),
@@ -295,5 +312,18 @@ fun TemplateEditorScreen(repo: ToListRepository, templateId: Long, onBack: () ->
                 onDismiss = { confirmDelete = false },
             )
         }
+    }
+
+    if (confirmDiscard) {
+        ConfirmDialog(
+            title = stringResource(R.string.editor_discard_title),
+            body = stringResource(R.string.draft_discard_body),
+            confirmLabel = stringResource(R.string.editor_discard_confirm),
+            onConfirm = {
+                confirmDiscard = false
+                onBack()
+            },
+            onDismiss = { confirmDiscard = false },
+        )
     }
 }

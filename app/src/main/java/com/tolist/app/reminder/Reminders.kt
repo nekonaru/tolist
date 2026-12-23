@@ -411,6 +411,9 @@ class AlarmReceiver : BroadcastReceiver() {
                             completed = true,
                         )
                     }
+                    // The saved timer is delivered now, so the screen must not
+                    // keep showing it as running.
+                    repo.focus.clearFromAlarm()
                     NotifHelper.showFocusFinished(context, label, sounds, settings.pinHash.isNotBlank())
                 } else {
                     val taskId = intent.getLongExtra(ReminderIntents.EXTRA_TASK_ID, 0)

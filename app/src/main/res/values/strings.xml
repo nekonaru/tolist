@@ -453,6 +453,7 @@
     <string name="editor_discard_title">Discard changes?</string>
     <string name="editor_discard_body">Your edits to this task are not saved yet.</string>
     <string name="editor_discard_confirm">Discard</string>
+    <string name="draft_discard_body">Your changes are not saved yet.</string>
     <string name="import_confirm_title">Import backup?</string>
     <string name="import_confirm_body">All current tasks, habits and notes will be replaced by the backup. Export a backup first if you might need the current data.</string>
     <string name="import_confirm_action">Import</string>
