@@ -2,6 +2,23 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.25.1
+
+Smarter parsing for hours, weekly repeats and text that must stay as typed.
+
+### New features
+
+- **More date phrases.** Smart create reads "3 hari lagi" and "in 2 weeks", a date without a year such as "25 desember" (the nearest upcoming one), and "<hari> depan" such as "jumat depan".
+- **Repeat intervals from words.** "setiap 3 hari" and "every 2 weeks" now set the repeat interval instead of only the unit.
+
+### Bug fixes
+
+- **Hour suffixes.** "jam 10 siang" is 10:00 instead of 22:00, "jam 1 malam" is 01:00 instead of 13:00, and "jam 12 malam" is midnight. Afternoon and evening hours still shift correctly.
+- **"Setiap minggu".** It now means a weekly repeat, while "setiap hari minggu" still means every Sunday.
+- **Email addresses.** The @ in "budi@example.com" is no longer read as a category.
+- **Numbers in titles.** "upgrade versi 2.10" and "beli gula 1.50 kg" keep their numbers, because a dotted number is only a time after jam, pukul or at, or before pagi, siang, sore, malam, am or pm.
+- **Hashtags in titles.** Only a recognized priority tag is removed, so "bayar invoice #12" keeps "#12".
+
 ## v2.25.0
 
 Optional passphrase encryption for backups, so a backup file can leave the device without exposing its contents.
