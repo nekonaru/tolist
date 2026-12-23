@@ -1,5 +1,6 @@
 ﻿package com.tolist.app.ui
 
+import android.content.Intent
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
@@ -35,7 +36,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,89 +53,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.tolist.app.R
-import com.tolist.app.data.AppSettings
 import com.tolist.app.data.CategoryEntity
 import com.tolist.app.data.TaskEntity
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.domain.ParsedTask
-import com.tolist.app.domain.ReminderTime
-import com.tolist.app.domain.RepeatLogic
-import com.tolist.app.domain.SmartOptions
-import com.tolist.app.domain.SmartParser
 import com.tolist.app.domain.TaskOrder
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
-
-private enum class TaskFilter { TODAY, UPCOMING, COMPLETED, STARRED, CATEGORY }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TaskContextSheet(
-    repo: ToListRepository,
     task: TaskEntity,
     category: CategoryEntity?,
     onDismiss: () -> Unit,
     onToggleComplete: (TaskEntity) -> Unit,
+    onToggleStar: () -> Unit,
+    onDuplicate: () -> Unit,
+    onShare: () -> Unit,
+    onMoveTomorrow: (Boolean) -> Unit,
     onOpen: () -> Unit,
     onSelect: () -> Unit,
     onDelete: () -> Unit,
     onMoveUp: (() -> Unit)? = null,
     onMoveDown: (() -> Unit)? = null,
 ) {
-    val context = LocalContext.current
     // Set when Move to tomorrow needs the occurrence or the series choice.
     var moveChoice by remember { mutableStateOf(false) }
-    // Actions run on the app scope: the sheet is dismissed right after they
-    // start, and a scope tied to the sheet would cancel them mid-write.
-    val scope = repo.appScope
     val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    fun shareTask() {
-        scope.launch {
-            val subs = repo.subtasksOf(task.id).first()
-            val text = buildString {
-                append(task.title)
-                if (task.notes.isNotBlank()) append("\n").append(task.notes)
-                append("\n").append(formatDate(LocalDate.ofEpochDay(task.dateEpochDay)))
-                if (task.timeMinutes >= 0) append(" ").append(formatTimeMinutes(task.timeMinutes))
-                subs.forEach { sub ->
-                    append("\n").append(if (sub.done) "- [x] " else "- [ ] ").append(sub.title)
-                }
-            }
-            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(android.content.Intent.EXTRA_TEXT, text)
-            }
-            context.startActivity(
-                android.content.Intent.createChooser(intent, context.getString(R.string.share_word)),
-            )
-        }
-    }
-
-    fun duplicateTask() {
-        scope.launch {
-            val subs = repo.subtasksOf(task.id).first()
-            val attachments = repo.attachments(task.id)
-            repo.duplicateTask(
-                task.copy(
-                    id = 0,
-                    title = task.title + context.getString(R.string.copy_suffix),
-                    completed = false,
-                    completedAtEpochMs = 0,
-                    calendarEventId = 0,
-                    attachmentPath = "",
-                    attachmentKind = "",
-                ),
-                subs,
-                attachments.map { it.path to it.kind },
-            )
-        }
-    }
 
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -173,15 +123,15 @@ private fun TaskContextSheet(
                 label = stringResource(if (task.starred) R.string.unstar_word else R.string.star_word),
                 icon = if (task.starred) ToIcons.StarFilled else ToIcons.Star,
             ) {
-                scope.launch { repo.toggleStarred(task.id) }
+                onToggleStar()
                 onDismiss()
             }
             ContextAction(label = stringResource(R.string.duplicate_word), icon = ToIcons.Copy) {
-                duplicateTask()
+                onDuplicate()
                 onDismiss()
             }
             ContextAction(label = stringResource(R.string.share_word), icon = ToIcons.Share) {
-                shareTask()
+                onShare()
                 onDismiss()
             }
             ContextAction(label = stringResource(R.string.move_tomorrow_word), icon = ToIcons.Calendar) {
@@ -189,7 +139,7 @@ private fun TaskContextSheet(
                 // right for one occurrence and wrong for the whole series, so
                 // the choice is offered instead of guessing.
                 if (task.repeatType == "NONE") {
-                    scope.launch { repo.moveTaskToDate(task, LocalDate.now().plusDays(1)) }
+                    onMoveTomorrow(false)
                     onDismiss()
                 } else {
                     moveChoice = true
@@ -235,12 +185,12 @@ private fun TaskContextSheet(
                 Row {
                     TextButton(onClick = {
                         moveChoice = false
-                        scope.launch { repo.moveTaskToDate(task, LocalDate.now().plusDays(1)) }
+                        onMoveTomorrow(false)
                         onDismiss()
                     }) { Text(stringResource(R.string.move_this_occurrence)) }
                     TextButton(onClick = {
                         moveChoice = false
-                        scope.launch { repo.moveTaskToDate(task, LocalDate.now().plusDays(1), moveSeries = true) }
+                        onMoveTomorrow(true)
                         onDismiss()
                     }) { Text(stringResource(R.string.move_whole_series)) }
                 }
@@ -328,7 +278,6 @@ private class ReorderState {
 @Composable
 fun TodayScreen(
     repo: ToListRepository,
-    settings: AppSettings,
     snackbarHostState: SnackbarHostState,
     onToggleComplete: (TaskEntity) -> Unit,
     onBulkComplete: (List<TaskEntity>) -> Unit,
@@ -337,148 +286,66 @@ fun TodayScreen(
     onMoreOptions: (ParsedTask) -> Unit,
     onOpenSmart: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    var quickAdd by remember { mutableStateOf(false) }
-    val allTasks by repo.tasks.collectAsStateWithLifecycle(initialValue = emptyList())
-    val categories by repo.categories.collectAsStateWithLifecycle(initialValue = emptyList())
-    val categoryById = remember(categories) { categories.associateBy { it.id } }
-    var filter by remember { mutableStateOf(TaskFilter.TODAY) }
-    var filterCategoryId by remember { mutableStateOf(0L) }
-    var query by remember { mutableStateOf("") }
-    var showSearch by remember { mutableStateOf(false) }
-    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
-    var confirmDeleteSelected by remember { mutableStateOf(false) }
-    var confirmDeleteCompleted by remember { mutableStateOf(false) }
-    var pendingDelete by remember { mutableStateOf<TaskEntity?>(null) }
-    var contextTask by remember { mutableStateOf<TaskEntity?>(null) }
-    val today = rememberToday()
     val context = LocalContext.current
+    val viewModel: TodayViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer { TodayViewModel(repo, repo.appScope) }
+        },
+    )
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val today = rememberToday()
+    LaunchedEffect(today) { viewModel.setToday(today) }
     val haptic = LocalHapticFeedback.current
     val undoLabel = stringResource(R.string.undo_word)
     val reorder = remember { ReorderState() }
 
-    val searching = query.isNotBlank()
-    val todayOpen = allTasks.count { !it.completed && it.dateEpochDay <= today.toEpochDay() }
-    val todayDone = allTasks.count { it.completed && it.dateEpochDay == today.toEpochDay() }
-
-    val byPriority = settings.todaySort == "PRIORITY"
-    val overdue = allTasks.filter { !it.completed && it.dateEpochDay < today.toEpochDay() }
-        .sortedWith(
-            if (byPriority) {
-                compareByDescending<TaskEntity> { it.priority }.thenBy { it.dateEpochDay }.thenBy { it.id }
-            } else {
-                compareBy({ it.dateEpochDay }, { it.timeMinutes }, { it.id })
-            },
-        )
-    val todayList = allTasks.filter {
-        it.dateEpochDay == today.toEpochDay() && (settings.showCompletedOnToday || !it.completed)
-    }.sortedWith(
-        if (byPriority) {
-            compareBy<TaskEntity> { it.completed }
-                .thenByDescending { it.priority }
-                .thenBy { TaskOrder.timeRank(it.timeMinutes) }
-                .thenBy { it.id }
-        } else {
-            // Time first, then the manual order a drag wrote, so reordering
-            // only changes the order inside one time slot.
-            compareBy<TaskEntity> { it.completed }
-                .thenBy { TaskOrder.timeRank(it.timeMinutes) }
-                .thenBy { TaskOrder.manualRank(it.sortOrder) }
-                .thenBy { it.id }
-        },
-    )
-
-    val currentTodayIds by rememberUpdatedState(todayList.map { it.id })
-    val shownToday = if (reorder.draggingId == null) {
-        todayList
-    } else {
-        val byId = todayList.associateBy { it.id }
-        reorder.order.mapNotNull { byId[it] }
-    }
-    // Dragging only makes sense on the plain Today list, where time order
-    // (with the manual order inside a time slot) is the sort.
-    val canReorder = filter == TaskFilter.TODAY && !searching && !byPriority && selectedIds.isEmpty()
-
-    val filtered: List<TaskEntity> = when {
-        searching -> allTasks.filter {
-            it.title.contains(query, ignoreCase = true) || it.notes.contains(query, ignoreCase = true)
-        }.sortedBy { it.dateEpochDay }
-        filter == TaskFilter.UPCOMING -> allTasks.filter { !it.completed && it.dateEpochDay > today.toEpochDay() }
-            .sortedBy { it.dateEpochDay }
-        filter == TaskFilter.COMPLETED -> allTasks.filter { it.completed }.sortedByDescending { it.completedAtEpochMs }
-        filter == TaskFilter.STARRED -> allTasks.filter { it.starred }.sortedBy { it.dateEpochDay }
-        filter == TaskFilter.CATEGORY -> allTasks.filter { it.categoryId == filterCategoryId }.sortedBy { it.dateEpochDay }
-        else -> todayList
+    val showUndo: suspend (String) -> Boolean = { message ->
+        withTimeoutOrNull(20_000L) {
+            snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = undoLabel,
+                duration = SnackbarDuration.Long,
+            )
+        } == SnackbarResult.ActionPerformed
     }
 
-    fun toggleSelect(task: TaskEntity) {
-        selectedIds = if (selectedIds.contains(task.id)) selectedIds - task.id else selectedIds + task.id
-    }
-
-    fun moveTask(task: TaskEntity, delta: Int) {
-        val index = todayList.indexOfFirst { it.id == task.id }
-        val target = index + delta
-        if (index < 0 || target !in todayList.indices) return
-        scope.launch {
-            repo.renumberSortOrder(TaskOrder.move(todayList, index, target).map { it.id })
-        }
-    }
-
-    fun deleteWithUndo(tasks: List<TaskEntity>) {
-        if (tasks.isEmpty()) return
-        val message = if (tasks.size == 1) {
-            context.getString(R.string.task_deleted_message)
-        } else {
-            context.getString(R.string.tasks_deleted_message, tasks.size)
-        }
-        // The app scope outlives this tab: leaving it must not commit the
-        // deletion before the undo can be chosen.
+    fun shareTask(task: TaskEntity) {
+        // The app scope outlives the sheet: sharing must finish after it closes.
         repo.appScope.launch {
-            val deleted = repo.deleteTasksForUndo(tasks)
-            var restored = false
-            try {
-                // The app scope outlives the tab, so the snackbar and its undo
-                // survive a tab change. The timeout keeps the deletion from
-                // waiting forever if the whole host leaves the screen (lock,
-                // editor) and the snackbar is never dismissed.
-                val result = withTimeoutOrNull(20_000L) {
-                    snackbarHostState.showSnackbar(
-                        message = message,
-                        actionLabel = undoLabel,
-                        duration = SnackbarDuration.Long,
-                    )
-                }
-                restored = result == SnackbarResult.ActionPerformed
-            } finally {
-                // Runs even when the screen leaves the composition, so kept
-                // attachment files are never orphaned.
-                withContext(NonCancellable) {
-                    if (restored) repo.restoreDeletedTasks(deleted) else repo.discardDeletedTasks(deleted)
-                }
+            val text = viewModel.shareText(task)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
             }
+            context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_word)))
         }
+    }
+
+    val currentTodayIds by rememberUpdatedState(state.todayTasks.map { it.id })
+    val shownToday = if (reorder.draggingId == null) {
+        state.todayTasks
+    } else {
+        val byId = state.todayTasks.associateBy { it.id }
+        reorder.order.mapNotNull { byId[it] }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        HeroHeader(openCount = todayOpen, doneCount = todayDone, date = today)
+        HeroHeader(openCount = state.openTodayCount, doneCount = state.doneTodayCount, date = today)
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             Spacer(modifier = Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (showSearch) {
+                if (state.searchOpen) {
                     OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
+                        value = state.query,
+                        onValueChange = viewModel::setQuery,
                         placeholder = { Text(stringResource(R.string.search_hint)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    TextButton(onClick = {
-                        showSearch = false
-                        query = ""
-                    }) { Text(stringResource(R.string.clear_word)) }
+                    TextButton(onClick = viewModel::closeSearch) { Text(stringResource(R.string.clear_word)) }
                 } else {
-                    TextButton(onClick = { showSearch = true }) {
+                    TextButton(onClick = viewModel::openSearch) {
                         androidx.compose.material3.Icon(imageVector = ToIcons.Search, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.search_hint))
@@ -495,78 +362,71 @@ fun TodayScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             AppChip(
-                text = stringResource(if (byPriority) R.string.sort_priority else R.string.sort_time),
-                selected = byPriority,
-                onClick = {
-                    scope.launch {
-                        repo.prefs.setTodaySort(if (byPriority) "TIME" else "PRIORITY")
-                    }
-                },
+                text = stringResource(if (state.byPriority) R.string.sort_priority else R.string.sort_time),
+                selected = state.byPriority,
+                onClick = viewModel::toggleSort,
             )
             Spacer(modifier = Modifier.width(8.dp))
-            AppChip(stringResource(R.string.seg_today), filter == TaskFilter.TODAY && !searching, {
-                filter = TaskFilter.TODAY
+            AppChip(stringResource(R.string.seg_today), state.filter == TodayFilter.TODAY && !state.searching, {
+                viewModel.setFilter(TodayFilter.TODAY)
             })
             Spacer(modifier = Modifier.width(8.dp))
-            AppChip(stringResource(R.string.seg_upcoming), filter == TaskFilter.UPCOMING && !searching, {
-                filter = TaskFilter.UPCOMING
+            AppChip(stringResource(R.string.seg_upcoming), state.filter == TodayFilter.UPCOMING && !state.searching, {
+                viewModel.setFilter(TodayFilter.UPCOMING)
             })
             Spacer(modifier = Modifier.width(8.dp))
-            AppChip(stringResource(R.string.seg_completed), filter == TaskFilter.COMPLETED && !searching, {
-                filter = TaskFilter.COMPLETED
+            AppChip(stringResource(R.string.seg_completed), state.filter == TodayFilter.COMPLETED && !state.searching, {
+                viewModel.setFilter(TodayFilter.COMPLETED)
             })
             Spacer(modifier = Modifier.width(8.dp))
-            AppChip(stringResource(R.string.seg_starred), filter == TaskFilter.STARRED && !searching, {
-                filter = TaskFilter.STARRED
+            AppChip(stringResource(R.string.seg_starred), state.filter == TodayFilter.STARRED && !state.searching, {
+                viewModel.setFilter(TodayFilter.STARRED)
             })
-            categories.forEach { category ->
+            state.categories.forEach { category ->
                 Spacer(modifier = Modifier.width(8.dp))
                 AppChip(
                     text = category.name,
-                    selected = filter == TaskFilter.CATEGORY && filterCategoryId == category.id && !searching,
-                    onClick = {
-                        filter = TaskFilter.CATEGORY
-                        filterCategoryId = category.id
-                    },
+                    selected = state.filter == TodayFilter.CATEGORY &&
+                        state.filterCategoryId == category.id &&
+                        !state.searching,
+                    onClick = { viewModel.setCategoryFilter(category.id) },
                     dotColor = category.colorHex.toComposeColor(),
                 )
             }
         }
 
-        if (selectedIds.isNotEmpty()) {
+        if (state.selectedIds.isNotEmpty()) {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(R.string.selected_count, selectedIds.size),
+                        text = stringResource(R.string.selected_count, state.selectedIds.size),
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = {
-                        val picked = allTasks.filter { selectedIds.contains(it.id) }
-                        onBulkComplete(picked)
-                        selectedIds = emptySet()
-                    }) { Text(stringResource(R.string.complete_word)) }
-                    TextButton(onClick = { confirmDeleteSelected = true }) {
+                    TextButton(onClick = { viewModel.bulkComplete(onBulkComplete) }) {
+                        Text(stringResource(R.string.complete_word))
+                    }
+                    TextButton(onClick = viewModel::requestDeleteSelected) {
                         Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
                     }
-                    TextButton(onClick = { selectedIds = emptySet() }) {
+                    TextButton(onClick = viewModel::clearSelection) {
                         Text(stringResource(R.string.clear_word))
                     }
                 }
             }
         }
 
-        if (!searching && filter == TaskFilter.COMPLETED && filtered.isNotEmpty()) {
+        if (!state.searching && state.filter == TodayFilter.COMPLETED && state.visibleTasks.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.End,
             ) {
-                TextButton(onClick = { confirmDeleteCompleted = true }) {
+                TextButton(onClick = viewModel::requestDeleteCompleted) {
                     Text(
                         text = stringResource(R.string.delete_completed_word),
                         color = MaterialTheme.colorScheme.error,
@@ -579,8 +439,8 @@ fun TodayScreen(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(bottom = 4.dp),
         ) {
-            if (!searching && filter == TaskFilter.TODAY) {
-                if (overdue.isNotEmpty()) {
+            if (!state.searching && state.filter == TodayFilter.TODAY) {
+                if (state.overdue.isNotEmpty()) {
                     item {
                         Text(
                             text = stringResource(R.string.today_overdue),
@@ -590,23 +450,23 @@ fun TodayScreen(
                             modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp),
                         )
                     }
-                    items(overdue, key = { "overdue-${it.id}" }) { task ->
+                    items(state.overdue, key = { "overdue-${it.id}" }) { task ->
                         SwipeableTaskCard(
                             modifier = Modifier.animateItem(placementSpec = Motion.ListPlacement),
                             repo = repo,
                             task = task,
-                            category = categoryById[task.categoryId],
-                            selected = selectedIds.contains(task.id),
-                            selectionMode = selectedIds.isNotEmpty(),
-                            onClick = { if (selectedIds.isNotEmpty()) toggleSelect(task) else onOpenTask(task.id) },
-                            onLongClick = { contextTask = task },
+                            category = state.categoryById[task.categoryId],
+                            selected = state.selectedIds.contains(task.id),
+                            selectionMode = state.selectedIds.isNotEmpty(),
+                            onClick = { viewModel.onTaskClick(task, onOpenTask) },
+                            onLongClick = { viewModel.openContext(task) },
                             onToggleComplete = { onToggleComplete(task) },
-                            onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
-                            onDeleteRequest = { pendingDelete = task },
+                            onToggleStar = { viewModel.toggleStar(task) },
+                            onDeleteRequest = { viewModel.requestDelete(task) },
                         )
                     }
                 }
-                if (todayList.isEmpty() && overdue.isEmpty()) {
+                if (state.todayTasks.isEmpty() && state.overdue.isEmpty()) {
                     item {
                         EmptyState(
                             title = stringResource(R.string.empty_today_title),
@@ -635,15 +495,15 @@ fun TodayScreen(
                             },
                             repo = repo,
                             task = task,
-                            category = categoryById[task.categoryId],
-                            selected = selectedIds.contains(task.id),
-                            selectionMode = selectedIds.isNotEmpty(),
-                            onClick = { if (selectedIds.isNotEmpty()) toggleSelect(task) else onOpenTask(task.id) },
-                            onLongClick = { contextTask = task },
+                            category = state.categoryById[task.categoryId],
+                            selected = state.selectedIds.contains(task.id),
+                            selectionMode = state.selectedIds.isNotEmpty(),
+                            onClick = { viewModel.onTaskClick(task, onOpenTask) },
+                            onLongClick = { viewModel.openContext(task) },
                             onToggleComplete = { onToggleComplete(task) },
-                            onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
-                            onDeleteRequest = { pendingDelete = task },
-                            dragHandle = if (canReorder) {
+                            onToggleStar = { viewModel.toggleStar(task) },
+                            onDeleteRequest = { viewModel.requestDelete(task) },
+                            dragHandle = if (state.canReorder) {
                                 Modifier
                                     .size(40.dp)
                                     .pointerInput(task.id) {
@@ -658,7 +518,7 @@ fun TodayScreen(
                                             },
                                             onDragEnd = {
                                                 val ids = reorder.finish()
-                                                if (ids != currentTodayIds) scope.launch { repo.renumberSortOrder(ids) }
+                                                if (ids != currentTodayIds) viewModel.reorder(ids)
                                             },
                                             onDragCancel = { reorder.cancel() },
                                         )
@@ -669,9 +529,9 @@ fun TodayScreen(
                         )
                     }
                 }
-            } else if (filtered.isEmpty()) {
+            } else if (state.visibleTasks.isEmpty()) {
                 item {
-                    val completedSegment = !searching && filter == TaskFilter.COMPLETED
+                    val completedSegment = !state.searching && state.filter == TodayFilter.COMPLETED
                     EmptyState(
                         title = stringResource(
                             if (completedSegment) R.string.empty_completed_title else R.string.empty_segment_title,
@@ -682,19 +542,19 @@ fun TodayScreen(
                     )
                 }
             } else {
-                items(filtered, key = { "list-${it.id}-${it.dateEpochDay}-${it.completed}" }) { task ->
+                items(state.visibleTasks, key = { "list-${it.id}-${it.dateEpochDay}-${it.completed}" }) { task ->
                     SwipeableTaskCard(
                         modifier = Modifier.animateItem(placementSpec = Motion.ListPlacement),
                         repo = repo,
                         task = task,
-                        category = categoryById[task.categoryId],
-                        selected = selectedIds.contains(task.id),
-                        selectionMode = selectedIds.isNotEmpty(),
-                        onClick = { if (selectedIds.isNotEmpty()) toggleSelect(task) else onOpenTask(task.id) },
-                        onLongClick = { contextTask = task },
+                        category = state.categoryById[task.categoryId],
+                        selected = state.selectedIds.contains(task.id),
+                        selectionMode = state.selectedIds.isNotEmpty(),
+                        onClick = { viewModel.onTaskClick(task, onOpenTask) },
+                        onLongClick = { viewModel.openContext(task) },
                         onToggleComplete = { onToggleComplete(task) },
-                        onToggleStar = { scope.launch { repo.toggleStarred(task.id) } },
-                        onDeleteRequest = { pendingDelete = task },
+                        onToggleStar = { viewModel.toggleStar(task) },
+                        onDeleteRequest = { viewModel.requestDelete(task) },
                     )
                 }
             }
@@ -705,7 +565,7 @@ fun TodayScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            Button(onClick = { quickAdd = true }, modifier = Modifier.weight(1f)) {
+            Button(onClick = viewModel::openQuickAdd, modifier = Modifier.weight(1f)) {
                 Text("+ ${stringResource(R.string.add_task)}")
             }
             Spacer(modifier = Modifier.width(10.dp))
@@ -715,79 +575,83 @@ fun TodayScreen(
         }
     }
 
-    if (confirmDeleteSelected) {
+    if (state.confirmDeleteSelected) {
         ConfirmDialog(
             title = stringResource(R.string.delete_selected_confirm_title),
             body = stringResource(R.string.delete_selected_confirm_body),
             confirmLabel = stringResource(R.string.delete_word),
             onConfirm = {
-                val picked = allTasks.filter { selectedIds.contains(it.id) }
-                selectedIds = emptySet()
-                confirmDeleteSelected = false
-                deleteWithUndo(picked)
+                val count = state.selectedIds.size
+                val message = if (count == 1) {
+                    context.getString(R.string.task_deleted_message)
+                } else {
+                    context.getString(R.string.tasks_deleted_message, count)
+                }
+                viewModel.confirmDeleteSelected { showUndo(message) }
             },
-            onDismiss = { confirmDeleteSelected = false },
+            onDismiss = viewModel::cancelDeleteSelected,
         )
     }
 
-    if (confirmDeleteCompleted) {
+    if (state.confirmDeleteCompleted) {
         ConfirmDialog(
             title = stringResource(R.string.delete_completed_confirm_title),
             body = stringResource(R.string.delete_completed_confirm_body),
             confirmLabel = stringResource(R.string.delete_word),
-            onConfirm = {
-                confirmDeleteCompleted = false
-                scope.launch { repo.deleteCompletedTasks() }
-            },
-            onDismiss = { confirmDeleteCompleted = false },
+            onConfirm = viewModel::confirmDeleteCompleted,
+            onDismiss = viewModel::cancelDeleteCompleted,
         )
     }
 
-    val contextValue = contextTask
+    val contextValue = state.contextTask
     if (contextValue != null) {
-        val contextIndex = todayList.indexOfFirst { it.id == contextValue.id }
+        val contextIndex = state.todayTasks.indexOfFirst { it.id == contextValue.id }
         TaskContextSheet(
-            repo = repo,
             task = contextValue,
-            category = categoryById[contextValue.categoryId],
-            onDismiss = { contextTask = null },
+            category = state.categoryById[contextValue.categoryId],
+            onDismiss = viewModel::dismissContext,
             onToggleComplete = onToggleComplete,
+            onToggleStar = { viewModel.toggleStar(contextValue) },
+            onDuplicate = { viewModel.duplicateTask(contextValue, context.getString(R.string.copy_suffix)) },
+            onShare = { shareTask(contextValue) },
+            onMoveTomorrow = { moveSeries -> viewModel.moveToTomorrow(contextValue, moveSeries) },
             onOpen = { onOpenTask(contextValue.id) },
-            onSelect = { selectedIds = selectedIds + contextValue.id },
-            onDelete = { pendingDelete = contextValue },
-            onMoveUp = if (byPriority || contextIndex <= 0) null else { { moveTask(contextValue, -1) } },
-            onMoveDown = if (byPriority || contextIndex < 0 || contextIndex >= todayList.lastIndex) {
+            onSelect = { viewModel.selectTask(contextValue) },
+            onDelete = { viewModel.requestDelete(contextValue) },
+            onMoveUp = if (state.byPriority || contextIndex <= 0) {
                 null
             } else {
-                { { moveTask(contextValue, 1) } }
+                { viewModel.moveTask(contextValue, -1) }
+            },
+            onMoveDown = if (state.byPriority || contextIndex < 0 || contextIndex >= state.todayTasks.lastIndex) {
+                null
+            } else {
+                { viewModel.moveTask(contextValue, 1) }
             },
         )
     }
 
-    val toDelete = pendingDelete
+    val toDelete = state.pendingDelete
     if (toDelete != null) {
         ConfirmDialog(
             title = stringResource(R.string.delete_task_confirm_title),
             body = stringResource(R.string.delete_task_confirm_body),
             confirmLabel = stringResource(R.string.delete_word),
             onConfirm = {
-                pendingDelete = null
-                deleteWithUndo(listOf(toDelete))
+                val message = context.getString(R.string.task_deleted_message)
+                viewModel.confirmPendingDelete { showUndo(message) }
             },
-            onDismiss = { pendingDelete = null },
+            onDismiss = viewModel::cancelPendingDelete,
         )
     }
 
-    if (quickAdd) {
+    if (state.quickAddOpen) {
         QuickAddSheet(
-            repo = repo,
-            settings = settings,
-            categories = categories,
-            onDismiss = { quickAdd = false },
-            onMoreOptions = { parsed ->
-                quickAdd = false
-                onMoreOptions(parsed)
-            },
+            state = state,
+            onTextChange = viewModel::setQuickAddText,
+            onSave = viewModel::saveQuickAdd,
+            onMoreOptions = { viewModel.quickAddMoreOptions(onMoreOptions) },
+            onDismiss = viewModel::dismissQuickAdd,
         )
     }
 }
@@ -795,36 +659,18 @@ fun TodayScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QuickAddSheet(
-    repo: ToListRepository,
-    settings: AppSettings,
-    categories: List<CategoryEntity>,
+    state: TodayUiState,
+    onTextChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onMoreOptions: () -> Unit,
     onDismiss: () -> Unit,
-    onMoreOptions: (ParsedTask) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    var text by remember { mutableStateOf("") }
     val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
-    val smartOptions = SmartOptions(
-        dates = settings.smartDates,
-        times = settings.smartTimes,
-        categories = settings.smartCategories,
-        priority = settings.smartPriority,
-        repeat = settings.smartRepeat,
-    )
-    val parsed = remember(text, smartOptions) {
-        if (text.isBlank()) null else SmartParser.parse(text, LocalDate.now(), smartOptions)
-    }
+    val parsed = state.quickAddParsed
     val matchedCategory = parsed?.let { result ->
-        categories.firstOrNull { it.name.equals(result.categoryName, ignoreCase = true) }
+        state.categories.firstOrNull { it.name.equals(result.categoryName, ignoreCase = true) }
     }
-    // A reminder whose trigger already passed would be silently dropped when
-    // the alarm is scheduled, so warn here and save the task without it.
-    val reminderInPast = parsed != null && ReminderTime.isPast(
-        parsed.dateEpochDay,
-        parsed.timeMinutes,
-        parsed.reminderMinutesBefore,
-    )
 
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -842,8 +688,8 @@ private fun QuickAddSheet(
             )
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
+                value = state.quickAddText,
+                onValueChange = onTextChange,
                 placeholder = { Text(stringResource(R.string.quick_add_hint)) },
                 minLines = 1,
                 maxLines = 4,
@@ -852,46 +698,45 @@ private fun QuickAddSheet(
                     .focusRequester(focusRequester),
             )
             LaunchedEffect(Unit) { focusRequester.requestFocus() }
-            val preview = parsed
             androidx.compose.animation.AnimatedVisibility(
-                visible = preview != null,
+                visible = parsed != null,
                 enter = androidx.compose.animation.expandVertically(animationSpec = Motion.enter()) +
                     androidx.compose.animation.fadeIn(animationSpec = Motion.enter()),
                 exit = androidx.compose.animation.shrinkVertically(animationSpec = Motion.exit()) +
                     androidx.compose.animation.fadeOut(animationSpec = Motion.exit()),
             ) {
-                if (preview != null) {
+                if (parsed != null) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
                     ) {
-                        AppChip(formatDate(LocalDate.ofEpochDay(preview.dateEpochDay)), false, {}, withHaptic = false)
-                        if (preview.timeMinutes >= 0) {
+                        AppChip(formatDate(LocalDate.ofEpochDay(parsed.dateEpochDay)), false, {}, withHaptic = false)
+                        if (parsed.timeMinutes >= 0) {
                             Spacer(modifier = Modifier.width(8.dp))
-                            AppChip(formatTimeMinutes(preview.timeMinutes), false, {}, withHaptic = false)
+                            AppChip(formatTimeMinutes(parsed.timeMinutes), false, {}, withHaptic = false)
                         }
-                        if (preview.categoryName.isNotBlank()) {
+                        if (parsed.categoryName.isNotBlank()) {
                             Spacer(modifier = Modifier.width(8.dp))
                             AppChip(
-                                text = preview.categoryName,
+                                text = parsed.categoryName,
                                 selected = false,
                                 onClick = {},
                                 dotColor = matchedCategory?.colorHex?.toComposeColor() ?: MaterialTheme.colorScheme.primary,
                                 withHaptic = false,
                             )
                         }
-                        if (preview.priority > 1) {
+                        if (parsed.priority > 1) {
                             Spacer(modifier = Modifier.width(8.dp))
-                            AppChip(priorityLabel(preview.priority), false, {}, dotColor = priorityColor(preview.priority), withHaptic = false)
+                            AppChip(priorityLabel(parsed.priority), false, {}, dotColor = priorityColor(parsed.priority), withHaptic = false)
                         }
-                        if (preview.repeatType != "NONE") {
+                        if (parsed.repeatType != "NONE") {
                             Spacer(modifier = Modifier.width(8.dp))
-                            AppChip(repeatLabel(preview.repeatType, preview.repeatWeekdays), false, {}, withHaptic = false)
+                            AppChip(repeatLabel(parsed.repeatType, parsed.repeatWeekdays), false, {}, withHaptic = false)
                         }
                     }
-                    if (reminderInPast) {
+                    if (state.quickAddReminderInPast) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.editor_reminder_past),
@@ -904,51 +749,13 @@ private fun QuickAddSheet(
             Spacer(modifier = Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(
-                    onClick = {
-                        val base = parsed ?: ParsedTask(text.trim(), LocalDate.now().toEpochDay())
-                        onMoreOptions(base)
-                    },
-                    enabled = text.isNotBlank(),
+                    onClick = onMoreOptions,
+                    enabled = state.quickAddText.isNotBlank(),
                 ) { Text(stringResource(R.string.quick_add_more)) }
                 Spacer(modifier = Modifier.width(10.dp))
                 Button(
-                    onClick = {
-                        val result = parsed ?: ParsedTask(text.trim(), LocalDate.now().toEpochDay())
-                        val categoryId = categories
-                            .firstOrNull { it.name.equals(result.categoryName, ignoreCase = true) }
-                            ?.id ?: 0L
-                        val now = System.currentTimeMillis()
-                        val reminderPast = ReminderTime.isPast(
-                            result.dateEpochDay,
-                            result.timeMinutes,
-                            result.reminderMinutesBefore,
-                        )
-                        scope.launch {
-                            repo.saveTask(
-                                TaskEntity(
-                                    title = result.title,
-                                    categoryId = categoryId,
-                                    priority = result.priority,
-                                    dateEpochDay = result.dateEpochDay,
-                                    timeMinutes = result.timeMinutes,
-                                    reminderMinutesBefore = if (reminderPast) -1 else result.reminderMinutesBefore,
-                                    repeatType = result.repeatType,
-                                    repeatInterval = result.repeatInterval,
-                                    repeatWeekdays = result.repeatWeekdays,
-                                    repeatAnchorDay = RepeatLogic.startAnchor(
-                                        result.repeatType,
-                                        LocalDate.ofEpochDay(result.dateEpochDay),
-                                    ),
-                                    createdAtEpochMs = now,
-                                    updatedAtEpochMs = now,
-                                ),
-                                emptyList(),
-                            )
-                        }
-                        text = ""
-                        onDismiss()
-                    },
-                    enabled = text.isNotBlank(),
+                    onClick = onSave,
+                    enabled = state.quickAddText.isNotBlank(),
                     modifier = Modifier.weight(1f),
                 ) { Text(stringResource(R.string.add_word)) }
             }

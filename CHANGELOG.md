@@ -2,6 +2,14 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.30.0
+
+The Today screen's logic now lives in a ViewModel, with unit tests for it.
+
+### Improvements
+
+- **Testable Today screen.** Filtering, sorting, search, selection, quick add and the context actions moved out of the composables into a Today ViewModel, so the screen only draws state and sends events, and its list logic is covered by JVM unit tests.
+
 ## v2.29.0
 
 Hardening for the lock and backup flows, a clearer security policy, and support for Android 16 (target SDK 36).

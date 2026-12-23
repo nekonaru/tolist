@@ -41,7 +41,19 @@ private const val WIDGET_REFRESH_DEBOUNCE_MS = 500L
 /** Outcome of a backup import, so the UI can tell a wrong passphrase apart. */
 enum class ImportResult { SUCCESS, INVALID, PASSPHRASE_REQUIRED, WRONG_PASSPHRASE }
 
-class ToListRepository(context: Context) {
+/**
+ * A task removed from the list but kept in memory so a snackbar can bring it
+ * back with the same id, subtasks, attachment rows and completion history.
+ * Attachment files stay on disk until the deletion is discarded.
+ */
+data class DeletedTask(
+    val task: TaskEntity,
+    val subtasks: List<SubTaskEntity>,
+    val attachments: List<TaskAttachmentEntity>,
+    val completions: List<TaskCompletionEntity>,
+)
+
+class ToListRepository(context: Context) : TodayDataSource {
     private val appContext = context.applicationContext
     private val db = ToListDatabase.get(appContext)
     val prefs = PreferencesRepository(appContext)
@@ -57,9 +69,9 @@ class ToListRepository(context: Context) {
      */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    val settings: Flow<AppSettings> = prefs.settings
-    val tasks: Flow<List<TaskEntity>> = db.taskDao().observeAll()
-    val categories: Flow<List<CategoryEntity>> = db.categoryDao().observeAll()
+    override val settings: Flow<AppSettings> = prefs.settings
+    override val tasks: Flow<List<TaskEntity>> = db.taskDao().observeAll()
+    override val categories: Flow<List<CategoryEntity>> = db.categoryDao().observeAll()
     val habits: Flow<List<HabitEntity>> = db.habitDao().observeAll()
     val habitLogs: Flow<List<HabitLogEntity>> = db.habitLogDao().observeAll()
     val notes: Flow<List<NoteEntity>> = db.noteDao().observeAll()
@@ -73,7 +85,7 @@ class ToListRepository(context: Context) {
     /** Finished occurrences of [taskId], newest first. */
     fun completionsOf(taskId: Long): Flow<List<TaskCompletionEntity>> = db.taskCompletionDao().observeByTask(taskId)
 
-    suspend fun attachments(taskId: Long): List<TaskAttachmentEntity> = db.attachmentDao().getByTask(taskId)
+    override suspend fun attachments(taskId: Long): List<TaskAttachmentEntity> = db.attachmentDao().getByTask(taskId)
 
     fun tasksByDate(day: Long): Flow<List<TaskEntity>> = db.taskDao().observeByDate(day)
     fun upcoming(fromDay: Long): Flow<List<TaskEntity>> = db.taskDao().observeUpcoming(fromDay)
@@ -82,11 +94,15 @@ class ToListRepository(context: Context) {
     fun tasksByCategory(categoryId: Long): Flow<List<TaskEntity>> = db.taskDao().observeByCategory(categoryId)
     fun searchTasks(query: String): Flow<List<TaskEntity>> = db.taskDao().search(query)
     fun taskById(id: Long): Flow<TaskEntity?> = db.taskDao().observeById(id)
-    fun subtasksOf(taskId: Long): Flow<List<SubTaskEntity>> = db.subTaskDao().observeByTask(taskId)
+    override fun subtasksOf(taskId: Long): Flow<List<SubTaskEntity>> = db.subTaskDao().observeByTask(taskId)
     fun noteById(id: Long): Flow<NoteEntity?> = db.noteDao().observeById(id)
     fun routineFor(day: Long): Flow<List<RoutineItemEntity>> = db.routineItemDao().observeByDate(day)
 
     suspend fun getTask(id: Long): TaskEntity? = db.taskDao().getById(id)
+
+    override suspend fun setTodaySort(value: String) {
+        prefs.setTodaySort(value)
+    }
 
     private suspend fun tasksOnce(): List<TaskEntity> = db.taskDao().observeAll().first()
 
@@ -335,10 +351,10 @@ class ToListRepository(context: Context) {
             }
     }
 
-    suspend fun saveTask(
+    override suspend fun saveTask(
         task: TaskEntity,
         subtasks: List<SubTaskEntity>,
-        attachments: List<Pair<String, String>> = emptyList(),
+        attachments: List<Pair<String, String>>,
     ): Long {
         val now = System.currentTimeMillis()
         val stamped = task.copy(
@@ -390,7 +406,7 @@ class ToListRepository(context: Context) {
      * names first, so the duplicate and the original never share one file.
      * Deleting either task then leaves the other's attachment intact.
      */
-    suspend fun duplicateTask(
+    override suspend fun duplicateTask(
         task: TaskEntity,
         subtasks: List<SubTaskEntity>,
         attachments: List<Pair<String, String>>,
@@ -422,7 +438,7 @@ class ToListRepository(context: Context) {
      * schedule, so its month anchor follows the new day; without it only this
      * occurrence moves and the series keeps its own grid.
      */
-    suspend fun moveTaskToDate(task: TaskEntity, date: LocalDate, moveSeries: Boolean = false) {
+    override suspend fun moveTaskToDate(task: TaskEntity, date: LocalDate, moveSeries: Boolean) {
         val anchorDay = if (moveSeries && task.repeatType != "NONE" && task.repeatType != "CUSTOM") {
             RepeatLogic.startAnchor(task.repeatType, date)
         } else {
@@ -567,7 +583,7 @@ class ToListRepository(context: Context) {
         refreshWidgets()
     }
 
-    suspend fun toggleStarred(id: Long) {
+    override suspend fun toggleStarred(id: Long) {
         db.taskDao().toggleStarred(id)
         refreshWidgets()
     }
@@ -609,14 +625,7 @@ class ToListRepository(context: Context) {
      * it back with the same id, subtasks and attachment rows. Attachment files
      * stay on disk until [discardDeletedTasks] runs.
      */
-    data class DeletedTask(
-        val task: TaskEntity,
-        val subtasks: List<SubTaskEntity>,
-        val attachments: List<TaskAttachmentEntity>,
-        val completions: List<TaskCompletionEntity>,
-    )
-
-    suspend fun deleteTasksForUndo(tasks: List<TaskEntity>): List<DeletedTask> {
+    override suspend fun deleteTasksForUndo(tasks: List<TaskEntity>): List<DeletedTask> {
         val deleted = tasks.map { task ->
             DeletedTask(
                 task,
@@ -637,7 +646,7 @@ class ToListRepository(context: Context) {
         return deleted
     }
 
-    suspend fun restoreDeletedTasks(deleted: List<DeletedTask>) {
+    override suspend fun restoreDeletedTasks(deleted: List<DeletedTask>) {
         if (deleted.isEmpty()) return
         val restoredIds = mutableListOf<Long>()
         db.withTransaction {
@@ -663,7 +672,7 @@ class ToListRepository(context: Context) {
         refreshWidgets()
     }
 
-    suspend fun discardDeletedTasks(deleted: List<DeletedTask>) {
+    override suspend fun discardDeletedTasks(deleted: List<DeletedTask>) {
         deleted.forEach { item ->
             item.attachments.forEach { deleteAttachmentFile(it.path) }
             deleteAttachmentFile(item.task.attachmentPath)
@@ -671,7 +680,7 @@ class ToListRepository(context: Context) {
     }
 
     /** Writes a manual order to sortOrder, used after a drag or a move action. */
-    suspend fun renumberSortOrder(orderedIds: List<Long>) {
+    override suspend fun renumberSortOrder(orderedIds: List<Long>) {
         if (orderedIds.isEmpty()) return
         db.withTransaction {
             orderedIds.forEachIndexed { index, id ->
@@ -680,7 +689,7 @@ class ToListRepository(context: Context) {
         }
     }
 
-    suspend fun deleteCompletedTasks() {
+    override suspend fun deleteCompletedTasks() {
         val completed = db.taskDao().getCompleted()
         val attachmentPaths = completed.flatMap { task ->
             db.attachmentDao().getByTask(task.id).map { it.path } + task.attachmentPath
@@ -826,7 +835,7 @@ class ToListRepository(context: Context) {
         )
         val subs = template.subtaskTitles.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
             .map { SubTaskEntity(taskId = 0, title = it) }
-        return saveTask(task, subs)
+        return saveTask(task, subs, emptyList())
     }
 
     suspend fun ensureRoutineFor(day: LocalDate) {
