@@ -2,6 +2,14 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.32.0
+
+Logika editor tugas kini berada di ViewModel, dengan unit test untuknya.
+
+### Peningkatan
+
+- **Editor tugas yang bisa diuji.** Memuat tugas, state field dan dialog, validasi, simpan, hapus, duplikat, bagikan serta draf subtugas dan lampiran dipindahkan dari composable editor ke ViewModel Editor, jadi layar hanya menggambar state dan mengirim event, dan logika editor tercakup unit test JVM.
+
 ## v2.31.0
 
 Repository dipecah per domain, dengan kelas lama tetap sebagai fasad tipis.
