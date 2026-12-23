@@ -44,13 +44,19 @@ interface TodayDataSource {
         task: TaskEntity,
         subtasks: List<SubTaskEntity>,
         attachments: List<Pair<String, String>>,
+        reminders: List<Int>,
     ): Long
     fun subtasksOf(taskId: Long): Flow<List<SubTaskEntity>>
     suspend fun attachments(taskId: Long): List<TaskAttachmentEntity>
+
+    /** The reminder offsets of a task, in slot order. */
+    suspend fun reminders(taskId: Long): List<Int>
+
     suspend fun duplicateTask(
         task: TaskEntity,
         subtasks: List<SubTaskEntity>,
         attachments: List<Pair<String, String>>,
+        reminders: List<Int>,
     ): Long
     suspend fun toggleStarred(id: Long)
     suspend fun moveTaskToDate(task: TaskEntity, date: LocalDate, moveSeries: Boolean)

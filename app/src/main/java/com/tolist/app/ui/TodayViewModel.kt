@@ -322,6 +322,7 @@ class TodayViewModel(
         appScope.launch {
             val subtasks = repo.subtasksOf(task.id).first()
             val attachments = repo.attachments(task.id)
+            val reminders = repo.reminders(task.id)
             repo.duplicateTask(
                 task.copy(
                     id = 0,
@@ -334,6 +335,7 @@ class TodayViewModel(
                 ),
                 subtasks,
                 attachments.map { it.path to it.kind },
+                reminders,
             )
         }
     }
@@ -412,7 +414,12 @@ class TodayViewModel(
             updatedAtEpochMs = nowMs,
         )
         update { it.copy(quickAddOpen = false, quickAddText = "") }
-        appScope.launch { repo.saveTask(task, emptyList(), emptyList()) }
+        val reminders = if (reminderPast || result.reminderMinutesBefore < 0) {
+            emptyList()
+        } else {
+            listOf(result.reminderMinutesBefore)
+        }
+        appScope.launch { repo.saveTask(task, emptyList(), emptyList(), reminders) }
     }
 
     fun quickAddMoreOptions(onMore: (ParsedTask) -> Unit) {

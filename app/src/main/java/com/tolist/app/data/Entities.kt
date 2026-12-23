@@ -87,6 +87,24 @@ data class TaskCompletionEntity(
     val completedAtEpochMs: Long = 0,
 )
 
+/**
+ * One reminder of a task, [minutesBefore] the offset from its date and time.
+ * A task can hold several, each with its own alarm, so the table is the
+ * source of truth for scheduling while [TaskEntity.reminderMinutesBefore]
+ * keeps the earliest one for older readers (the calendar alert and backups
+ * in the old shape).
+ */
+@Entity(
+    tableName = "task_reminders",
+    foreignKeys = [ForeignKey(entity = TaskEntity::class, parentColumns = arrayOf("id"), childColumns = arrayOf("taskId"), onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = arrayOf("taskId", "minutesBefore"), unique = true)],
+)
+data class TaskReminderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val taskId: Long,
+    val minutesBefore: Int,
+)
+
 @Entity(tableName = "categories")
 data class CategoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

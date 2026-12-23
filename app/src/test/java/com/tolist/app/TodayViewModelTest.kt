@@ -363,6 +363,7 @@ private class FakeTodayDataSource : TodayDataSource {
     override val settings = MutableStateFlow(AppSettings())
 
     val savedTasks = mutableListOf<TaskEntity>()
+    val savedReminders = mutableListOf<List<Int>>()
     val deletedBatches = mutableListOf<List<TaskEntity>>()
     val movedTo = mutableListOf<Pair<Long, LocalDate>>()
     var restored: List<DeletedTask>? = null
@@ -412,8 +413,10 @@ private class FakeTodayDataSource : TodayDataSource {
         task: TaskEntity,
         subtasks: List<SubTaskEntity>,
         attachments: List<Pair<String, String>>,
+        reminders: List<Int>,
     ): Long {
         savedTasks += task
+        savedReminders += reminders
         return 1L
     }
 
@@ -421,10 +424,13 @@ private class FakeTodayDataSource : TodayDataSource {
 
     override suspend fun attachments(taskId: Long): List<TaskAttachmentEntity> = emptyList()
 
+    override suspend fun reminders(taskId: Long): List<Int> = emptyList()
+
     override suspend fun duplicateTask(
         task: TaskEntity,
         subtasks: List<SubTaskEntity>,
         attachments: List<Pair<String, String>>,
+        reminders: List<Int>,
     ): Long = 1L
 
     override suspend fun toggleStarred(id: Long) = Unit

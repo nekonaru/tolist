@@ -30,6 +30,7 @@ class MaintenanceRepository(private val core: RepositoryCore) {
             db.attachmentDao().deleteAll()
             db.subTaskDao().deleteAll()
             db.taskCompletionDao().deleteAll()
+            db.taskReminderDao().deleteAll()
             db.habitLogDao().deleteAll()
             db.taskDao().deleteAll()
             db.habitDao().deleteAll()

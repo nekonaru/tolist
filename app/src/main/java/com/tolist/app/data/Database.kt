@@ -20,8 +20,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RoutineItemEntity::class,
         TaskAttachmentEntity::class,
         TaskCompletionEntity::class,
+        TaskReminderEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class ToListDatabase : RoomDatabase() {
@@ -36,6 +37,7 @@ abstract class ToListDatabase : RoomDatabase() {
     abstract fun templateDao(): TemplateDao
     abstract fun routineItemDao(): RoutineItemDao
     abstract fun taskCompletionDao(): TaskCompletionDao
+    abstract fun taskReminderDao(): TaskReminderDao
 
     companion object {
         @Volatile
@@ -108,13 +110,34 @@ abstract class ToListDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `task_reminders` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`taskId` INTEGER NOT NULL, " +
+                        "`minutesBefore` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_task_reminders_taskId_minutesBefore` " +
+                        "ON `task_reminders` (`taskId`, `minutesBefore`)",
+                )
+                // The one reminder a task could have becomes its first row.
+                db.execSQL(
+                    "INSERT INTO `task_reminders` (`taskId`, `minutesBefore`) " +
+                        "SELECT `id`, `reminderMinutesBefore` FROM `tasks` WHERE `reminderMinutesBefore` >= 0",
+                )
+            }
+        }
+
         fun get(context: Context): ToListDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     ToListDatabase::class.java,
                     "tolist.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
             }
         }
     }

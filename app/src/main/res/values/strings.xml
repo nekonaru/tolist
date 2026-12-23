@@ -55,7 +55,12 @@
     <string name="notif_focus_title">Focus session finished</string>
     <string name="notif_focus_hidden">Session finished. Open tolist to see it.</string>
     <string name="notif_complete">Complete</string>
-    <string name="notif_snooze">Snooze</string>
+    <string name="notif_snooze_minutes">Snooze %1$d min</string>
+    <string name="notif_snooze_more">Snooze options</string>
+    <string name="snooze_choose">Choose when to be reminded again</string>
+    <string name="snooze_ten_minutes">10 minutes</string>
+    <string name="snooze_one_hour">1 hour</string>
+    <string name="snooze_tomorrow_morning">Tomorrow 9:00</string>
     <string name="shortcut_create_short">New task</string>
     <string name="shortcut_create_long">Create a new task</string>
     <string name="shortcut_today_short">Today</string>
@@ -181,6 +186,7 @@
     <string name="rem_none">No reminder</string>
     <string name="rem_at_time">At task time</string>
     <string name="rem_minutes">%1$d min before</string>
+    <string name="rem_one_hour">1 hour before</string>
     <string name="rem_one_day">1 day before</string>
     <string name="field_repeat">Repeat</string>
     <string name="repeat_none">Never</string>

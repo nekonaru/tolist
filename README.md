@@ -72,7 +72,7 @@
 | Feature | Description |
 |---------|-------------|
 | **Quick add sheet** | Type naturally from the Today screen, see the parsed chips, add in one tap or continue in the full editor |
-| **Full task editor** | Title, notes, category, priority, star, date, time, deadline, repeat rule, reminder, and multiple photo, audio or video attachments |
+| **Full task editor** | Title, notes, category, priority, star, date, time, deadline, repeat rule, multiple reminders, and multiple photo, audio or video attachments |
 | **Photo crop and gallery** | Crop a picked photo with free, 1:1, 4:3 or 16:9 presets, and browse every photo, audio or video attachment in the Gallery |
 | **Subtasks** | Add, check off and remove subtasks inside a task |
 | **Custom repeat** | Daily, weekly, monthly, yearly, or any set of weekdays, with an interval such as every 2 weeks |
@@ -159,7 +159,9 @@
 | Feature | Description |
 |---------|-------------|
 | **Exact alarms when allowed** | Uses exact alarms when the system permits, and a graceful fallback otherwise |
-| **Snooze and complete** | Act on a reminder straight from its notification |
+| **Multiple reminders** | A task can hold several reminders (at its time, 10 or 30 minutes, 1 hour or 1 day before), each with its own alarm that is cancelled together with the task |
+| **Snooze and complete** | Act on a reminder straight from its notification, with the configured snooze as the quick action |
+| **Snooze presets** | Snooze for 10 minutes, 1 hour or tomorrow at 09:00, next to the default duration from settings |
 | **Survives reboot** | Alarms are rescheduled after boot, time change or app update, and reminders missed while the device was off are delivered late |
 | **Your sounds** | Pick the alarm and notification ringtone, including silence, record your own alarm sound, and set the snooze duration |
 | **Calendar sync (optional)** | Tasks can also be written to the device calendar you choose, untimed ones as all-day events, with an optional calendar alert, off by default |

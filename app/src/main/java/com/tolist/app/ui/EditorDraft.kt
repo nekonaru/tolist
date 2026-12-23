@@ -21,7 +21,7 @@ data class EditorDraft(
     val timeMinutes: Int,
     val hasDeadline: Boolean,
     val deadlineEpochDay: Long,
-    val reminder: Int,
+    val reminders: List<Int>,
     val repeatType: String,
     val repeatInterval: Int,
     val repeatWeekdays: Int,
@@ -41,7 +41,7 @@ data class EditorDraft(
         handle[KEY_TIME] = timeMinutes
         handle[KEY_HAS_DEADLINE] = hasDeadline
         handle[KEY_DEADLINE] = deadlineEpochDay
-        handle[KEY_REMINDER] = reminder
+        handle[KEY_REMINDERS] = ArrayList(reminders)
         handle[KEY_REPEAT_TYPE] = repeatType
         handle[KEY_REPEAT_INTERVAL] = repeatInterval
         handle[KEY_REPEAT_WEEKDAYS] = repeatWeekdays
@@ -64,7 +64,7 @@ data class EditorDraft(
         private const val KEY_TIME = PREFIX + "time"
         private const val KEY_HAS_DEADLINE = PREFIX + "hasDeadline"
         private const val KEY_DEADLINE = PREFIX + "deadline"
-        private const val KEY_REMINDER = PREFIX + "reminder"
+        private const val KEY_REMINDERS = PREFIX + "reminders"
         private const val KEY_REPEAT_TYPE = PREFIX + "repeatType"
         private const val KEY_REPEAT_INTERVAL = PREFIX + "repeatInterval"
         private const val KEY_REPEAT_WEEKDAYS = PREFIX + "repeatWeekdays"
@@ -92,7 +92,7 @@ data class EditorDraft(
                 timeMinutes = handle.int(KEY_TIME),
                 hasDeadline = handle.flag(KEY_HAS_DEADLINE),
                 deadlineEpochDay = handle.long(KEY_DEADLINE),
-                reminder = handle.int(KEY_REMINDER),
+                reminders = handle.ints(KEY_REMINDERS),
                 repeatType = handle.string(KEY_REPEAT_TYPE),
                 repeatInterval = handle.int(KEY_REPEAT_INTERVAL),
                 repeatWeekdays = handle.int(KEY_REPEAT_WEEKDAYS),
@@ -115,6 +115,9 @@ data class EditorDraft(
         private fun SavedStateHandle.long(key: String): Long = get<Any?>(key) as? Long ?: 0L
 
         private fun SavedStateHandle.int(key: String): Int = get<Any?>(key) as? Int ?: 0
+
+        private fun SavedStateHandle.ints(key: String): List<Int> =
+            (get<Any?>(key) as? List<*>)?.mapNotNull { it as? Int } ?: emptyList()
 
         private fun SavedStateHandle.flag(key: String): Boolean = get<Any?>(key) as? Boolean ?: false
 

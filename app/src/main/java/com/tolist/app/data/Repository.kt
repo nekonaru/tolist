@@ -112,15 +112,22 @@ class ToListRepository(context: Context) : TodayDataSource, EditorDataSource {
         task: TaskEntity,
         subtasks: List<SubTaskEntity>,
         attachments: List<Pair<String, String>>,
-    ): Long = taskRepo.saveTask(task, subtasks, attachments)
+        reminders: List<Int>,
+    ): Long = taskRepo.saveTask(task, subtasks, attachments, reminders)
 
     suspend fun saveTaskOnly(task: TaskEntity): Long = taskRepo.saveTaskOnly(task)
+
+    override suspend fun reminders(taskId: Long): List<Int> = taskRepo.reminders(taskId)
+
+    /** Every task's reminder offsets, keyed by task, for the boot reschedule. */
+    suspend fun remindersByTask(): Map<Long, List<Int>> = core.remindersByTask()
 
     override suspend fun duplicateTask(
         task: TaskEntity,
         subtasks: List<SubTaskEntity>,
         attachments: List<Pair<String, String>>,
-    ): Long = taskRepo.duplicateTask(task, subtasks, attachments)
+        reminders: List<Int>,
+    ): Long = taskRepo.duplicateTask(task, subtasks, attachments, reminders)
 
     override suspend fun moveTaskToDate(task: TaskEntity, date: LocalDate, moveSeries: Boolean) {
         taskRepo.moveTaskToDate(task, date, moveSeries)

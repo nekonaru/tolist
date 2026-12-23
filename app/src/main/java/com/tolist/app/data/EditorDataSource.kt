@@ -15,15 +15,21 @@ interface EditorDataSource {
 
     suspend fun getTask(id: Long): TaskEntity?
     suspend fun attachments(taskId: Long): List<TaskAttachmentEntity>
+
+    /** The reminder offsets of a task, in slot order. */
+    suspend fun reminders(taskId: Long): List<Int>
+
     suspend fun saveTask(
         task: TaskEntity,
         subtasks: List<SubTaskEntity>,
         attachments: List<Pair<String, String>>,
+        reminders: List<Int>,
     ): Long
     suspend fun duplicateTask(
         task: TaskEntity,
         subtasks: List<SubTaskEntity>,
         attachments: List<Pair<String, String>>,
+        reminders: List<Int>,
     ): Long
     suspend fun deleteTask(task: TaskEntity)
 }

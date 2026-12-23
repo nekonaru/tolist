@@ -2,6 +2,19 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.37.0
+
+A task can now hold several reminders, each with its own alarm, and a reminder can be snoozed for 10 minutes, 1 hour or tomorrow morning.
+
+### New features
+
+- **Multiple reminders.** The reminder chips in the task editor now toggle: a task keeps as many as you pick (at its time, 10 or 30 minutes, 1 hour or 1 day before), and each one schedules its own alarm. The database moves to schema 6 with a tested 5 to 6 migration that carries the old single reminder into the new table, and completing or deleting a task cancels them together.
+- **Snooze presets.** A reminder notification keeps the configured snooze duration as its quick action and offers 10 minutes, 1 hour and tomorrow at 09:00 one tap away. A snooze replaces the task's other alarms, so nothing rings twice while it waits.
+
+### Improvements
+
+- **Backups keep every reminder.** An exported backup carries the reminder rows (still format version 1), an import validates them against their task, and an older backup's single reminder is restored into the new table.
+
 ## v2.36.0
 
 More now opens a Statistics screen: the last seven days of completed tasks, focus minutes and habit consistency at a glance, compared with the week before.
