@@ -2,6 +2,14 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.31.0
+
+Repository dipecah per domain, dengan kelas lama tetap sebagai fasad tipis.
+
+### Peningkatan
+
+- **Kelas repository yang lebih kecil.** Satu repository besar kini menjadi beberapa repository domain (tugas, kebiasaan, catatan, fokus, cadangan, rutinitas dan pemeliharaan) di atas satu core bersama, dan ToListRepository mendelegasikannya, jadi call site dan perilaku tetap sama.
+
 ## v2.30.0
 
 Logika layar Hari Ini kini berada di ViewModel, dengan unit test untuknya.
