@@ -159,7 +159,7 @@
 | **Tunda dan selesaikan** | Tangani pengingat langsung dari notifikasinya |
 | **Bertahan setelah restart** | Alarm dijadwalkan ulang setelah boot, perubahan waktu atau update aplikasi, dan pengingat yang terlewat saat perangkat mati tetap dikirim |
 | **Suara pilihanmu** | Pilih nada alarm dan notifikasi, termasuk senyap, rekam suara alarm sendiri, dan atur durasi tunda |
-| **Sinkron kalender (opsional)** | Tugas juga bisa ditulis ke kalender perangkat, yang tanpa jam sebagai acara sepanjang hari, dengan alarm kalender opsional, mati secara bawaan |
+| **Sinkron kalender (opsional)** | Tugas juga bisa ditulis ke kalender perangkat yang kamu pilih, yang tanpa jam sebagai acara sepanjang hari, dengan alarm kalender opsional, mati secara bawaan |
 
 ### Privasi, Tampilan dan Bahasa
 
@@ -187,7 +187,7 @@
 |------------|-----------------|-------|
 | **Perangkat atau emulator Android** | Android 8.0 (API 26) | Wajib untuk menjalankan aplikasi |
 | **JDK** | 17 | Hanya untuk build dari source |
-| **Android SDK** | API 35 (compile), build-tools 35.0.0 | Hanya untuk build dari source |
+| **Android SDK** | API 36 (compile), build-tools 36.0.0 | Hanya untuk build dari source |
 
 > [!TIP]
 > Kalau hanya ingin memakai aplikasinya, kamu tidak perlu JDK atau Android SDK. Download APK dari halaman [Releases](https://github.com/nekonaru/tolist/releases) saja.
@@ -371,7 +371,7 @@ Lint berjalan dengan aturan Android lint standar dari AGP.
 
 ## Keamanan
 
-tolist tidak punya izin internet, jadi tidak ada data yang keluar dari perangkat. Cadangan dimatikan di level OS, cadangan yang diekspor bisa dienkripsi dengan frasa sandi (AES-256-GCM, kunci PBKDF2), PIN opsional hanya disimpan sebagai hash PBKDF2 bersalt, dan file apa pun yang diimpor sebagai cadangan divalidasi penuh sebelum database disentuh. APK rilis diperkecil dan ditandatangani dengan kunci rilis yang disimpan di luar repository. Dependensi hanya AndroidX, tanpa SDK analitik atau iklan.
+tolist tidak punya izin internet, jadi aplikasinya sendiri tidak pernah mengunggah apa pun. Sinkron kalender bersifat opsional dan menulis ke kalender yang kamu pilih: jika kalender itu milik akun yang tersinkron, aplikasi kalendermu bisa mengunggahnya. Cadangan dimatikan di level OS, cadangan yang diekspor bisa dienkripsi dengan frasa sandi (AES-256-GCM, kunci PBKDF2), PIN opsional hanya disimpan sebagai hash PBKDF2 bersalt, dan file apa pun yang diimpor sebagai cadangan divalidasi penuh sebelum database disentuh. APK rilis diperkecil dan ditandatangani dengan kunci rilis yang disimpan di luar repository. Dependensi hanya AndroidX, tanpa SDK analitik atau iklan.
 
 > [!NOTE]
 > Menemukan celah keamanan? Laporkan secara privat lewat proses di [`SECURITY.md`](SECURITY.md), bukan di issue publik.

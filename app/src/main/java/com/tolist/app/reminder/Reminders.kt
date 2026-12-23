@@ -330,6 +330,15 @@ object NotifHelper {
             task.notes.ifBlank { null },
             dateText,
         ).joinToString(" - ")
+        // With a PIN set, Done is a real change to the data, so on Android 12+
+        // the system requires the device to be unlocked before it runs.
+        val completeAction = NotificationCompat.Action.Builder(
+            0,
+            context.getString(R.string.notif_complete),
+            completePending,
+        )
+            .setAuthenticationRequired(pinSet && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            .build()
         val notification = NotificationCompat.Builder(context, reminderChannelId(soundUris.first))
             .setSmallIcon(R.drawable.ic_stat_tolist)
             .setContentTitle(task.title)
@@ -341,7 +350,7 @@ object NotifHelper {
                 if (pinSet) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PRIVATE,
             )
             .setContentIntent(openPending)
-            .addAction(0, context.getString(R.string.notif_complete), completePending)
+            .addAction(completeAction)
             .addAction(0, context.getString(R.string.notif_snooze), snoozePending)
             .setAutoCancel(true)
             .build()

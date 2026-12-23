@@ -2,6 +2,24 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.29.0
+
+Hardening for the lock and backup flows, a clearer security policy, and support for Android 16 (target SDK 36).
+
+### New features
+
+- **Device credentials in the forgot-PIN dialog.** Forgetting the PIN now offers fingerprint, face or the device PIN to open the app without deleting anything, and only the app PIN is removed.
+- **Calendar choice.** Calendar sync can write to the calendar you pick instead of always the first writable one.
+
+### Improvements
+
+- **Forgot PIN guarded.** Wiping everything now needs the word DELETE typed and a 10 second countdown, so one accidental tap can no longer erase all data.
+- **Encrypted export first.** With a PIN set, exporting asks for the PIN again, the encrypted path is the default, and a plain export needs a second tap. A backup passphrase must be at least 8 characters, with a strength hint.
+- **Notification Done needs an unlock.** On Android 12 and later with a PIN set, the Done action on a reminder requires the device to be unlocked first.
+- **Calendar data warning.** Settings states that task titles, notes and times are written to the chosen calendar and may reach a synced account's cloud.
+- **Target SDK 36.** The app now targets Android 16 (API 36) and still runs on Android 8.0 (API 26), built with compile SDK 36.
+- **Security policy.** SECURITY.md now states plainly what the PIN protects, what the Android sandbox protects, and what neither can protect against.
+
 ## v2.28.0
 
 Reliable completions and reminders: an old notification can no longer finish the next occurrence, every completion can be undone, and a weekly habit's streak counts weeks.

@@ -24,4 +24,12 @@ You will get an acknowledgement as soon as the report is read. Fixes are prepare
 
 tolist is an Android app with no backend and no internet permission. Relevant reports include local data exposure, bypasses of the PIN lock, unsafe handling of imported backup files or picked documents, exported component issues, and release or signing pipeline problems.
 
-The PIN lock is a privacy lock, not encryption. Data sits in the app's private storage, protected by the Android app sandbox.
+## What the PIN does and does not protect
+
+The PIN is a display lock, not encryption. It keeps the app's content away from someone holding the unlocked phone, and while it is set the app also blocks screenshots and hides notification previews. It does not encrypt the database, and it does not protect the data from anything that can already read the app's private storage.
+
+What protects the data at rest is the Android app sandbox: the database, preferences and attachments live in the app's private directory, which other apps cannot read on a normal, non-rooted device. That protection is only as strong as the device. It does not hold against a rooted device, a custom ROM, a compromised or debugged operating system, someone who knows the device unlock code (the forgot-PIN recovery accepts device credentials and then removes the app PIN), or a forensic extraction of an unlocked device.
+
+Exported backups leave the sandbox. A plain ZIP export is unprotected and anyone who gets the file can read it. An encrypted .tlst export is only as strong as its passphrase (AES-256-GCM with a PBKDF2-HMAC-SHA256 key). Android backup is disabled for the app, so the OS does not copy its data on its own.
+
+The optional calendar sync writes task titles, notes and times to the calendar you pick. If that calendar belongs to a synced account, the calendar app may upload them to that account's cloud.

@@ -159,7 +159,7 @@
 | **Snooze and complete** | Act on a reminder straight from its notification |
 | **Survives reboot** | Alarms are rescheduled after boot, time change or app update, and reminders missed while the device was off are delivered late |
 | **Your sounds** | Pick the alarm and notification ringtone, including silence, record your own alarm sound, and set the snooze duration |
-| **Calendar sync (optional)** | Tasks can also be written to your device calendar, untimed ones as all-day events, with an optional calendar alert, off by default |
+| **Calendar sync (optional)** | Tasks can also be written to the device calendar you choose, untimed ones as all-day events, with an optional calendar alert, off by default |
 
 ### Privacy, Look and Language
 
@@ -187,7 +187,7 @@
 |------------|-----------------|-------|
 | **Android device or emulator** | Android 8.0 (API 26) | Required to run the app |
 | **JDK** | 17 | Required only to build from source |
-| **Android SDK** | API 35 (compile), build-tools 35.0.0 | Required only to build from source |
+| **Android SDK** | API 36 (compile), build-tools 36.0.0 | Required only to build from source |
 
 > [!TIP]
 > If you only want to use the app, you do not need JDK or the Android SDK. Download the APK from the [Releases](https://github.com/nekonaru/tolist/releases) page instead.
@@ -371,7 +371,7 @@ Lint runs with the standard Android lint rules from AGP.
 
 ## Security
 
-tolist has no internet permission, so nothing leaves the device. Backups are disabled at the OS level, an exported backup can be encrypted with a passphrase (AES-256-GCM, PBKDF2 key), the optional PIN is stored only as a salted PBKDF2 hash, and any file imported as a backup is validated in full before the database is touched. The release APK is minified and signed with a release key kept outside the repository. Dependencies are AndroidX only, with no analytics or ad SDKs.
+tolist has no internet permission, so the app itself never uploads anything. Calendar sync is optional and writes to the calendar you pick: if that calendar belongs to a synced account, your calendar app may upload it. Backups are disabled at the OS level, an exported backup can be encrypted with a passphrase (AES-256-GCM, PBKDF2 key), the optional PIN is stored only as a salted PBKDF2 hash, and any file imported as a backup is validated in full before the database is touched. The release APK is minified and signed with a release key kept outside the repository. Dependencies are AndroidX only, with no analytics or ad SDKs.
 
 > [!NOTE]
 > Found a vulnerability? Please report it privately through the process described in [`SECURITY.md`](SECURITY.md), not in a public issue.

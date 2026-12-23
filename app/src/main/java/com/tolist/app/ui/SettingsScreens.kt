@@ -22,6 +22,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -83,9 +85,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.tolist.app.R
 import com.tolist.app.data.AppSettings
+import com.tolist.app.data.CalendarSync
 import com.tolist.app.data.ImportResult
 import com.tolist.app.data.LanguagePrefs
 import com.tolist.app.data.ToListRepository
+import com.tolist.app.domain.BackupPassphraseLogic
 import com.tolist.app.domain.BackupTooLargeException
 import com.tolist.app.reminder.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
@@ -202,6 +206,8 @@ fun SettingsScreen(
     var confirmDeleteAll by remember { mutableStateOf(false) }
     var confirmImport by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
+    var showExportPinCheck by remember { mutableStateOf(false) }
+    var plainExportArmed by remember { mutableStateOf(false) }
     var exportPassphrase by remember { mutableStateOf("") }
     var exportConfirm by remember { mutableStateOf("") }
     var exportBusy by remember { mutableStateOf(false) }
@@ -211,6 +217,8 @@ fun SettingsScreen(
     var importBusy by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
     var showRecord by remember { mutableStateOf(false) }
+    var showCalendarPicker by remember { mutableStateOf(false) }
+    var deviceCalendars by remember { mutableStateOf<List<CalendarSync.DeviceCalendar>>(emptyList()) }
     var expandedFaq by remember { mutableIntStateOf(-1) }
     var searchQuery by remember { mutableStateOf("") }
 
@@ -222,6 +230,22 @@ fun SettingsScreen(
                 PackageManager.PERMISSION_GRANTED
         } else {
             true
+        }
+    }
+    // Recomputed on each composition so a just-granted permission is seen
+    // without waiting for a resume.
+    val calendarGranted =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
+            PackageManager.PERMISSION_GRANTED &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) ==
+            PackageManager.PERMISSION_GRANTED
+    // The list of calendars is only read while sync is on and allowed, off
+    // the main thread, because the provider query can be slow.
+    LaunchedEffect(settings.calendarSync, calendarGranted, resumeTick) {
+        deviceCalendars = if (settings.calendarSync && calendarGranted) {
+            withContext(Dispatchers.IO) { CalendarSync.writableCalendars(context) }
+        } else {
+            emptyList()
         }
     }
 
@@ -310,6 +334,13 @@ fun SettingsScreen(
                 exportBusy = false
             }
         }
+    }
+
+    fun openExportDialog() {
+        exportPassphrase = ""
+        exportConfirm = ""
+        plainExportArmed = false
+        showExportDialog = true
     }
 
     val versionName = remember {
@@ -760,7 +791,30 @@ fun SettingsScreen(
                                     },
                                 )
                             }
+                            val chosenCalendar = deviceCalendars.firstOrNull { it.id == settings.calendarId }
+                            SettingsRow(
+                                title = stringResource(R.string.calendar_choose_label),
+                                subtitle = chosenCalendar?.let { calendar ->
+                                    if (calendar.account.isBlank()) {
+                                        calendar.name
+                                    } else {
+                                        calendar.name + " (" + calendar.account + ")"
+                                    }
+                                } ?: stringResource(R.string.calendar_default_name),
+                            ) {
+                                TextButton(onClick = { showCalendarPicker = true }) {
+                                    Text(stringResource(R.string.choose_word))
+                                }
+                            }
                         }
+                        // Stated plainly, because a synced calendar account
+                        // may upload the titles and notes written here.
+                        Text(
+                            text = stringResource(R.string.calendar_data_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
                     }
                 }
 
@@ -769,7 +823,15 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     SettingsCard {
                         SettingsRow(title = stringResource(R.string.export_backup), subtitle = stringResource(R.string.export_backup_body)) {
-                            TextButton(onClick = { showExportDialog = true }) { Text(stringResource(R.string.choose_word)) }
+                            TextButton(onClick = {
+                                // The PIN is asked again first, so an unattended
+                                // unlocked app cannot export the data in one tap.
+                                if (settings.pinHash.isNotBlank()) {
+                                    showExportPinCheck = true
+                                } else {
+                                    openExportDialog()
+                                }
+                            }) { Text(stringResource(R.string.choose_word)) }
                         }
                         SettingsRow(title = stringResource(R.string.import_backup), subtitle = stringResource(R.string.import_backup_body)) {
                             TextButton(onClick = {
@@ -983,6 +1045,10 @@ fun SettingsScreen(
     if (showExportDialog) {
         AnimatedDialog { dialogModifier, close ->
             val mismatch = exportConfirm.isNotEmpty() && exportConfirm != exportPassphrase
+            val strength = BackupPassphraseLogic.strength(exportPassphrase)
+            val passphraseReady = exportPassphrase == exportConfirm &&
+                BackupPassphraseLogic.isAcceptable(exportPassphrase)
+            val plainNeedsConfirm = settings.pinHash.isNotBlank() && !plainExportArmed
             AlertDialog(
                 modifier = dialogModifier,
                 onDismissRequest = { if (!exportBusy) close { showExportDialog = false } },
@@ -999,6 +1065,10 @@ fun SettingsScreen(
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         )
+                        if (exportPassphrase.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            PassphraseStrength(strength)
+                        }
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedTextField(
                             value = exportConfirm,
@@ -1021,17 +1091,36 @@ fun SettingsScreen(
                         TextButton(
                             enabled = !exportBusy,
                             onClick = {
-                                close {
-                                    showExportDialog = false
-                                    runExport(null)
+                                if (plainNeedsConfirm) {
+                                    plainExportArmed = true
+                                } else {
+                                    close {
+                                        showExportDialog = false
+                                        runExport(null)
+                                    }
                                 }
                             },
-                        ) { Text(stringResource(R.string.export_without_encryption)) }
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (plainNeedsConfirm) {
+                                        R.string.export_plain_confirm
+                                    } else {
+                                        R.string.export_without_encryption
+                                    },
+                                ),
+                                color = if (plainNeedsConfirm) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
                     }
                 },
                 confirmButton = {
                     TextButton(
-                        enabled = !exportBusy && exportPassphrase.isNotEmpty() && exportPassphrase == exportConfirm,
+                        enabled = !exportBusy && passphraseReady,
                         onClick = {
                             val passphrase = exportPassphrase.toCharArray()
                             close {
@@ -1043,6 +1132,88 @@ fun SettingsScreen(
                 },
                 dismissButton = {
                     TextButton(enabled = !exportBusy, onClick = { close { showExportDialog = false } }) {
+                        Text(stringResource(R.string.cancel_word))
+                    }
+                },
+            )
+        }
+    }
+    if (showExportPinCheck) {
+        PinCheckDialog(
+            titleRes = R.string.export_backup,
+            bodyRes = R.string.export_pin_body,
+            confirmLabelRes = R.string.export_pin_continue,
+            remainingLockMs = { repo.prefs.pinLockRemainingMs(settings) },
+            onCheck = { candidate -> repo.prefs.checkPin(candidate, settings.pinHash) },
+            onWrongPin = { scope.launch { repo.prefs.registerPinFailure() } },
+            onVerified = { scope.launch { repo.prefs.resetPinFailures() } },
+            onConfirm = {
+                showExportPinCheck = false
+                openExportDialog()
+            },
+            onDismiss = { showExportPinCheck = false },
+        )
+    }
+    if (showCalendarPicker) {
+        AnimatedDialog { dialogModifier, close ->
+            AlertDialog(
+                modifier = dialogModifier,
+                onDismissRequest = { close { showCalendarPicker = false } },
+                title = { Text(stringResource(R.string.calendar_choose_title)) },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 360.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        if (deviceCalendars.isEmpty()) {
+                            Text(stringResource(R.string.calendar_none_found))
+                        } else {
+                            deviceCalendars.forEach { calendar ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            scope.launch {
+                                                repo.prefs.setCalendarId(calendar.id)
+                                                // Events move to the new calendar
+                                                // instead of staying behind.
+                                                repo.removeAllCalendarEvents()
+                                                repo.backfillCalendarEvents()
+                                            }
+                                            close { showCalendarPicker = false }
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = calendar.name,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                        )
+                                        if (calendar.account.isNotBlank()) {
+                                            Text(
+                                                text = calendar.account,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                    if (calendar.id == settings.calendarId) {
+                                        Icon(
+                                            imageVector = ToIcons.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { close { showCalendarPicker = false } }) {
                         Text(stringResource(R.string.cancel_word))
                     }
                 },
@@ -1327,6 +1498,8 @@ private fun PinCheckDialog(
     onVerified: () -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    bodyRes: Int = R.string.lock_remove_confirm_body,
+    confirmLabelRes: Int = R.string.lock_remove,
 ) {
     var pin by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
@@ -1342,7 +1515,7 @@ private fun PinCheckDialog(
             title = { Text(stringResource(titleRes)) },
             text = {
                 Column {
-                    Text(stringResource(R.string.lock_remove_confirm_body))
+                    Text(stringResource(bodyRes))
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = pin,
@@ -1390,7 +1563,7 @@ private fun PinCheckDialog(
                     if (checking) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     } else {
-                        Text(stringResource(R.string.lock_remove))
+                        Text(stringResource(confirmLabelRes))
                     }
                 }
             },
@@ -1504,5 +1677,47 @@ private fun PinSetDialog(
                 }
             },
         )
+    }
+}
+
+/** Three segments and a short label that estimate a backup passphrase. */
+@Composable
+private fun PassphraseStrength(strength: BackupPassphraseLogic.Strength) {
+    val active = when (strength) {
+        BackupPassphraseLogic.Strength.TOO_SHORT,
+        BackupPassphraseLogic.Strength.WEAK -> 1
+        BackupPassphraseLogic.Strength.FAIR -> 2
+        BackupPassphraseLogic.Strength.STRONG -> 3
+    }
+    val color = when (strength) {
+        BackupPassphraseLogic.Strength.TOO_SHORT,
+        BackupPassphraseLogic.Strength.WEAK -> MaterialTheme.colorScheme.error
+        BackupPassphraseLogic.Strength.FAIR -> MaterialTheme.colorScheme.tertiary
+        BackupPassphraseLogic.Strength.STRONG -> MaterialTheme.colorScheme.primary
+    }
+    val label = stringResource(
+        when (strength) {
+            BackupPassphraseLogic.Strength.TOO_SHORT -> R.string.passphrase_too_short
+            BackupPassphraseLogic.Strength.WEAK -> R.string.passphrase_strength_weak
+            BackupPassphraseLogic.Strength.FAIR -> R.string.passphrase_strength_fair
+            BackupPassphraseLogic.Strength.STRONG -> R.string.passphrase_strength_strong
+        },
+    )
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(3) { index ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(
+                            if (index < active) color else MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(text = label, style = MaterialTheme.typography.bodySmall, color = color)
     }
 }

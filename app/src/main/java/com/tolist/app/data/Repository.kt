@@ -10,6 +10,7 @@ import com.tolist.app.domain.AttachmentCleanup
 import com.tolist.app.domain.AttachmentFiles
 import com.tolist.app.domain.BackupCrypto
 import com.tolist.app.domain.BackupLimits
+import com.tolist.app.domain.BackupPassphraseLogic
 import com.tolist.app.domain.BackupTooLargeException
 import com.tolist.app.domain.BackupValidation
 import com.tolist.app.domain.RepeatLogic
@@ -176,7 +177,12 @@ class ToListRepository(context: Context) {
                         db.taskDao().setCalendarEventId(task.id, 0L)
                     }
                 } else {
-                    val eventId = CalendarSync.upsert(appContext, task, currentSettings.calendarReminders)
+                    val eventId = CalendarSync.upsert(
+                        appContext,
+                        task,
+                        currentSettings.calendarReminders,
+                        currentSettings.calendarId,
+                    )
                     if (eventId > 0L) db.taskDao().setCalendarEventId(task.id, eventId)
                 }
             } catch (e: Exception) {
@@ -934,6 +940,9 @@ class ToListRepository(context: Context) {
     suspend fun exportBackupFile(passphrase: CharArray?): File =
         withContext(Dispatchers.IO) {
             try {
+                if (passphrase != null && passphrase.size < BackupPassphraseLogic.MIN_LENGTH) {
+                    throw IllegalArgumentException("The backup passphrase is too short.")
+                }
                 exportBackupFileBlocking(passphrase)
             } finally {
                 passphrase?.fill('\u0000')

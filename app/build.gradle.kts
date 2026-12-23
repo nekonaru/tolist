@@ -19,14 +19,14 @@ val hasReleaseSigning = keystoreProps.getProperty("storeFile") != null
 
 android {
     namespace = "com.tolist.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.tolist.app"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 50
-        versionName = "2.28.0"
+        targetSdk = 36
+        versionCode = 51
+        versionName = "2.29.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true

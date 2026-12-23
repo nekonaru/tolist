@@ -1,6 +1,9 @@
 package com.tolist.app.ui
 
 import android.Manifest
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
@@ -42,11 +45,13 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +79,7 @@ import com.tolist.app.R
 import com.tolist.app.data.AppSettings
 import com.tolist.app.data.ToListRepository
 import com.tolist.app.domain.BiometricUnlockLogic
+import com.tolist.app.domain.ForgotPinLogic
 import com.tolist.app.domain.ParsedTask
 import com.tolist.app.domain.PinHashLogic
 import kotlinx.coroutines.Dispatchers
@@ -602,11 +608,8 @@ private fun ToListAppContent(
                         )
                     }
                 } else {
-                    ConfirmDialog(
-                        title = stringResource(R.string.lock_forgot),
-                        body = stringResource(R.string.lock_forgot_body),
-                        confirmLabel = stringResource(R.string.lock_forgot_confirm),
-                        onConfirm = {
+                    ForgotPinDialog(
+                        onWipe = {
                             // The app only opens once both the data and the PIN
                             // are really gone, so a slow wipe never reveals the
                             // old data.
@@ -616,6 +619,16 @@ private fun ToListAppContent(
                                 repo.prefs.setPinHash("")
                                 showForgotPin = false
                                 clearingData = false
+                                unlocked = true
+                            }
+                        },
+                        onUnlockedWithDevice = {
+                            // Device credentials proved it is the owner. The
+                            // forgotten app PIN is removed so a new one can be
+                            // set, and no data is touched.
+                            appScope.launch {
+                                repo.prefs.setPinHash("")
+                                showForgotPin = false
                                 unlocked = true
                             }
                         },
@@ -885,5 +898,117 @@ private fun LockScreen(
         androidx.compose.material3.TextButton(onClick = onForgotPin) {
             Text(stringResource(R.string.lock_forgot))
         }
+    }
+}
+
+/**
+ * The last resort when the PIN is gone: typing a confirmation word after a
+ * countdown wipes everything, while device credentials (biometric or the
+ * device PIN) open the app without touching the data.
+ */
+@Composable
+private fun ForgotPinDialog(
+    onWipe: () -> Unit,
+    onUnlockedWithDevice: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val activity = context as? FragmentActivity
+    val keyguard = remember {
+        context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+    }
+    // Below Android 11 the system prompt for device credentials is the
+    // KeyguardManager confirm intent, which needs an activity too.
+    val deviceCredentialAvailable = remember(activity) {
+        activity != null && BiometricUnlock.isDeviceCredentialAvailable(context)
+    }
+    val requiredWord = stringResource(R.string.lock_forgot_word)
+    var typed by remember { mutableStateOf("") }
+    var secondsLeft by remember { mutableIntStateOf(ForgotPinLogic.COUNTDOWN_SECONDS) }
+    LaunchedEffect(Unit) {
+        while (secondsLeft > 0) {
+            kotlinx.coroutines.delay(1_000L)
+            secondsLeft--
+        }
+    }
+    val credentialLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) onUnlockedWithDevice()
+    }
+    fun startDeviceCredential() {
+        val host = activity ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            BiometricUnlock.promptDeviceCredential(
+                activity = host,
+                onSuccess = onUnlockedWithDevice,
+                onError = { _, _ -> },
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            val intent = keyguard?.createConfirmDeviceCredentialIntent(
+                context.getString(R.string.device_credential_title),
+                context.getString(R.string.device_credential_subtitle),
+            )
+            if (intent != null) credentialLauncher.launch(intent)
+        }
+    }
+    val canWipe = ForgotPinLogic.canWipe(secondsLeft, typed, requiredWord)
+    AnimatedDialog { dialogModifier, close ->
+        AlertDialog(
+            modifier = dialogModifier,
+            onDismissRequest = { close(onDismiss) },
+            title = { Text(stringResource(R.string.lock_forgot)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.lock_forgot_body))
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.lock_forgot_type_word, requiredWord),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = typed,
+                        onValueChange = { typed = it },
+                        label = { Text(requiredWord) },
+                        singleLine = true,
+                    )
+                    if (deviceCredentialAvailable) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        OutlinedButton(onClick = { startDeviceCredential() }) {
+                            Text(stringResource(R.string.lock_forgot_device))
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.lock_forgot_device_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = canWipe, onClick = { close(onWipe) }) {
+                    Text(
+                        text = if (secondsLeft > 0) {
+                            stringResource(R.string.lock_forgot_confirm_wait, secondsLeft)
+                        } else {
+                            stringResource(R.string.lock_forgot_confirm)
+                        },
+                        color = if (canWipe) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        },
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { close(onDismiss) }) {
+                    Text(stringResource(R.string.cancel_word))
+                }
+            },
+        )
     }
 }
