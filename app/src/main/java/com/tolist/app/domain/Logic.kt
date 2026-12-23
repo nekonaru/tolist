@@ -368,10 +368,13 @@ object SmartParser {
         var categoryName = ""
         var priority = 1
         var repeatType = "NONE"
+        var repeatInterval = 1
         var repeatWeekdays = 0
 
         if (options.categories) {
-            Regex("""@([\p{L}\p{N}_-]+)""").find(text)?.let { match ->
+            // A leading letter, digit, underscore or dot means the @ belongs
+            // to an email address or a word, not to a category.
+            Regex("""(?<![\p{L}\p{N}_.])@([\p{L}\p{N}_-]+)""").find(text)?.let { match ->
                 categoryName = match.groupValues[1]
                 text = removeRange(text, match.range)
             }
@@ -406,18 +409,46 @@ object SmartParser {
             text = Regex("""(?i)\b(?:sebelum|before)\b""").replace(text, " ")
         }
 
-        val customRegex = Regex(
-            """(?i)\b(?:setiap|tiap|every)\s+((?:$weekdayAlt)(?:\s*,\s*(?:$weekdayAlt)|\s+(?:dan|and)\s+(?:$weekdayAlt)|\s+(?:$weekdayAlt))*)""",
-        )
         if (options.repeat) {
+            // "setiap 3 hari", "every 2 weeks": an amount before the unit.
+            Regex("""(?i)\b(?:setiap|tiap|every)\s+(\d+)\s*(hari|minggu|bulan|tahun|days?|weeks?|months?|years?)\b""")
+                .find(text)?.let { match ->
+                    val amount = match.groupValues[1].toIntOrNull()
+                    val type = when (match.groupValues[2].lowercase()) {
+                        "hari", "day", "days" -> "DAILY"
+                        "minggu", "week", "weeks" -> "WEEKLY"
+                        "bulan", "month", "months" -> "MONTHLY"
+                        else -> "YEARLY"
+                    }
+                    if (amount != null && amount > 0) {
+                        repeatType = type
+                        repeatInterval = amount.coerceAtMost(99)
+                        text = removeRange(text, match.range)
+                    }
+                }
+        }
+
+        val customRegex = Regex(
+            """(?i)\b(?:setiap|tiap|every)\s+(?:(hari|day)\s+)?((?:$weekdayAlt)(?:\s*,\s*(?:$weekdayAlt)|\s+(?:dan|and)\s+(?:$weekdayAlt)|\s+(?:$weekdayAlt))*)""",
+        )
+        if (repeatType == "NONE" && options.repeat) {
             customRegex.find(text)?.let { match ->
-                val days = Regex(weekdayAlt, RegexOption.IGNORE_CASE).findAll(match.groupValues[1])
-                var bitmask = 0
-                days.forEach { bitmask = bitmask or RepeatLogic.weekdayBit(weekdayNames.getValue(it.value.lowercase())) }
-                if (bitmask != 0) {
-                    repeatType = "CUSTOM"
-                    repeatWeekdays = bitmask
-                    text = removeRange(text, match.range)
+                val words = Regex(weekdayAlt, RegexOption.IGNORE_CASE)
+                    .findAll(match.groupValues[2])
+                    .map { it.value.lowercase() }
+                    .toList()
+                // "setiap minggu" means every week, not every Sunday. A
+                // leading "hari" ("setiap hari minggu") or another weekday
+                // next to it keeps the custom reading.
+                val weekOnly = match.groupValues[1].isBlank() && words == listOf("minggu")
+                if (!weekOnly) {
+                    var bitmask = 0
+                    words.forEach { bitmask = bitmask or RepeatLogic.weekdayBit(weekdayNames.getValue(it)) }
+                    if (bitmask != 0) {
+                        repeatType = "CUSTOM"
+                        repeatWeekdays = bitmask
+                        text = removeRange(text, match.range)
+                    }
                 }
             }
         }
@@ -477,6 +508,41 @@ object SmartParser {
         }
 
         if (date == null && options.dates) {
+            val monthAlt = monthNames.keys.joinToString("|")
+            // "25 desember" without a year: take the nearest upcoming one.
+            Regex("""(?i)\b(\d{1,2})\s+($monthAlt)\b""").find(text)?.let { match ->
+                val month = monthNames[match.groupValues[2].lowercase()]
+                val day = match.groupValues[1].toIntOrNull() ?: 0
+                if (month != null && day in 1..31) {
+                    var candidate = safeDate(today.year, month, day)
+                    if (candidate == null) candidate = safeDate(today.year + 1, month, day)
+                    if (candidate != null && candidate.isBefore(today)) candidate = safeDate(today.year + 1, month, day)
+                    if (candidate != null) {
+                        date = candidate
+                        text = removeRange(text, match.range)
+                    }
+                }
+            }
+        }
+
+        if (date == null && options.dates) {
+            // "3 hari lagi", "in 2 weeks": an amount counted from today.
+            val amountRegexes = listOf(
+                Regex("""(?i)\b(\d+)\s*(hari|minggu|bulan|tahun|days?|weeks?|months?|years?)\s+lagi\b"""),
+                Regex("""(?i)\bin\s+(\d+)\s*(days?|weeks?|months?|years?)\b"""),
+            )
+            for (regex in amountRegexes) {
+                if (date != null) break
+                val match = regex.find(text) ?: continue
+                val value = addAmount(today, match.groupValues[1].toIntOrNull() ?: 0, match.groupValues[2])
+                if (value != null) {
+                    date = value
+                    text = removeRange(text, match.range)
+                }
+            }
+        }
+
+        if (date == null && options.dates) {
             val relatives = listOf(
                 Regex("""(?i)\bminggu\s+depan\b""") to today.plusWeeks(1),
                 Regex("""(?i)\bnext\s+week\b""") to today.plusWeeks(1),
@@ -493,6 +559,23 @@ object SmartParser {
                     text = removeRange(text, match.range)
                     break
                 }
+            }
+        }
+
+        if (date == null && options.dates) {
+            // "jumat depan", "next friday": the next such weekday, never today.
+            val aheadRegexes = listOf(
+                Regex("""(?i)\b($weekdayAlt)\s+depan\b"""),
+                Regex("""(?i)\bnext\s+($weekdayAlt)\b"""),
+            )
+            for (regex in aheadRegexes) {
+                if (date != null) break
+                val match = regex.find(text) ?: continue
+                val target = weekdayNames.getValue(match.groupValues[1].lowercase())
+                var offset = (target.value - today.dayOfWeek.value + 7) % 7
+                if (offset == 0) offset = 7
+                date = today.plusDays(offset.toLong())
+                text = removeRange(text, match.range)
             }
         }
 
@@ -515,7 +598,6 @@ object SmartParser {
             -1
         }
 
-        text = Regex("""#\S+""").replace(text, " ")
         val title = text.replace(Regex("""\s+"""), " ").trim().trim('-', ',', '.', ' ')
         return ParsedTask(
             title = title.ifBlank { rawInput.trim() },
@@ -525,6 +607,7 @@ object SmartParser {
             categoryName = categoryName,
             priority = priority,
             repeatType = repeatType,
+            repeatInterval = repeatInterval,
             repeatWeekdays = repeatWeekdays,
         )
     }
@@ -532,7 +615,28 @@ object SmartParser {
     private data class TimeHit(val minutes: Int, val range: IntRange)
 
     private fun extractTime(text: String): TimeHit? {
-        Regex("""(?i)\b(?:jam|pukul|at)?\s*(\d{1,2})[:.](\d{2})\s*(pagi|siang|sore|malam|am|pm)?\b""")
+        // "HH:mm" is always a time.
+        Regex("""(?i)\b(?:jam|pukul|at)?\s*(\d{1,2}):(\d{2})\s*(pagi|siang|sore|malam|am|pm)?\b""")
+            .find(text)?.let { match ->
+                val converted = convertTime(
+                    match.groupValues[1].toIntOrNull() ?: -1,
+                    match.groupValues[2].toIntOrNull() ?: -1,
+                    match.groupValues[3],
+                )
+                if (converted >= 0) return TimeHit(converted, match.range)
+            }
+        // "H.mm" is a time only with a clock word before it or a suffix after,
+        // so version numbers and weights keep their dots.
+        Regex("""(?i)\b(?:jam|pukul|at)\s*(\d{1,2})\.(\d{2})\s*(pagi|siang|sore|malam|am|pm)?\b""")
+            .find(text)?.let { match ->
+                val converted = convertTime(
+                    match.groupValues[1].toIntOrNull() ?: -1,
+                    match.groupValues[2].toIntOrNull() ?: -1,
+                    match.groupValues[3],
+                )
+                if (converted >= 0) return TimeHit(converted, match.range)
+            }
+        Regex("""(?i)\b(\d{1,2})\.(\d{2})\s*(pagi|siang|sore|malam|am|pm)\b""")
             .find(text)?.let { match ->
                 val converted = convertTime(
                     match.groupValues[1].toIntOrNull() ?: -1,
@@ -558,12 +662,30 @@ object SmartParser {
         when (suffix.lowercase()) {
             "pm" -> if (hour < 12) hour += 12
             "am" -> if (hour == 12) hour = 0
-            "malam", "sore" -> hour = (hour + 12) % 24
-            "siang" -> if (hour in 1..11) hour += 12
+            "sore" -> if (hour in 1..11) hour += 12
+            "malam" -> if (hour in 6..11) hour += 12 else if (hour == 12) hour = 0
+            "siang" -> if (hour in 1..5) hour += 12
             "pagi" -> if (hour == 12) hour = 0
         }
         if (hour !in 0..23) return -1
         return hour * 60 + minute
+    }
+
+    /** Today moved forward by [amount] of [unit], or null when unreadable. */
+    private fun addAmount(today: LocalDate, amount: Int, unit: String): LocalDate? {
+        if (amount <= 0) return null
+        val safe = amount.coerceAtMost(3650).toLong()
+        return try {
+            when (unit.lowercase()) {
+                "hari", "day", "days" -> today.plusDays(safe)
+                "minggu", "week", "weeks" -> today.plusWeeks(safe)
+                "bulan", "month", "months" -> today.plusMonths(safe)
+                "tahun", "year", "years" -> today.plusYears(safe)
+                else -> null
+            }
+        } catch (e: java.time.DateTimeException) {
+            null
+        }
     }
 
     private fun toMinutes(amount: Int, unit: String): Int {

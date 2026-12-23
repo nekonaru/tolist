@@ -2,6 +2,23 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.25.1
+
+Parsing yang lebih pintar untuk jam, pengulangan mingguan, dan teks yang harus tetap seperti diketik.
+
+### Fitur baru
+
+- **Frasa tanggal lain.** Smart create membaca "3 hari lagi" dan "in 2 weeks", tanggal tanpa tahun seperti "25 desember" (yang terdekat berikutnya), dan "<hari> depan" seperti "jumat depan".
+- **Interval pengulangan dari kata.** "setiap 3 hari" dan "every 2 weeks" kini mengisi interval pengulangan, bukan hanya satuannya.
+
+### Perbaikan bug
+
+- **Akhiran jam.** "jam 10 siang" menjadi 10:00 bukan 22:00, "jam 1 malam" menjadi 01:00 bukan 13:00, dan "jam 12 malam" menjadi tengah malam. Jam sore dan malam tetap bergeser dengan benar.
+- **"Setiap minggu".** Kini berarti pengulangan mingguan, sementara "setiap hari minggu" tetap berarti setiap hari Minggu.
+- **Alamat email.** @ pada "budi@example.com" tidak lagi dibaca sebagai kategori.
+- **Angka di judul.** "upgrade versi 2.10" dan "beli gula 1.50 kg" mempertahankan angkanya, karena angka bertitik hanya dianggap jam setelah jam, pukul, atau at, atau sebelum pagi, siang, sore, malam, am, atau pm.
+- **Tagar di judul.** Hanya tag prioritas yang dikenali yang dihapus, jadi "bayar invoice #12" tetap menyimpan "#12".
+
 ## v2.25.0
 
 Enkripsi frasa sandi opsional untuk cadangan, jadi file cadangan bisa keluar dari perangkat tanpa membuka isinya.
