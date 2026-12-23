@@ -1,5 +1,6 @@
 ﻿package com.tolist.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,6 +37,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -137,12 +139,14 @@ fun NoteEditorScreen(repo: ToListRepository, noteId: Long, onBack: () -> Unit) {
     LaunchedEffect(noteId) {
         existingState = if (noteId > 0) repo.noteById(noteId).first() else null
     }
-    var initialized by remember(noteId) { mutableStateOf(false) }
-    var title by remember(noteId) { mutableStateOf("") }
-    var body by remember(noteId) { mutableStateOf("") }
-    var pinned by remember(noteId) { mutableStateOf(false) }
-    var color by remember(noteId) { mutableLongStateOf(0xFFFFF3C4) }
+    // Saveable, so the draft survives the lock overlay and process death.
+    var initialized by rememberSaveable(noteId) { mutableStateOf(false) }
+    var title by rememberSaveable(noteId) { mutableStateOf("") }
+    var body by rememberSaveable(noteId) { mutableStateOf("") }
+    var pinned by rememberSaveable(noteId) { mutableStateOf(false) }
+    var color by rememberSaveable(noteId) { mutableLongStateOf(0xFFFFF3C4) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
 
     LaunchedEffect(existingState) {
         val loaded = existingState
@@ -154,6 +158,17 @@ fun NoteEditorScreen(repo: ToListRepository, noteId: Long, onBack: () -> Unit) {
             initialized = true
         }
     }
+
+    val existing = existingState
+    val dirty = title != (existing?.title ?: "") ||
+        body != (existing?.body ?: "") ||
+        pinned != (existing?.pinned ?: false) ||
+        color != (existing?.colorHex ?: 0xFFFFF3C4)
+
+    fun requestBack() {
+        if (dirty) confirmDiscard = true else onBack()
+    }
+    BackHandler { requestBack() }
 
     val noteColors = listOf(
         0xFFFFF3C4,
@@ -167,7 +182,7 @@ fun NoteEditorScreen(repo: ToListRepository, noteId: Long, onBack: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(
             title = stringResource(if (noteId > 0) R.string.note_edit_title else R.string.note_new_title),
-            onBack = onBack,
+            onBack = ::requestBack,
         )
         LazyColumn(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
             item {
@@ -281,14 +296,13 @@ fun NoteEditorScreen(repo: ToListRepository, noteId: Long, onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val existing = existingState
             if (existing != null) {
                 TextButton(onClick = { confirmDelete = true }) {
                     Text(stringResource(R.string.delete_word), color = MaterialTheme.colorScheme.error)
                 }
             }
             Spacer(modifier = Modifier.weight(1f))
-            TextButton(onClick = onBack) { Text(stringResource(R.string.cancel_word)) }
+            TextButton(onClick = ::requestBack) { Text(stringResource(R.string.cancel_word)) }
             Spacer(modifier = Modifier.width(8.dp))
             Button(
                 enabled = !(noteId > 0 && existingState == null),
@@ -332,5 +346,18 @@ fun NoteEditorScreen(repo: ToListRepository, noteId: Long, onBack: () -> Unit) {
                 onDismiss = { confirmDelete = false },
             )
         }
+    }
+
+    if (confirmDiscard) {
+        ConfirmDialog(
+            title = stringResource(R.string.editor_discard_title),
+            body = stringResource(R.string.draft_discard_body),
+            confirmLabel = stringResource(R.string.editor_discard_confirm),
+            onConfirm = {
+                confirmDiscard = false
+                onBack()
+            },
+            onDismiss = { confirmDiscard = false },
+        )
     }
 }

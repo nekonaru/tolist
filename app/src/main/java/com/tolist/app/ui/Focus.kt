@@ -64,8 +64,9 @@ import androidx.compose.ui.unit.dp
 import com.tolist.app.R
 import com.tolist.app.data.AppSettings
 import com.tolist.app.data.ToListRepository
+import com.tolist.app.domain.FocusSessionLogic
+import com.tolist.app.domain.FocusSessionState
 import com.tolist.app.reminder.NotifHelper
-import com.tolist.app.reminder.ReminderScheduler
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -91,19 +92,20 @@ fun FocusScreen(
     val sessions by repo.focusSessions.collectAsStateWithLifecycle(initialValue = emptyList())
     val openTasks = tasks.filter { !it.completed }
 
+    // The active timer lives in DataStore, not in this composition, so it
+    // survives a tab switch, a PIN lock, the editor and process death. Only
+    // the light choices below stay local to the tab.
+    val session by repo.focus.session.collectAsStateWithLifecycle(initialValue = null)
     var selectedTaskId by rememberSaveable { mutableLongStateOf(0L) }
     var customLabel by rememberSaveable { mutableStateOf("") }
     var durationMinutes by rememberSaveable { mutableIntStateOf(25) }
     var ambient by rememberSaveable { mutableStateOf("SILENT") }
-    var running by rememberSaveable { mutableStateOf(false) }
-    var paused by rememberSaveable { mutableStateOf(false) }
-    var started by rememberSaveable { mutableStateOf(false) }
-    var endAtMs by rememberSaveable { mutableLongStateOf(0L) }
-    var remainingMs by rememberSaveable { mutableLongStateOf(25L * 60_000L) }
-    var plannedMinutes by rememberSaveable { mutableIntStateOf(25) }
-    var startedAtMs by rememberSaveable { mutableLongStateOf(0L) }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var message by remember { mutableStateOf("") }
     var endRingtone by remember { mutableStateOf<android.media.Ringtone?>(null) }
+    // One finalize per started session, so a recomposition before the store
+    // clears cannot record or ring the same session twice.
+    var finalizedStartedAt by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(initialTaskId, initialLabel) {
         if (initialTaskId > 0L && selectedTaskId != initialTaskId) {
@@ -113,34 +115,28 @@ fun FocusScreen(
         }
     }
 
-    LaunchedEffect(durationMinutes, started) {
-        if (!started) remainingMs = durationMinutes.toLong() * 60_000L
+    // A tick only while a running timer is on screen. The saved end time is
+    // the truth, so a late frame or a paused second never changes it.
+    LaunchedEffect(session?.startedAtEpochMs, session?.paused) {
+        if (session == null || session?.paused == true) return@LaunchedEffect
+        while (true) {
+            nowMs = System.currentTimeMillis()
+            delay(200L)
+        }
     }
 
     val selectedTitle = openTasks.firstOrNull { it.id == selectedTaskId }?.title
         ?: customLabel.trim().ifBlank { null }
+    val started = session != null
+    val paused = session?.paused == true
+    val running = started && !paused
+    val remainingMs = session?.let { FocusSessionLogic.remainingMs(it, nowMs) }
+        ?: (durationMinutes.toLong() * 60_000L)
+    val progress = session?.let { FocusSessionLogic.progress(it, nowMs) } ?: 0f
+    val activeLabel = session?.label?.takeIf { it.isNotBlank() } ?: selectedTitle
+    val remainingText = formatCountdown(remainingMs)
 
-    fun currentLabel(): String = selectedTitle ?: ""
-
-    fun finishSession(auto: Boolean) {
-        ReminderScheduler.cancelFocus(context)
-        val now = System.currentTimeMillis()
-        val plannedSeconds = plannedMinutes * 60
-        val elapsedSeconds = if (auto) plannedSeconds else {
-            (plannedSeconds - (remainingMs / 1000L).toInt()).coerceIn(0, plannedSeconds)
-        }
-        val label = currentLabel()
-        scope.launch {
-            repo.insertFocusSessionOnce(
-                startedAtEpochMs = startedAtMs,
-                label = label,
-                plannedMinutes = plannedMinutes,
-                elapsedSeconds = elapsedSeconds,
-                finishedAtEpochMs = now,
-                completed = auto,
-            )
-            message = context.getString(R.string.focus_saved)
-        }
+    fun playEndTone() {
         val uri = NotifHelper.soundUri(context, settings.alarmSoundUri, RingtoneManager.TYPE_ALARM)
         try {
             endRingtone?.stop()
@@ -152,47 +148,54 @@ fun FocusScreen(
         } catch (e: Exception) {
             // No sound available.
         }
-        running = false
-        paused = false
-        started = false
-        remainingMs = durationMinutes.toLong() * 60_000L
     }
 
-    fun cancelSession() {
-        ReminderScheduler.cancelFocus(context)
-        val plannedSeconds = plannedMinutes * 60
-        val elapsedSeconds = (plannedSeconds - (remainingMs / 1000L).toInt()).coerceAtLeast(0)
-        if (elapsedSeconds > 15) {
-            val label = currentLabel()
-            val startedSnapshot = startedAtMs
-            scope.launch {
+    fun finishSession(finished: FocusSessionState, auto: Boolean) {
+        if (finalizedStartedAt == finished.startedAtEpochMs) return
+        finalizedStartedAt = finished.startedAtEpochMs
+        val now = System.currentTimeMillis()
+        val elapsed = FocusSessionLogic.elapsedSeconds(finished, now, completed = auto)
+        repo.appScope.launch {
+            repo.insertFocusSessionOnce(
+                startedAtEpochMs = finished.startedAtEpochMs,
+                label = finished.label,
+                plannedMinutes = finished.plannedMinutes,
+                elapsedSeconds = elapsed,
+                finishedAtEpochMs = now,
+                completed = auto,
+            )
+            repo.focus.clear()
+            message = context.getString(R.string.focus_saved)
+        }
+        playEndTone()
+    }
+
+    fun cancelSession(cancelled: FocusSessionState) {
+        if (finalizedStartedAt == cancelled.startedAtEpochMs) return
+        finalizedStartedAt = cancelled.startedAtEpochMs
+        val now = System.currentTimeMillis()
+        val elapsed = FocusSessionLogic.elapsedSeconds(cancelled, now, completed = false)
+        repo.appScope.launch {
+            if (elapsed > 15) {
                 repo.insertFocusSessionOnce(
-                    startedAtEpochMs = startedSnapshot,
-                    label = label,
-                    plannedMinutes = plannedMinutes,
-                    elapsedSeconds = elapsedSeconds,
-                    finishedAtEpochMs = System.currentTimeMillis(),
+                    startedAtEpochMs = cancelled.startedAtEpochMs,
+                    label = cancelled.label,
+                    plannedMinutes = cancelled.plannedMinutes,
+                    elapsedSeconds = elapsed,
+                    finishedAtEpochMs = now,
                     completed = false,
                 )
                 message = context.getString(R.string.focus_saved)
             }
+            repo.focus.clear()
         }
-        running = false
-        paused = false
-        started = false
-        remainingMs = durationMinutes.toLong() * 60_000L
     }
 
-    LaunchedEffect(running, paused) {
-        while (running && !paused) {
-            val left = endAtMs - System.currentTimeMillis()
-            remainingMs = left.coerceAtLeast(0L)
-            if (left <= 0L) {
-                finishSession(auto = true)
-                break
-            }
-            delay(200L)
-        }
+    // Runs when the running timer reaches its end, whether it was on screen
+    // the whole time or the app is just coming back after a long pause.
+    LaunchedEffect(session, nowMs) {
+        val active = session ?: return@LaunchedEffect
+        if (FocusSessionLogic.isFinished(active, nowMs)) finishSession(active, auto = true)
     }
 
     DisposableEffect(running, paused, ambient) {
@@ -242,16 +245,7 @@ fun FocusScreen(
         }
     }
 
-    val totalMs = (plannedMinutes.toLong() * 60_000L).coerceAtLeast(1L)
-    val progress = if (started) {
-        (1f - remainingMs.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val remainingText = formatCountdown(remainingMs)
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(title = stringResource(R.string.nav_focus))
+    Column(modifier = Modifier.fillMaxSize()) {        ScreenHeader(title = stringResource(R.string.nav_focus))
         LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -326,7 +320,7 @@ fun FocusScreen(
                         remainingText = remainingText,
                         active = started,
                         paused = paused,
-                        label = selectedTitle,
+                        label = activeLabel,
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
@@ -366,15 +360,14 @@ fun FocusScreen(
                             haptic.performHapticFeedback(
                                 androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
                             )
-                            plannedMinutes = durationMinutes
-                            startedAtMs = System.currentTimeMillis()
-                            endAtMs = startedAtMs + durationMinutes.toLong() * 60_000L
-                            remainingMs = durationMinutes.toLong() * 60_000L
-                            started = true
-                            running = true
-                            paused = false
+                            val label = selectedTitle ?: ""
+                            val taskId = selectedTaskId
+                            val minutes = durationMinutes
+                            nowMs = System.currentTimeMillis()
                             message = ""
-                            ReminderScheduler.scheduleFocusEnd(context, endAtMs, currentLabel(), plannedMinutes, startedAtMs)
+                            repo.appScope.launch {
+                                repo.focus.start(taskId, label, minutes, System.currentTimeMillis())
+                            }
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) {
@@ -388,14 +381,13 @@ fun FocusScreen(
                             haptic.performHapticFeedback(
                                 androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
                             )
-                            if (paused) {
-                                endAtMs = System.currentTimeMillis() + remainingMs
-                                paused = false
-                                running = true
-                                ReminderScheduler.scheduleFocusEnd(context, endAtMs, currentLabel(), plannedMinutes, startedAtMs)
-                            } else {
-                                ReminderScheduler.cancelFocus(context)
-                                paused = true
+                            val active = session ?: return@Button
+                            repo.appScope.launch {
+                                if (active.paused) {
+                                    repo.focus.resume(System.currentTimeMillis())
+                                } else {
+                                    repo.focus.pause(System.currentTimeMillis())
+                                }
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -423,7 +415,7 @@ fun FocusScreen(
                                 haptic.performHapticFeedback(
                                     androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
                                 )
-                                finishSession(auto = false)
+                                session?.let { finishSession(it, auto = false) }
                             },
                             modifier = Modifier.weight(1f).height(48.dp),
                         ) {
@@ -436,7 +428,7 @@ fun FocusScreen(
                             haptic.performHapticFeedback(
                                 androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
                             )
-                            cancelSession()
+                            session?.let { cancelSession(it) }
                         }) {
                             Text(stringResource(R.string.focus_cancel_session), color = MaterialTheme.colorScheme.error)
                         }

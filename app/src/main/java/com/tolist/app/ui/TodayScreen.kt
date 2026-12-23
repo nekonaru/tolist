@@ -68,6 +68,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 
 private enum class TaskFilter { TODAY, UPCOMING, COMPLETED, STARRED, CATEGORY }
@@ -86,7 +87,9 @@ private fun TaskContextSheet(
     onMoveDown: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    // Actions run on the app scope: the sheet is dismissed right after they
+    // start, and a scope tied to the sheet would cancel them mid-write.
+    val scope = repo.appScope
     val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     fun shareTask() {
@@ -391,15 +394,23 @@ fun TodayScreen(
         } else {
             context.getString(R.string.tasks_deleted_message, tasks.size)
         }
-        scope.launch {
+        // The app scope outlives this tab: leaving it must not commit the
+        // deletion before the undo can be chosen.
+        repo.appScope.launch {
             val deleted = repo.deleteTasksForUndo(tasks)
             var restored = false
             try {
-                val result = snackbarHostState.showSnackbar(
-                    message = message,
-                    actionLabel = undoLabel,
-                    duration = SnackbarDuration.Long,
-                )
+                // The app scope outlives the tab, so the snackbar and its undo
+                // survive a tab change. The timeout keeps the deletion from
+                // waiting forever if the whole host leaves the screen (lock,
+                // editor) and the snackbar is never dismissed.
+                val result = withTimeoutOrNull(20_000L) {
+                    snackbarHostState.showSnackbar(
+                        message = message,
+                        actionLabel = undoLabel,
+                        duration = SnackbarDuration.Long,
+                    )
+                }
                 restored = result == SnackbarResult.ActionPerformed
             } finally {
                 // Runs even when the screen leaves the composition, so kept

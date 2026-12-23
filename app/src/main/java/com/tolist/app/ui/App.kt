@@ -4,11 +4,13 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
@@ -50,11 +52,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -162,6 +168,9 @@ private fun ToListAppContent(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var tab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
+    // Each tab keeps its own light state (scroll, filters, chips) while it is
+    // off screen, the way a real tab UI is expected to behave.
+    val tabStateHolder = rememberSaveableStateHolder()
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var editorTaskId by rememberSaveable { mutableLongStateOf(0L) }
     var editorPresetDate by remember { mutableStateOf<LocalDate?>(null) }
@@ -247,27 +256,45 @@ private fun ToListAppContent(
         editorOpen = true
     }
 
+    // A pending shortcut or notification must not silently replace an open
+    // draft: the action waits behind a confirmation dialog instead.
+    var pendingReplace by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var confirmReplace by remember { mutableStateOf(false) }
+
     LaunchedEffect(pendingTaskId, pendingAction, pendingFocus, unlocked, settings.pinHash) {
         if (settings.pinHash.isNotBlank() && !unlocked) return@LaunchedEffect
+        val replace: (() -> Unit) -> Unit = { action ->
+            if (editorOpen) {
+                pendingReplace = action
+                confirmReplace = true
+            } else {
+                action()
+            }
+        }
         when {
             pendingTaskId > 0 -> {
-                openTask(pendingTaskId)
+                val target = pendingTaskId
+                replace { openTask(target) }
                 onConsumePending()
             }
             pendingAction == "create" -> {
-                openNewTask(LocalDate.now(), null)
+                replace { openNewTask(LocalDate.now(), null) }
                 onConsumePending()
             }
             pendingAction == "today" -> {
-                tab = MainTab.TODAY
-                editorOpen = false
-                smartOpen = false
+                replace {
+                    tab = MainTab.TODAY
+                    editorOpen = false
+                    smartOpen = false
+                }
                 onConsumePending()
             }
             pendingAction == "calendar" -> {
-                tab = MainTab.CALENDAR
-                editorOpen = false
-                smartOpen = false
+                replace {
+                    tab = MainTab.CALENDAR
+                    editorOpen = false
+                    smartOpen = false
+                }
                 onConsumePending()
             }
             pendingFocus -> {
@@ -277,80 +304,19 @@ private fun ToListAppContent(
         }
     }
 
-    if (settings.pinHash.isNotBlank() && !unlocked) {
-        LockScreen(
-            settings = settings,
-            remainingLockMs = { repo.prefs.pinLockRemainingMs(settings) },
-            onCheckPin = { pin -> repo.prefs.checkPin(pin, settings.pinHash) },
-            onWrongPin = { appScope.launch { repo.prefs.registerPinFailure() } },
-            onSuccess = { enteredPin ->
-                appScope.launch {
-                    // A PIN saved by an old version is upgraded the moment it
-                    // is known to be correct, off the main thread.
-                    if (PinHashLogic.shouldUpgrade(settings.pinHash, matched = true)) {
-                        val upgraded = withContext(Dispatchers.Default) { repo.prefs.hashPin(enteredPin) }
-                        repo.prefs.setPinHash(upgraded)
-                    }
-                    repo.prefs.resetPinFailures()
-                }
-                unlocked = true
-            },
-            onBiometricSuccess = {
-                // The PIN is unknown here, so there is nothing to upgrade,
-                // but a successful unlock clears earlier wrong attempts.
-                appScope.launch { repo.prefs.resetPinFailures() }
-                unlocked = true
-            },
-            onForgotPin = { showForgotPin = true },
-        )
-        if (showForgotPin) {
-            if (clearingData) {
-                // A blocking progress dialog: the app is not revealed until
-                // the wipe has finished.
-                AnimatedDialog { dialogModifier, _ ->
-                    AlertDialog(
-                        modifier = dialogModifier,
-                        onDismissRequest = { },
-                        title = { Text(stringResource(R.string.lock_forgot)) },
-                        text = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(stringResource(R.string.progress_working))
-                            }
-                        },
-                        confirmButton = { },
-                    )
-                }
-            } else {
-                ConfirmDialog(
-                    title = stringResource(R.string.lock_forgot),
-                    body = stringResource(R.string.lock_forgot_body),
-                    confirmLabel = stringResource(R.string.lock_forgot_confirm),
-                    onConfirm = {
-                        // The app only opens once both the data and the PIN
-                        // are really gone, so a slow wipe never reveals the
-                        // old data.
-                        clearingData = true
-                        appScope.launch {
-                            repo.clearAllData()
-                            repo.prefs.setPinHash("")
-                            showForgotPin = false
-                            clearingData = false
-                            unlocked = true
-                        }
-                    },
-                    onDismiss = { showForgotPin = false },
-                )
-            }
-        }
-        return
+    // While this is true the whole screen tree stays composed behind an
+    // opaque lock overlay, so an open editor keeps its draft and a running
+    // focus timer keeps its state. See the overlay at the end.
+    val locked = settings.pinHash.isNotBlank() && !unlocked
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(locked) {
+        // A field in the hidden tree must not keep the keyboard open over the
+        // lock screen.
+        if (locked) focusManager.clearFocus()
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(locked) {
+        if (locked) return@LaunchedEffect
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 context,
@@ -376,171 +342,289 @@ private fun ToListAppContent(
         }
     }
 
-    if (editorOpen) {
-        PredictiveBackContainer(onBack = closeTop) {
-            TaskEditorScreen(
-                repo = repo,
-                taskId = editorTaskId,
-                presetDate = editorPresetDate,
-                prefill = editorPrefill,
-                onBack = { editorOpen = false },
-                onOpenFocus = { taskId, label ->
-                    focusRequestTaskId = taskId
-                    focusRequestLabel = label
-                    editorOpen = false
-                    tab = MainTab.FOCUS
-                },
-            )
-        }
-        return
-    }
-    if (smartOpen) {
-        PredictiveBackContainer(onBack = closeTop) {
-            SmartCreateScreen(
-                repo = repo,
-                onBack = { smartOpen = false },
-                onUseParsed = { parsed -> openNewTask(LocalDate.ofEpochDay(parsed.dateEpochDay), parsed) },
-            )
-        }
-        return
-    }
-
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            ToListBottomBar(current = tab) { target -> tab = target }
-        },
-    ) { padding ->
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Kept composed while locked, so drafts and timers survive, but
+        // hidden: nothing is drawn, focused or read by TalkBack.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .graphicsLayer {
-                    alpha = contentAlpha.value
-                    translationX = contentShift.value
-                },
-        ) {
-            when (tab) {
-                MainTab.TODAY -> TodayScreen(
-                    repo = repo,
-                    settings = settings,
-                    snackbarHostState = snackbarHostState,
-                    onOpenTask = ::openTask,
-                    onAddTask = { date -> openNewTask(date ?: LocalDate.now(), null) },
-                    onMoreOptions = { parsed -> openNewTask(LocalDate.ofEpochDay(parsed.dateEpochDay), parsed) },
-                    onOpenSmart = { smartOpen = true },
-                )
-                MainTab.CALENDAR -> CalendarScreen(
-                    repo = repo,
-                    onOpenTask = ::openTask,
-                    onAddTask = { date -> openNewTask(date, null) },
-                )
-                MainTab.HABITS -> HabitsScreen(repo = repo)
-                MainTab.FOCUS -> FocusScreen(
-                    repo = repo,
-                    settings = settings,
-                    initialTaskId = focusRequestTaskId,
-                    initialLabel = focusRequestLabel,
-                    onConsumeInitial = {
-                        focusRequestTaskId = 0L
-                        focusRequestLabel = ""
+                .then(
+                    if (locked) {
+                        Modifier
+                            .clearAndSetSemantics { }
+                            .focusProperties { canFocus = false }
+                            .graphicsLayer { alpha = 0f }
+                    } else {
+                        Modifier
                     },
-                )
-                MainTab.MORE -> PredictiveBackContainer(
-                    enabled = moreDest != MoreDest.ROOT,
-                    onBack = closeTop,
-                ) {
-                    androidx.compose.animation.AnimatedContent(
-                        targetState = moreDest,
-                        transitionSpec = {
-                            pushThrough(forward = targetState.depth >= initialState.depth)
+                ),
+        ) {
+            if (editorOpen) {
+                PredictiveBackContainer(onBack = closeTop) {
+                    TaskEditorScreen(
+                        repo = repo,
+                        taskId = editorTaskId,
+                        presetDate = editorPresetDate,
+                        prefill = editorPrefill,
+                        onBack = { editorOpen = false },
+                        onOpenFocus = { taskId, label ->
+                            focusRequestTaskId = taskId
+                            focusRequestLabel = label
+                            editorOpen = false
+                            tab = MainTab.FOCUS
                         },
-                        label = "moreDest",
-                    ) { dest ->
-                        when (dest) {
-                            MoreDest.ROOT -> MoreScreen(
-                                onOpenSearch = { moreDest = MoreDest.SEARCH },
-                                onOpenTemplates = { moreDest = MoreDest.TEMPLATES },
-                                onOpenNotes = { moreDest = MoreDest.NOTES },
-                                onOpenPerfectDay = { moreDest = MoreDest.PERFECT_DAY },
-                                onOpenCategories = { moreDest = MoreDest.CATEGORIES },
-                                onOpenThemes = { moreDest = MoreDest.THEMES },
-                                onOpenSettings = { moreDest = MoreDest.SETTINGS },
-                                onOpenSmart = { smartOpen = true },
-                                onOpenGallery = { moreDest = MoreDest.GALLERY },
-                                onOpenTodayReview = { moreDest = MoreDest.TODAY_REVIEW },
-                            )
-                            MoreDest.SEARCH -> GlobalSearchScreen(
-                                repo = repo,
-                                onOpenTask = ::openTask,
-                                onOpenNote = { noteId ->
-                                    moreNoteId = noteId
-                                    moreDest = MoreDest.NOTE_EDIT
-                                },
-                                onOpenTemplate = { templateId ->
-                                    moreTemplateId = templateId
-                                    moreDest = MoreDest.TEMPLATE_EDIT
-                                },
-                                onBack = { moreDest = MoreDest.ROOT },
-                            )
-                            MoreDest.GALLERY -> GalleryScreen(
-                                repo = repo,
-                                onBack = { moreDest = MoreDest.ROOT },
-                            )
-                            MoreDest.TODAY_REVIEW -> TodayReviewScreen(
-                                repo = repo,
-                                onOpenTask = ::openTask,
-                                onBack = { moreDest = MoreDest.ROOT },
-                            )
-                            MoreDest.TEMPLATES -> TemplatesScreen(
-                                repo = repo,
-                                onOpenEditor = { templateId ->
-                                    moreTemplateId = templateId
-                                    moreDest = MoreDest.TEMPLATE_EDIT
-                                },
-                                onApply = { template ->
-                                    appScope.launch {
-                                        val newId = repo.taskFromTemplate(template, LocalDate.now())
-                                        openTask(newId)
+                    )
+                }
+            } else if (smartOpen) {
+                PredictiveBackContainer(onBack = closeTop) {
+                    SmartCreateScreen(
+                        repo = repo,
+                        onBack = { smartOpen = false },
+                        onUseParsed = { parsed -> openNewTask(LocalDate.ofEpochDay(parsed.dateEpochDay), parsed) },
+                    )
+                }
+            } else {
+                Scaffold(
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    bottomBar = {
+                        ToListBottomBar(current = tab) { target -> tab = target }
+                    },
+                ) { padding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                            .graphicsLayer {
+                                alpha = contentAlpha.value
+                                translationX = contentShift.value
+                            },
+                    ) {
+                        tabStateHolder.SaveableStateProvider(tab.name) {
+                        when (tab) {
+                                MainTab.TODAY -> TodayScreen(
+                                    repo = repo,
+                                    settings = settings,
+                                    snackbarHostState = snackbarHostState,
+                                    onOpenTask = ::openTask,
+                                    onAddTask = { date -> openNewTask(date ?: LocalDate.now(), null) },
+                                    onMoreOptions = { parsed -> openNewTask(LocalDate.ofEpochDay(parsed.dateEpochDay), parsed) },
+                                    onOpenSmart = { smartOpen = true },
+                                )
+                                MainTab.CALENDAR -> CalendarScreen(
+                                    repo = repo,
+                                    onOpenTask = ::openTask,
+                                    onAddTask = { date -> openNewTask(date, null) },
+                                )
+                                MainTab.HABITS -> HabitsScreen(repo = repo)
+                                MainTab.FOCUS -> FocusScreen(
+                                    repo = repo,
+                                    settings = settings,
+                                    initialTaskId = focusRequestTaskId,
+                                    initialLabel = focusRequestLabel,
+                                    onConsumeInitial = {
+                                        focusRequestTaskId = 0L
+                                        focusRequestLabel = ""
+                                    },
+                                )
+                                MainTab.MORE -> PredictiveBackContainer(
+                                    enabled = moreDest != MoreDest.ROOT,
+                                    onBack = closeTop,
+                                ) {
+                                    androidx.compose.animation.AnimatedContent(
+                                        targetState = moreDest,
+                                        transitionSpec = {
+                                            pushThrough(forward = targetState.depth >= initialState.depth)
+                                        },
+                                        label = "moreDest",
+                                    ) { dest ->
+                                        when (dest) {
+                                            MoreDest.ROOT -> MoreScreen(
+                                                onOpenSearch = { moreDest = MoreDest.SEARCH },
+                                                onOpenTemplates = { moreDest = MoreDest.TEMPLATES },
+                                                onOpenNotes = { moreDest = MoreDest.NOTES },
+                                                onOpenPerfectDay = { moreDest = MoreDest.PERFECT_DAY },
+                                                onOpenCategories = { moreDest = MoreDest.CATEGORIES },
+                                                onOpenThemes = { moreDest = MoreDest.THEMES },
+                                                onOpenSettings = { moreDest = MoreDest.SETTINGS },
+                                                onOpenSmart = { smartOpen = true },
+                                                onOpenGallery = { moreDest = MoreDest.GALLERY },
+                                                onOpenTodayReview = { moreDest = MoreDest.TODAY_REVIEW },
+                                            )
+                                            MoreDest.SEARCH -> GlobalSearchScreen(
+                                                repo = repo,
+                                                onOpenTask = ::openTask,
+                                                onOpenNote = { noteId ->
+                                                    moreNoteId = noteId
+                                                    moreDest = MoreDest.NOTE_EDIT
+                                                },
+                                                onOpenTemplate = { templateId ->
+                                                    moreTemplateId = templateId
+                                                    moreDest = MoreDest.TEMPLATE_EDIT
+                                                },
+                                                onBack = { moreDest = MoreDest.ROOT },
+                                            )
+                                            MoreDest.GALLERY -> GalleryScreen(
+                                                repo = repo,
+                                                onBack = { moreDest = MoreDest.ROOT },
+                                            )
+                                            MoreDest.TODAY_REVIEW -> TodayReviewScreen(
+                                                repo = repo,
+                                                onOpenTask = ::openTask,
+                                                onBack = { moreDest = MoreDest.ROOT },
+                                            )
+                                            MoreDest.TEMPLATES -> TemplatesScreen(
+                                                repo = repo,
+                                                onOpenEditor = { templateId ->
+                                                    moreTemplateId = templateId
+                                                    moreDest = MoreDest.TEMPLATE_EDIT
+                                                },
+                                                onApply = { template ->
+                                                    appScope.launch {
+                                                        val newId = repo.taskFromTemplate(template, LocalDate.now())
+                                                        openTask(newId)
+                                                    }
+                                                },
+                                            )
+                                            MoreDest.TEMPLATE_EDIT -> TemplateEditorScreen(
+                                                repo = repo,
+                                                templateId = moreTemplateId,
+                                                onBack = { moreDest = MoreDest.TEMPLATES },
+                                            )
+                                            MoreDest.NOTES -> NotesScreen(
+                                                repo = repo,
+                                                onOpenNote = { noteId ->
+                                                    moreNoteId = noteId
+                                                    moreDest = MoreDest.NOTE_EDIT
+                                                },
+                                            )
+                                            MoreDest.NOTE_EDIT -> NoteEditorScreen(
+                                                repo = repo,
+                                                noteId = moreNoteId,
+                                                onBack = { moreDest = MoreDest.NOTES },
+                                            )
+                                            MoreDest.PERFECT_DAY -> PerfectDayScreen(repo = repo)
+                                            MoreDest.CATEGORIES -> CategoriesScreen(repo = repo)
+                                            MoreDest.THEMES -> ThemesScreen(
+                                                repo = repo,
+                                                settings = settings,
+                                                onBack = { moreDest = MoreDest.ROOT },
+                                            )
+                                            MoreDest.SETTINGS -> SettingsScreen(
+                                                repo = repo,
+                                                settings = settings,
+                                                onBack = { moreDest = MoreDest.ROOT },
+                                                onOpenThemes = { moreDest = MoreDest.THEMES },
+                                                onPinChanged = { unlocked = true },
+                                            )
+                                        }
                                     }
-                                },
-                            )
-                            MoreDest.TEMPLATE_EDIT -> TemplateEditorScreen(
-                                repo = repo,
-                                templateId = moreTemplateId,
-                                onBack = { moreDest = MoreDest.TEMPLATES },
-                            )
-                            MoreDest.NOTES -> NotesScreen(
-                                repo = repo,
-                                onOpenNote = { noteId ->
-                                    moreNoteId = noteId
-                                    moreDest = MoreDest.NOTE_EDIT
-                                },
-                            )
-                            MoreDest.NOTE_EDIT -> NoteEditorScreen(
-                                repo = repo,
-                                noteId = moreNoteId,
-                                onBack = { moreDest = MoreDest.NOTES },
-                            )
-                            MoreDest.PERFECT_DAY -> PerfectDayScreen(repo = repo)
-                            MoreDest.CATEGORIES -> CategoriesScreen(repo = repo)
-                            MoreDest.THEMES -> ThemesScreen(
-                                repo = repo,
-                                settings = settings,
-                                onBack = { moreDest = MoreDest.ROOT },
-                            )
-                            MoreDest.SETTINGS -> SettingsScreen(
-                                repo = repo,
-                                settings = settings,
-                                onBack = { moreDest = MoreDest.ROOT },
-                                onOpenThemes = { moreDest = MoreDest.THEMES },
-                                onPinChanged = { unlocked = true },
-                            )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+
+        if (locked) {
+            // Back on the lock screen never reaches the hidden screen tree.
+            BackHandler { }
+            // Swallows taps that would otherwise land on the invisible content.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) { detectTapGestures { } },
+            )
+            Surface(modifier = Modifier.fillMaxSize()) {
+                LockScreen(
+                    settings = settings,
+                    remainingLockMs = { repo.prefs.pinLockRemainingMs(settings) },
+                    onCheckPin = { pin -> repo.prefs.checkPin(pin, settings.pinHash) },
+                    onWrongPin = { appScope.launch { repo.prefs.registerPinFailure() } },
+                    onSuccess = { enteredPin ->
+                        appScope.launch {
+                            // A PIN saved by an old version is upgraded the moment it
+                            // is known to be correct, off the main thread.
+                            if (PinHashLogic.shouldUpgrade(settings.pinHash, matched = true)) {
+                                val upgraded = withContext(Dispatchers.Default) { repo.prefs.hashPin(enteredPin) }
+                                repo.prefs.setPinHash(upgraded)
+                            }
+                            repo.prefs.resetPinFailures()
+                        }
+                        unlocked = true
+                    },
+                    onBiometricSuccess = {
+                        // The PIN is unknown here, so there is nothing to upgrade,
+                        // but a successful unlock clears earlier wrong attempts.
+                        appScope.launch { repo.prefs.resetPinFailures() }
+                        unlocked = true
+                    },
+                    onForgotPin = { showForgotPin = true },
+                )
+            }
+            if (showForgotPin) {
+                if (clearingData) {
+                    // A blocking progress dialog: the app is not revealed until
+                    // the wipe has finished.
+                    AnimatedDialog { dialogModifier, _ ->
+                        AlertDialog(
+                            modifier = dialogModifier,
+                            onDismissRequest = { },
+                            title = { Text(stringResource(R.string.lock_forgot)) },
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(stringResource(R.string.progress_working))
+                                }
+                            },
+                            confirmButton = { },
+                        )
+                    }
+                } else {
+                    ConfirmDialog(
+                        title = stringResource(R.string.lock_forgot),
+                        body = stringResource(R.string.lock_forgot_body),
+                        confirmLabel = stringResource(R.string.lock_forgot_confirm),
+                        onConfirm = {
+                            // The app only opens once both the data and the PIN
+                            // are really gone, so a slow wipe never reveals the
+                            // old data.
+                            clearingData = true
+                            appScope.launch {
+                                repo.clearAllData()
+                                repo.prefs.setPinHash("")
+                                showForgotPin = false
+                                clearingData = false
+                                unlocked = true
+                            }
+                        },
+                        onDismiss = { showForgotPin = false },
+                    )
+                }
+            }
+        }
+    }
+
+    if (confirmReplace) {
+        ConfirmDialog(
+            title = stringResource(R.string.editor_discard_title),
+            body = stringResource(R.string.draft_discard_body),
+            confirmLabel = stringResource(R.string.editor_discard_confirm),
+            onConfirm = {
+                confirmReplace = false
+                val action = pendingReplace
+                pendingReplace = null
+                action?.invoke()
+            },
+            onDismiss = {
+                confirmReplace = false
+                pendingReplace = null
+            },
+        )
     }
 }
 

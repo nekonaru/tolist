@@ -2,6 +2,27 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.26.0
+
+Pekerjaan yang belum selesai kini bertahan: timer fokus, draf, dan undo hapus tidak lagi hilang karena pindah tab, kunci, atau proses dimatikan.
+
+### Fitur baru
+
+- **Timer fokus yang tetap berjalan.** Sesi aktif disimpan (waktu mulai, waktu selesai, sisa waktu, jeda, label, tugas, dan menit rencana) dan dipulihkan setelah pindah tab, kunci PIN, atau proses dimatikan, bukan hanya hidup di layar.
+- **Overlay kunci.** Layar kunci kini menutupi aplikasi alih-alih menggantinya, jadi editor yang terbuka mempertahankan draf dan timer yang berjalan mempertahankan statusnya saat aplikasi dikunci. Isi di baliknya tidak digambar, tidak bisa difokuskan, dan tidak dibaca TalkBack.
+- **Status per tab.** Setiap tab bawah menyimpan posisi gulir, filter, dan chip saat berpindah dan kembali.
+
+### Peningkatan
+
+- **Simpan lebih cepat.** Refresh widget tidak lagi menahan penyimpanan selama setengah detik: ia berjalan di latar pada scope aplikasi dan menggabungkan beberapa perubahan menjadi satu pembaruan.
+- **Perlindungan draf.** Editor catatan dan template menyimpan drafnya melewati kunci atau proses dimatikan dan bertanya sebelum membuangnya, dan pintasan atau notifikasi yang akan mengganti draf terbuka kini bertanya dulu.
+
+### Perbaikan bug
+
+- **Aksi terbatalkan saat sheet ditutup.** Menyelesaikan, membintangi, memindahkan, atau menduplikasi tugas dari sheet-nya berjalan di scope sheet, jadi menutup sheet bisa membatalkan penulisan di tengah jalan. Kini berjalan di scope aplikasi, dan alarm serta entri kalender milik tugas yang tersimpan tetap ditulis walau pemanggilnya dibatalkan.
+- **Refresh widget macet setelah pembatalan.** Refresh yang dibatalkan bisa membuat gerbang refresh tetap berstatus berjalan dan memblokir semua pembaruan berikutnya. Gerbang kini melepas saat pembatalan dan menjalankan giliran yang tertunda.
+- **Undo hilang saat pindah tab.** Snackbar undo hapus berjalan di scope layar, jadi meninggalkan tab menyelesaikan penghapusan dan membuang file lampirannya. Kini berjalan di scope aplikasi dan bertahan saat pindah tab.
+
 ## v2.25.1
 
 Parsing yang lebih pintar untuk jam, pengulangan mingguan, dan teks yang harus tetap seperti diketik.

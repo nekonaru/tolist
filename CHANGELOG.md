@@ -2,6 +2,27 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.26.0
+
+Work in progress survives: a focus timer, a draft and a delete-undo now outlive a tab change, a lock and process death.
+
+### New features
+
+- **A focus timer that keeps running.** The active session is saved (start time, end time, remaining time, pause, label, task and planned minutes) and restored after a tab switch, a PIN lock or process death, instead of living only in the screen.
+- **A lock overlay.** The lock screen now covers the app instead of replacing it, so an open editor keeps its draft and a running timer keeps its state while the app is locked. The covered content is not drawn, focused or read by TalkBack.
+- **Per-tab state.** Each bottom tab keeps its scroll position, filters and chips when you switch away and back.
+
+### Improvements
+
+- **Faster saves.** A widget refresh no longer holds a save for half a second: it runs in the background on an app-wide scope and merges a burst of changes into one update.
+- **Draft protection.** The note and template editors keep their draft across a lock or process death and ask before throwing it away, and a shortcut or notification that would replace an open draft now asks first.
+
+### Bug fixes
+
+- **Actions cancelled by a closing sheet.** Completing, starring, moving or duplicating a task from its sheet ran in the sheet's scope, so dismissing the sheet could cancel the write halfway. It now runs on an app-wide scope, and the alarm and calendar entry that belong to a saved task are written even if the caller is cancelled.
+- **Widget refresh stuck after cancellation.** A cancelled refresh could leave the refresh gate marked as running and block every later update. The gate now releases on cancellation and runs the queued pass.
+- **Undo lost on tab change.** The delete-undo snackbar ran in the screen scope, so leaving the tab committed the deletion and discarded its attachment files. It now runs on the app scope and survives the tab change.
+
 ## v2.25.1
 
 Smarter parsing for hours, weekly repeats and text that must stay as typed.

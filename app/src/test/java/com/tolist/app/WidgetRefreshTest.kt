@@ -54,6 +54,41 @@ class WidgetRefreshTest {
     }
 
     @Test
+    fun aCancelledRefreshReleasesTheGate() {
+        val gate = WidgetRefreshGate()
+        // The owner starts a pass and is cancelled before it can call end().
+        assertTrue(gate.begin())
+        assertFalse(gate.begin())
+        assertTrue(gate.isRunning())
+        // abort is the cancellation release: it frees the slot and reports
+        // that the queued caller still needs a pass.
+        assertTrue(gate.abort())
+        assertFalse(gate.isRunning())
+        // The next change is not blocked by the dead pass.
+        assertTrue(gate.begin())
+        assertFalse(gate.end())
+    }
+
+    @Test
+    fun aCancelledRefreshWithoutAQueuedCallerJustReleases() {
+        val gate = WidgetRefreshGate()
+        assertTrue(gate.begin())
+        assertFalse(gate.abort())
+        assertFalse(gate.isRunning())
+        assertTrue(gate.begin())
+    }
+
+    @Test
+    fun abortAfterAFinishedPassChangesNothing() {
+        val gate = WidgetRefreshGate()
+        assertTrue(gate.begin())
+        assertFalse(gate.end())
+        // The finally block always calls abort, even after a clean pass.
+        assertFalse(gate.abort())
+        assertTrue(gate.begin())
+    }
+
+    @Test
     fun weekAndMonthCountsSkipCompletedTasks() {
         val day = LocalDate.of(2026, 1, 5)
         val open = TaskEntity(id = 1, title = "Open", dateEpochDay = day.toEpochDay())

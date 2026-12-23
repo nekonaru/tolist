@@ -16,10 +16,14 @@ import com.tolist.app.domain.WidgetRefreshGate
 import com.tolist.app.reminder.NotifHelper
 import com.tolist.app.reminder.ReminderScheduler
 import com.tolist.app.widget.WidgetUpdater
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,7 +42,17 @@ class ToListRepository(context: Context) {
     private val appContext = context.applicationContext
     private val db = ToListDatabase.get(appContext)
     val prefs = PreferencesRepository(appContext)
+    /** The persisted focus timer, shared by the screen and the end alarm. */
+    val focus = FocusSessionController(appContext)
     private val flags = appContext.getSharedPreferences("flags", Context.MODE_PRIVATE)
+
+    /**
+     * Application-level scope for work that must outlive the screen or sheet
+     * that started it: a repository write launched from a dismissible sheet,
+     * a widget refresh, an undo that waits for its snackbar. It lives as long
+     * as the process, never tied to a composition.
+     */
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val settings: Flow<AppSettings> = prefs.settings
     val tasks: Flow<List<TaskEntity>> = db.taskDao().observeAll()
@@ -82,24 +96,36 @@ class ToListRepository(context: Context) {
     private val widgetRefreshGate = WidgetRefreshGate()
 
     /**
-     * Reloads the home screen widgets, at most once per burst of changes. A
-     * short wait first lets a save, a completion and a calendar write that
-     * happen together produce one widget update instead of several, each
-     * reading the task table again. A change that lands while the refresh runs
-     * gets one more pass.
+     * Reloads the home screen widgets, at most once per burst of changes. It
+     * runs on the app scope and is never awaited: a save returns as soon as
+     * its row is written, and the short wait that merges a burst happens in
+     * the background. A change that lands while the refresh runs gets one
+     * more pass. A cancelled pass releases the gate through [WidgetRefreshGate.abort],
+     * so a queued change still gets its pass.
      */
-    private suspend fun refreshWidgets() {
+    private fun refreshWidgets() {
+        appScope.launch { runWidgetRefresh() }
+    }
+
+    private suspend fun runWidgetRefresh() {
         if (!widgetRefreshGate.begin()) return
-        var another = true
-        while (another) {
-            try {
+        try {
+            while (true) {
                 delay(WIDGET_REFRESH_DEBOUNCE_MS)
-                val all = openTasksOnce()
-                WidgetUpdater.refreshFromTasks(appContext, all, prefs.current().pinHash.isNotBlank())
-                WidgetUpdater.updateAll(appContext)
-            } finally {
-                another = widgetRefreshGate.end()
+                try {
+                    val all = openTasksOnce()
+                    WidgetUpdater.refreshFromTasks(appContext, all, prefs.current().pinHash.isNotBlank())
+                    WidgetUpdater.updateAll(appContext)
+                } catch (e: Exception) {
+                    // A widget update failure must never break the save that
+                    // triggered it; the next change tries again.
+                }
+                if (!widgetRefreshGate.end()) break
             }
+        } finally {
+            // Runs on cancellation too: free the slot and, when a caller
+            // arrived meanwhile, run its pass on a fresh job.
+            if (widgetRefreshGate.abort()) refreshWidgets()
         }
     }
 
@@ -332,9 +358,13 @@ class ToListRepository(context: Context) {
         }
         val keptPaths = attachments.map { it.first }.toSet()
         previousAttachments.filter { it.path !in keptPaths }.forEach { deleteAttachmentFile(it.path) }
-        rescheduleTask(id)
+        // The row is saved already, so a cancelled caller (a closed sheet)
+        // must not skip the alarm and the calendar entry that belong to it.
+        withContext(NonCancellable) {
+            rescheduleTask(id)
+            syncCalendarFor(id)
+        }
         refreshWidgets()
-        syncCalendarFor(id)
         return id
     }
 
@@ -380,11 +410,13 @@ class ToListRepository(context: Context) {
 
     suspend fun moveTaskToDate(task: TaskEntity, date: LocalDate) {
         db.taskDao().update(task.copy(dateEpochDay = date.toEpochDay(), updatedAtEpochMs = System.currentTimeMillis()))
-        rescheduleTask(task.id)
-        refreshWidgets()
         // The device calendar entry keeps the old day unless it is updated
         // here too, so a moved task would sit on two dates.
-        syncCalendarFor(task.id)
+        withContext(NonCancellable) {
+            rescheduleTask(task.id)
+            syncCalendarFor(task.id)
+        }
+        refreshWidgets()
     }
 
     /**
@@ -450,9 +482,11 @@ class ToListRepository(context: Context) {
                 db.taskCompletionDao().deleteLatestForTask(task.id)
             }
         }
-        rescheduleTask(task.id)
+        withContext(NonCancellable) {
+            rescheduleTask(task.id)
+            syncCalendarFor(task.id)
+        }
         refreshWidgets()
-        syncCalendarFor(task.id)
     }
 
     suspend fun toggleStarred(id: Long) {
@@ -461,23 +495,29 @@ class ToListRepository(context: Context) {
     }
 
     suspend fun deleteTask(task: TaskEntity) {
-        ReminderScheduler.cancelTask(appContext, task.id)
-        NotifHelper.cancelTaskNotification(appContext, task.id)
-        if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
         val attachmentPaths = db.attachmentDao().getByTask(task.id).map { it.path } + task.attachmentPath
-        // Remove the rows first: a file still referenced by another task is
-        // then kept by deleteAttachmentFile instead of being deleted twice.
-        db.taskDao().deleteById(task.id)
-        attachmentPaths.forEach { deleteAttachmentFile(it) }
+        withContext(NonCancellable) {
+            ReminderScheduler.cancelTask(appContext, task.id)
+            NotifHelper.cancelTaskNotification(appContext, task.id)
+            if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
+            // Remove the rows first: a file still referenced by another task is
+            // then kept by deleteAttachmentFile instead of being deleted twice.
+            db.taskDao().deleteById(task.id)
+            attachmentPaths.forEach { deleteAttachmentFile(it) }
+        }
         refreshWidgets()
     }
 
     suspend fun bulkComplete(tasks: List<TaskEntity>) {
         val now = System.currentTimeMillis()
         tasks.forEach { completeTaskInDb(it, now) }
-        tasks.forEach { rescheduleTask(it.id) }
+        withContext(NonCancellable) {
+            tasks.forEach {
+                rescheduleTask(it.id)
+                syncCalendarFor(it.id)
+            }
+        }
         refreshWidgets()
-        tasks.forEach { syncCalendarFor(it.id) }
     }
 
     /**
@@ -501,12 +541,14 @@ class ToListRepository(context: Context) {
                 db.taskCompletionDao().getByTask(task.id),
             )
         }
-        tasks.forEach { task ->
-            ReminderScheduler.cancelTask(appContext, task.id)
-            NotifHelper.cancelTaskNotification(appContext, task.id)
-            if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
+        withContext(NonCancellable) {
+            tasks.forEach { task ->
+                ReminderScheduler.cancelTask(appContext, task.id)
+                NotifHelper.cancelTaskNotification(appContext, task.id)
+                if (task.calendarEventId > 0L) CalendarSync.delete(appContext, task.calendarEventId)
+            }
+            tasks.map { it.id }.chunked(500).forEach { db.taskDao().deleteByIds(it) }
         }
-        tasks.map { it.id }.chunked(500).forEach { db.taskDao().deleteByIds(it) }
         refreshWidgets()
         return deleted
     }
