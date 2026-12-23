@@ -37,6 +37,10 @@ data class TaskEntity(
     val createdAtEpochMs: Long = 0,
     val updatedAtEpochMs: Long = 0,
     val sortOrder: Int = 0,
+    // 0 while the task is live. Deleting a task only stamps this, so the row
+    // and its attachment files stay until the Trash purge removes them.
+    @ColumnInfo(defaultValue = "0")
+    val deletedAtEpochMs: Long = 0,
 )
 
 @Entity(

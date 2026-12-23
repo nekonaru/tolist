@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
 import com.tolist.app.data.RepositoryProvider
+import com.tolist.app.domain.ShareText
 import com.tolist.app.reminder.ReminderIntents
 import com.tolist.app.ui.ToListApp
 import com.tolist.app.ui.isDarkTheme
@@ -37,6 +38,7 @@ class MainActivity : FragmentActivity() {
     private var pendingTaskId by mutableStateOf(0L)
     private var pendingAction by mutableStateOf<String?>(null)
     private var pendingFocus by mutableStateOf(false)
+    private var pendingShareText by mutableStateOf("")
 
     /** Last PIN state seen here, so widgets refresh only when it changes. */
     private var lastPinSet: Boolean? = null
@@ -82,6 +84,9 @@ class MainActivity : FragmentActivity() {
         }
         lifecycleScope.launch(Dispatchers.IO) {
             repo.initSeed()
+            // Trash rows past their 30 days go first, so the orphan cleanup
+            // below sees exactly the files the remaining rows still use.
+            repo.purgeExpiredTrash()
             repo.cleanupOrphanedAttachments()
             repo.cleanupBackupCache()
             val pinSet = repo.prefs.current().pinHash.isNotBlank()
@@ -105,13 +110,16 @@ class MainActivity : FragmentActivity() {
                     pendingTaskId = pendingTaskId,
                     pendingAction = pendingAction,
                     pendingFocus = pendingFocus,
+                    pendingShareText = pendingShareText,
                     onConsumePending = {
                         pendingTaskId = 0L
                         pendingAction = null
                         pendingFocus = false
+                        pendingShareText = ""
                         intent?.removeExtra(ReminderIntents.EXTRA_TASK_ID)
                         intent?.removeExtra("shortcut_action")
                         intent?.removeExtra("open_focus")
+                        intent?.removeExtra(Intent.EXTRA_TEXT)
                     },
                 )
                 androidx.compose.animation.AnimatedVisibility(
@@ -165,5 +173,12 @@ class MainActivity : FragmentActivity() {
         pendingTaskId = intent.getLongExtra(ReminderIntents.EXTRA_TASK_ID, 0L)
         pendingAction = intent.getStringExtra("shortcut_action")
         pendingFocus = intent.getBooleanExtra("open_focus", false)
+        // A text share becomes a quick add draft. Any other intent clears it,
+        // like the extras above default to their empty values.
+        pendingShareText = if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            ShareText.extract(intent.getStringExtra(Intent.EXTRA_TEXT))
+        } else {
+            ""
+        }
     }
 }

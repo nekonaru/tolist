@@ -75,8 +75,12 @@ class AuditFixDataTest {
         assertNotEquals(original.absolutePath, copied.path)
         assertEquals("image bytes", File(copied.path).readText())
 
-        // Deleting the original must keep the copy's file on disk.
+        // Deleting the original moves it to the Trash, which keeps its file;
+        // deleting it forever removes only that file, never the copy's.
         repository.deleteTask(task)
+        assertTrue(original.exists())
+        assertTrue(File(copied.path).exists())
+        repository.deleteTaskForever(db.taskDao().getById(taskId)!!)
         assertFalse(original.exists())
         assertTrue(File(copied.path).exists())
     }

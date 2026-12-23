@@ -30,6 +30,8 @@ class ToListRepository(context: Context) : TodayDataSource, EditorDataSource {
 
     override val settings: Flow<AppSettings> get() = core.prefs.settings
     val tasks: Flow<List<TaskEntity>> get() = taskRepo.tasks
+    /** Deleted tasks waiting in the Trash, newest first. */
+    val trashedTasks: Flow<List<TaskEntity>> get() = taskRepo.trashedTasks
     override val categories: Flow<List<CategoryEntity>> get() = taskRepo.categories
     val habits: Flow<List<HabitEntity>> get() = habitRepo.habits
     val habitLogs: Flow<List<HabitLogEntity>> get() = habitRepo.habitLogs
@@ -143,6 +145,21 @@ class ToListRepository(context: Context) : TodayDataSource, EditorDataSource {
 
     override suspend fun discardDeletedTasks(deleted: List<DeletedTask>) {
         taskRepo.discardDeletedTasks(deleted)
+    }
+
+    /** Puts a trashed task back and schedules its reminder again. */
+    suspend fun restoreTask(task: TaskEntity) {
+        taskRepo.restoreTask(task)
+    }
+
+    /** Removes one trashed task for good, with its attachment files. */
+    suspend fun deleteTaskForever(task: TaskEntity) {
+        taskRepo.deleteTaskForever(task)
+    }
+
+    /** Drops trashed rows older than the retention window. Runs at app start. */
+    suspend fun purgeExpiredTrash() {
+        taskRepo.purgeExpiredTrash()
     }
 
     /** Writes a manual order to sortOrder, used after a drag or a move action. */

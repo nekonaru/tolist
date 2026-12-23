@@ -332,6 +332,8 @@ fun TodayScreen(
     onOpenTask: (Long) -> Unit,
     onAddTask: (LocalDate?) -> Unit,
     onMoreOptions: (ParsedTask) -> Unit,
+    sharedDraft: String = "",
+    onSharedDraftConsumed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val viewModel: TodayViewModel = viewModel(
@@ -340,6 +342,13 @@ fun TodayScreen(
         },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Text shared into the app opens the quick add sheet as an editable draft.
+    LaunchedEffect(sharedDraft) {
+        if (sharedDraft.isNotBlank()) {
+            viewModel.openQuickAddWithText(sharedDraft)
+            onSharedDraftConsumed()
+        }
+    }
     val today = rememberToday()
     LaunchedEffect(today) { viewModel.setToday(today) }
     val haptic = LocalHapticFeedback.current

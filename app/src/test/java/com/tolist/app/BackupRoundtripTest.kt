@@ -284,4 +284,34 @@ class BackupRoundtripTest {
         assertFalse(json.contains("\n"))
         assertTrue(json.contains("\"app\":\"tolist\""))
     }
+
+    @Test
+    fun trashedTaskRoundtripsThroughBackup() = runTest {
+        val db = repository.database()
+        val attachmentDir = File(context.filesDir, "attachments").apply { mkdirs() }
+        val file = File(attachmentDir, "trashed-photo.jpg").apply { writeText("fake image bytes") }
+        val taskId = db.taskDao().insert(
+            TaskEntity(title = "In the trash", dateEpochDay = 20_000, deletedAtEpochMs = 1_234_567L),
+        )
+        db.attachmentDao().insert(
+            TaskAttachmentEntity(taskId = taskId, path = file.absolutePath, kind = "image", sortOrder = 0),
+        )
+
+        val backup = repository.exportBackupFile()
+        db.attachmentDao().deleteAll()
+        db.taskDao().deleteAll()
+        val uri = Uri.parse("content://com.tolist.app.test/trash-backup")
+        shadowOf(context.contentResolver).registerInputStream(uri, backup.inputStream())
+
+        assertTrue(repository.importBackup(uri))
+
+        val restored = db.taskDao().getById(taskId)
+        assertNotNull(restored)
+        assertEquals(1_234_567L, restored!!.deletedAtEpochMs)
+        // It comes back into the Trash, not into the lists.
+        assertTrue(db.taskDao().observeAll().first().isEmpty())
+        assertEquals(listOf(taskId), db.taskDao().observeTrashed().first().map { it.id })
+        val restoredAttachment = db.attachmentDao().getByTask(taskId).single()
+        assertTrue(File(restoredAttachment.path).exists())
+    }
 }

@@ -201,4 +201,62 @@ class DatabaseMigrationTest {
         }
         db.close()
     }
+
+    @Test
+    fun migrate4To5AddsTheTrashStampWithItsDefault() {
+        helper.createDatabase(databaseName, 4).apply {
+            execSQL(
+                "INSERT INTO tasks (id, title, notes, categoryId, priority, starred, dateEpochDay, " +
+                    "timeMinutes, deadlineEpochDay, reminderMinutesBefore, repeatType, repeatInterval, " +
+                    "repeatWeekdays, repeatAnchorDay, attachmentPath, attachmentKind, calendarEventId, " +
+                    "completed, completedAtEpochMs, createdAtEpochMs, updatedAtEpochMs, sortOrder) VALUES " +
+                    "(9, 'Survivor', '', 0, 1, 0, 20000, -1, -1, -1, 'NONE', 1, 0, 0, '', '', 0, 0, 0, 0, 0, 0)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(databaseName, 5, true, ToListDatabase.MIGRATION_4_5)
+
+        db.query("SELECT title, deletedAtEpochMs FROM tasks WHERE id = 9").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Survivor", cursor.getString(0))
+            // An existing task is live, so it starts outside the Trash.
+            assertEquals(0L, cursor.getLong(1))
+        }
+        db.execSQL("UPDATE tasks SET deletedAtEpochMs = 1234 WHERE id = 9")
+        db.query("SELECT deletedAtEpochMs FROM tasks WHERE id = 9").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(1234L, cursor.getLong(0))
+        }
+        db.close()
+    }
+
+    @Test
+    fun migrate1To5ThroughAllMigrations() {
+        helper.createDatabase(databaseName, 1).apply {
+            insertLegacyTask(this, 1, "/data/user/0/com.tolist.app/files/attachments/legacy.jpg", "image")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(
+            databaseName,
+            5,
+            true,
+            ToListDatabase.MIGRATION_1_2,
+            ToListDatabase.MIGRATION_2_3,
+            ToListDatabase.MIGRATION_3_4,
+            ToListDatabase.MIGRATION_4_5,
+        )
+
+        db.query("SELECT title, deletedAtEpochMs FROM tasks WHERE id = 1").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Legacy task 1", cursor.getString(0))
+            assertEquals(0L, cursor.getLong(1))
+        }
+        db.query("SELECT COUNT(*) FROM attachments").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(1, cursor.getInt(0))
+        }
+        db.close()
+    }
 }

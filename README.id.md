@@ -85,6 +85,8 @@
 | **Urungkan hapus** | Menghapus tugas atau pilihan memunculkan Urungkan di snackbar, yang mengembalikannya beserta subtugas dan lampirannya |
 | **Lembar aksi** | Tekan lama untuk bintang, duplikat, bagikan, pindah ke besok, naik atau turun satu posisi, pilih, buka atau hapus |
 | **Bagikan dan duplikat** | Kirim tugas sebagai teks, atau salin beserta subtugas dan lampirannya |
+| **Tempat sampah** | Tugas yang dihapus menunggu 30 hari di Lainnya, tempat kamu bisa memulihkan atau menghapusnya permanen |
+| **Bagikan ke tolist** | Bagikan teks atau tautan dari aplikasi lain dan itu terbuka di tambah cepat, siap disimpan sebagai tugas |
 
 ### Tampilan
 

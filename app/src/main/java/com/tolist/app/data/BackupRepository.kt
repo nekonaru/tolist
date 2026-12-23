@@ -93,6 +93,7 @@ class BackupRepository(private val core: RepositoryCore) {
                 put("createdAtEpochMs", task.createdAtEpochMs)
                 put("updatedAtEpochMs", task.updatedAtEpochMs)
                 put("sortOrder", task.sortOrder)
+                put("deletedAtEpochMs", task.deletedAtEpochMs)
             })
         }
         root.put("tasks", tasksJson)
@@ -696,6 +697,9 @@ class BackupRepository(private val core: RepositoryCore) {
                 if (!BackupValidation.isValidRepeatInterval(interval)) throw IllegalArgumentException("interval")
                 if (!BackupValidation.isValidWeekdays(weekdays)) throw IllegalArgumentException("weekdays")
                 val anchor = item.optInt("repeatAnchorDay")
+                // Absent in an older backup, which holds no trashed rows.
+                val deletedAt = item.optLong("deletedAtEpochMs")
+                if (deletedAt < 0L) throw IllegalArgumentException("deleted at")
                 tasks.add(
                     TaskEntity(
                         id = id,
@@ -717,6 +721,7 @@ class BackupRepository(private val core: RepositoryCore) {
                         createdAtEpochMs = item.optLong("createdAtEpochMs"),
                         updatedAtEpochMs = item.optLong("updatedAtEpochMs"),
                         sortOrder = item.optInt("sortOrder"),
+                        deletedAtEpochMs = deletedAt,
                     ),
                 )
             }

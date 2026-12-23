@@ -9,10 +9,24 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TaskDao {
+    /**
+     * Every row, trashed ones included. Only the backup, the wipe and the
+     * attachment cleanup use it: a screen lists live tasks through the
+     * queries below, which all skip the Trash.
+     */
     @Query("SELECT * FROM tasks ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC")
+    fun observeAllIncludingTrashed(): Flow<List<TaskEntity>>
+
+    @Query(
+        "SELECT * FROM tasks WHERE deletedAtEpochMs = 0 " +
+            "ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC",
+    )
     fun observeAll(): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE dateEpochDay = :day ORDER BY timeMinutes ASC, sortOrder ASC, id ASC")
+    @Query(
+        "SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND dateEpochDay = :day " +
+            "ORDER BY timeMinutes ASC, sortOrder ASC, id ASC",
+    )
     fun observeByDate(day: Long): Flow<List<TaskEntity>>
 
     /**
@@ -20,21 +34,22 @@ interface TaskDao {
      * already in the base order the screen's comparators expect.
      */
     @Query(
-        "SELECT * FROM tasks WHERE dateEpochDay = :day AND (:includeCompleted = 1 OR completed = 0) " +
+        "SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND dateEpochDay = :day " +
+            "AND (:includeCompleted = 1 OR completed = 0) " +
             "ORDER BY completed ASC, timeMinutes ASC, sortOrder ASC, id ASC",
     )
     fun observeDay(day: Long, includeCompleted: Boolean): Flow<List<TaskEntity>>
 
     /** Open tasks before [day], the overdue list. */
     @Query(
-        "SELECT * FROM tasks WHERE completed = 0 AND dateEpochDay < :day " +
+        "SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND completed = 0 AND dateEpochDay < :day " +
             "ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC",
     )
     fun observeOverdue(day: Long): Flow<List<TaskEntity>>
 
     /** Open tasks after [day], the upcoming list. */
     @Query(
-        "SELECT * FROM tasks WHERE completed = 0 AND dateEpochDay > :day " +
+        "SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND completed = 0 AND dateEpochDay > :day " +
             "ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC",
     )
     fun observeOpenAfter(day: Long): Flow<List<TaskEntity>>
@@ -45,36 +60,54 @@ interface TaskDao {
      * the list the user already sees.
      */
     @Query(
-        "SELECT * FROM tasks WHERE completed = 1 " +
+        "SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND completed = 1 " +
             "ORDER BY completedAtEpochMs DESC, dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC LIMIT :limit",
     )
     fun observeCompletedPage(limit: Int): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE completed = 0 AND dateEpochDay >= :fromDay ORDER BY dateEpochDay ASC, timeMinutes ASC, id ASC")
+    @Query(
+        "SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND completed = 0 AND dateEpochDay >= :fromDay " +
+            "ORDER BY dateEpochDay ASC, timeMinutes ASC, id ASC",
+    )
     fun observeUpcoming(fromDay: Long): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE completed = 1 ORDER BY completedAtEpochMs DESC")
+    @Query("SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND completed = 1 ORDER BY completedAtEpochMs DESC")
     fun observeCompleted(): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE starred = 1 ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC")
+    @Query(
+        "SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND starred = 1 " +
+            "ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC",
+    )
     fun observeStarred(): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE categoryId = :categoryId ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC")
+    @Query(
+        "SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND categoryId = :categoryId " +
+            "ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC",
+    )
     fun observeByCategory(categoryId: Long): Flow<List<TaskEntity>>
 
     /** Tasks whose title or notes contain [query], for the Today search. */
     @Query(
-        "SELECT * FROM tasks WHERE title LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%' " +
+        "SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND " +
+            "(title LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%') " +
             "ORDER BY dateEpochDay ASC, timeMinutes ASC, sortOrder ASC, id ASC",
     )
     fun observeMatching(query: String): Flow<List<TaskEntity>>
 
     @Query(
-        "SELECT * FROM tasks WHERE title LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%' " +
-            "OR EXISTS (SELECT 1 FROM subtasks s WHERE s.taskId = tasks.id AND s.title LIKE '%' || :query || '%') " +
+        "SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND " +
+            "(title LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%' " +
+            "OR EXISTS (SELECT 1 FROM subtasks s WHERE s.taskId = tasks.id AND s.title LIKE '%' || :query || '%')) " +
             "ORDER BY dateEpochDay ASC, id ASC",
     )
     fun search(query: String): Flow<List<TaskEntity>>
+
+    /** Trashed rows, newest deletion first, for the Trash screen. */
+    @Query("SELECT * FROM tasks WHERE deletedAtEpochMs > 0 ORDER BY deletedAtEpochMs DESC, id DESC")
+    fun observeTrashed(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE deletedAtEpochMs > 0 AND deletedAtEpochMs <= :cutoffEpochMs")
+    suspend fun getTrashedBefore(cutoffEpochMs: Long): List<TaskEntity>
 
     @Query("SELECT * FROM tasks WHERE id = :id")
     fun observeById(id: Long): Flow<TaskEntity?>
@@ -82,22 +115,22 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun getById(id: Long): TaskEntity?
 
-    @Query("SELECT * FROM tasks WHERE completed = 0")
+    @Query("SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND completed = 0")
     suspend fun getOpen(): List<TaskEntity>
 
-    @Query("SELECT * FROM tasks WHERE completed = 1")
+    @Query("SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND completed = 1")
     suspend fun getCompleted(): List<TaskEntity>
 
-    @Query("SELECT * FROM tasks WHERE calendarEventId > 0")
+    @Query("SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND calendarEventId > 0")
     suspend fun getWithCalendarEvent(): List<TaskEntity>
 
-    @Query("SELECT * FROM tasks WHERE completed = 0 AND reminderMinutesBefore >= 0")
+    @Query("SELECT * FROM tasks WHERE deletedAtEpochMs = 0 AND completed = 0 AND reminderMinutesBefore >= 0")
     suspend fun getOpenWithReminder(): List<TaskEntity>
 
-    @Query("SELECT COUNT(*) FROM tasks WHERE completed = 0 AND dateEpochDay <= :day")
+    @Query("SELECT COUNT(*) FROM tasks WHERE deletedAtEpochMs = 0 AND completed = 0 AND dateEpochDay <= :day")
     fun observeOpenCountUpTo(day: Long): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM tasks WHERE completed = 1 AND dateEpochDay = :day")
+    @Query("SELECT COUNT(*) FROM tasks WHERE deletedAtEpochMs = 0 AND completed = 1 AND dateEpochDay = :day")
     fun observeCompletedCountOn(day: Long): Flow<Int>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -121,6 +154,13 @@ interface TaskDao {
     @Query("UPDATE tasks SET calendarEventId = :eventId WHERE id = :id")
     suspend fun setCalendarEventId(id: Long, eventId: Long)
 
+    /** Moves rows to the Trash and drops their calendar entry in one write. */
+    @Query("UPDATE tasks SET deletedAtEpochMs = :at, calendarEventId = 0 WHERE id IN (:ids)")
+    suspend fun trashByIds(ids: List<Long>, at: Long)
+
+    @Query("UPDATE tasks SET deletedAtEpochMs = 0 WHERE id IN (:ids)")
+    suspend fun restoreByIds(ids: List<Long>)
+
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun deleteById(id: Long)
 
@@ -130,7 +170,7 @@ interface TaskDao {
     @Query("UPDATE tasks SET completed = 1, completedAtEpochMs = :at WHERE id IN (:ids)")
     suspend fun completeByIds(ids: List<Long>, at: Long)
 
-    @Query("DELETE FROM tasks WHERE completed = 1")
+    @Query("DELETE FROM tasks WHERE deletedAtEpochMs = 0 AND completed = 1")
     suspend fun deleteCompleted()
 
     @Query("SELECT COUNT(*) FROM tasks WHERE attachmentPath = :path")
@@ -172,7 +212,10 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE taskId = :taskId ORDER BY sortOrder ASC, id ASC")
     suspend fun getByTask(taskId: Long): List<TaskAttachmentEntity>
 
-    @Query("SELECT attachments.* FROM attachments INNER JOIN tasks ON tasks.id = attachments.taskId ORDER BY attachments.id DESC")
+    @Query(
+        "SELECT attachments.* FROM attachments INNER JOIN tasks ON tasks.id = attachments.taskId " +
+            "WHERE tasks.deletedAtEpochMs = 0 ORDER BY attachments.id DESC",
+    )
     fun observeAllWithTask(): Flow<List<TaskAttachmentEntity>>
 
     @Query("SELECT * FROM attachments")

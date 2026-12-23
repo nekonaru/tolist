@@ -257,6 +257,16 @@
     <string name="more_perfect_day">Hari sempurna</string>
     <string name="more_categories">Kategori</string>
     <string name="more_themes">Tema</string>
+<string name="more_trash">Tempat sampah</string>
+<string name="trash_title">Tempat sampah</string>
+<string name="trash_empty_title">Tempat sampah kosong</string>
+<string name="trash_empty_body">Tugas yang dihapus menunggu di sini selama 30 hari sebelum dihapus.</string>
+<string name="trash_retention_note">Tugas di Tempat sampah dihapus otomatis setelah 30 hari.</string>
+<string name="trash_deleted_on">Dihapus %1$s</string>
+<string name="trash_restore">Pulihkan</string>
+<string name="trash_delete_forever">Hapus permanen</string>
+<string name="trash_delete_confirm_title">Hapus permanen?</string>
+<string name="trash_delete_confirm_body">Tugas ini dan file lampirannya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.</string>
     <string name="more_smart">Buat pintar</string>
     <string name="more_search">Cari</string>
     <string name="search_all_hint">Cari tugas, catatan dan templat</string>

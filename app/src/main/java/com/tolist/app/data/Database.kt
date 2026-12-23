@@ -21,7 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TaskAttachmentEntity::class,
         TaskCompletionEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class ToListDatabase : RoomDatabase() {
@@ -101,13 +101,20 @@ abstract class ToListDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Existing rows are live tasks, so they start outside the Trash.
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `deletedAtEpochMs` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun get(context: Context): ToListDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     ToListDatabase::class.java,
                     "tolist.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
             }
         }
     }
