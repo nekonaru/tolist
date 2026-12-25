@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -225,17 +225,33 @@ private fun ContextAction(
     onClick: () -> Unit,
 ) {
     val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val tile = if (danger) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
+    val tileTint = if (danger) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 13.dp),
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Icon(imageVector = icon, contentDescription = null, tint = color)
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(tile),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.material3.Icon(imageVector = icon, contentDescription = null, tint = tileTint)
+        }
         Spacer(modifier = Modifier.width(14.dp))
-        Text(text = label, color = color, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = label,
+            color = color,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 
@@ -453,16 +469,41 @@ fun TodayScreen(
                         value = state.query,
                         onValueChange = viewModel::setQuery,
                         placeholder = { Text(stringResource(R.string.search_hint)) },
+                        leadingIcon = {
+                            Icon(imageVector = ToIcons.Search, contentDescription = null)
+                        },
                         singleLine = true,
+                        shape = RoundedCornerShape(50),
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     TextButton(onClick = viewModel::closeSearch) { Text(stringResource(R.string.clear_word)) }
                 } else {
-                    TextButton(onClick = viewModel::openSearch) {
-                        androidx.compose.material3.Icon(imageVector = ToIcons.Search, contentDescription = null)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.search_hint))
+                    val searchLabel = stringResource(R.string.search_hint)
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .clickable(
+                                role = androidx.compose.ui.semantics.Role.Button,
+                                onClick = viewModel::openSearch,
+                            )
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = ToIcons.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = searchLabel,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                     }
                 }
             }
@@ -709,14 +750,22 @@ fun TodayScreen(
 
             // One primary action: add. The smart input stays in the quick add
             // sheet, which parses what you type as you type it.
-            FloatingActionButton(
+            androidx.compose.material3.ExtendedFloatingActionButton(
                 onClick = viewModel::openQuickAdd,
+                shape = RoundedCornerShape(28.dp),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(AppSpacing.lg),
-            ) {
-                Icon(ToIcons.Plus, contentDescription = stringResource(R.string.add_task))
-            }
+                icon = {
+                    Icon(ToIcons.Plus, contentDescription = null)
+                },
+                text = {
+                    Text(
+                        text = stringResource(R.string.add_task),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                },
+            )
         }
     }
 
@@ -837,6 +886,14 @@ private fun TodaySectionHeader(
             .semantics(mergeDescendants = true) { heading() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            modifier = Modifier
+                .width(22.dp)
+                .height(5.dp)
+                .clip(RoundedCornerShape(50))
+                .background(color),
+        )
+        Spacer(modifier = Modifier.width(AppSpacing.sm))
         Text(
             text = label,
             style = MaterialTheme.typography.titleSmall,
@@ -844,11 +901,19 @@ private fun TodaySectionHeader(
             fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.width(AppSpacing.sm))
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(horizontal = 9.dp, vertical = 3.dp),
+        ) {
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (onToggle != null) {
             Spacer(modifier = Modifier.weight(1f))
             Icon(

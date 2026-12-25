@@ -175,6 +175,7 @@
 | **Kunci PIN** | Kunci opsional 4 sampai 6 digit, di-hash dengan PBKDF2, dengan jeda setelah salah, jalur reset yang dikonfirmasi, pratinjau tersembunyi saat terkunci, dan buka dengan sidik jari atau wajah bila perangkat mendukung |
 | **Cadangan dan pulihkan** | Ekspor tugas, kebiasaan, catatan, dan lampiran sebagai satu file ZIP (JSON plus lampiran) atau file .tlst terenkripsi dengan frasa sandi, impor keduanya dengan validasi penuh. Pengaturan dan PIN tidak ikut tercadang |
 | **8 tema, Material You atau kustom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee dan Mono, masing-masing terang dan gelap, atau ikuti sistem, plus warna wallpaper Material You di Android 12+, warna aksen kustom, tema kustom yang kamu rancang sendiri, dan mode hitam pekat AMOLED |
+| **Redesain ekspresif** | Bilah bawah pil melayang, kartu, chip, dan sheet lebih bulat, header Hari ini gradien lebih kaya dengan pil ringkasan dan ring kemajuan lebih tebal, pil prioritas dan subtugas berwarna pada baris tugas, header layar tebal, dan gerak pegas lebih kaku yang tetap menghormati gerak berkurang |
 | **UI Inggris dan Indonesia** | Ganti bahasa di dalam aplikasi, bahasa Inggris adalah bahasa sumber |
 | **Onboarding** | Tiga halaman pengenalan saat pertama dibuka, tampil sekali |
 | **Kontras teruji** | Setiap skin diukur terhadap WCAG AA di unit test |

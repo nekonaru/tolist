@@ -17,9 +17,10 @@ object AppSpacing {
 }
 
 object AppRadii {
-    val row = 18.dp
-    val sheet = 28.dp
-    val pill = 14.dp
+    val row = 24.dp
+    val card = 24.dp
+    val sheet = 32.dp
+    val pill = 20.dp
 }
 
 object AppDurations {

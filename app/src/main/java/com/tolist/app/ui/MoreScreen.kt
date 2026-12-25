@@ -76,28 +76,41 @@ fun MoreScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
     ) {
         item {
-            Text(text = "tolist", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+            Text(text = "tolist", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
             if (versionName.isNotBlank()) {
-                Text(
-                    text = stringResource(R.string.about_version) + " " + versionName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.about_version) + " " + versionName,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(20.dp))
         }
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                ),
             ) {
                 Column {
                     entries.forEachIndexed { index, (glyph, titleRes, action) ->
                         if (index > 0) {
                             HorizontalDivider(
-                                modifier = Modifier.padding(start = 68.dp),
+                                modifier = Modifier.padding(start = 72.dp),
                                 color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
                             )
                         }
@@ -112,26 +125,28 @@ fun MoreScreen(
 
 @Composable
 private fun MoreRow(glyph: ImageVector, titleRes: Int, onClick: () -> Unit) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            .defaultMinSize(minHeight = 56.dp)
+            .pressScale(interaction, pressedScale = 0.98f)
+            .clickable(interactionSource = interaction, indication = null) { onClick() }
+            .defaultMinSize(minHeight = 60.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = glyph,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(21.dp),
             )
         }
         Spacer(modifier = Modifier.width(12.dp))

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -196,7 +197,8 @@ fun AppChip(
                 }
                 onClick()
             }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .defaultMinSize(minHeight = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (dotColor != null) {
@@ -205,6 +207,14 @@ fun AppChip(
                     .size(9.dp)
                     .clip(CircleShape)
                     .background(if (selected) MaterialTheme.colorScheme.onPrimary else dotColor),
+            )
+            Spacer(modifier = Modifier.size(6.dp))
+        } else if (selected) {
+            androidx.compose.material3.Icon(
+                imageVector = ToIcons.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(16.dp),
             )
             Spacer(modifier = Modifier.size(6.dp))
         }
@@ -283,7 +293,7 @@ fun DayProgressRing(
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.foundation.Canvas(modifier = Modifier.matchParentSize()) {
-            val stroke = (if (size <= 44.dp) 4.dp else 5.dp).toPx()
+            val stroke = (if (size <= 44.dp) 5.dp else 7.dp).toPx()
             val inset = stroke / 2f
             val arcSize = androidx.compose.ui.geometry.Size(this.size.width - stroke, this.size.height - stroke)
             drawArc(
@@ -384,7 +394,13 @@ fun HeroHeader(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(bottomStart = AppRadii.sheet, bottomEnd = AppRadii.sheet))
-            .background(Brush.linearGradient(listOf(primary, secondary))),
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(primary, secondary),
+                    start = androidx.compose.ui.geometry.Offset.Zero,
+                    end = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
+                ),
+            ),
     ) {
         androidx.compose.foundation.Canvas(modifier = Modifier.matchParentSize()) {
             val topGlowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.88f, size.height * 0.08f)
@@ -409,6 +425,32 @@ fun HeroHeader(
                 radius = bottomGlowRadius,
                 center = bottomGlowCenter,
             )
+            // A quiet outlined ring and dot field in the top corner, clipped
+            // by the sheet corner, so the mesh has a designed edge.
+            val ringCenter = androidx.compose.ui.geometry.Offset(size.width * 0.94f, -size.height * 0.25f)
+            drawCircle(
+                color = Color.White.copy(alpha = 0.16f),
+                radius = size.height * 0.85f,
+                center = ringCenter,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 28.dp.toPx()),
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.1f),
+                radius = size.height * 0.5f,
+                center = ringCenter,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
+            )
+            val dotSpacing = 26.dp.toPx()
+            val dotStartX = size.width * 0.58f
+            var dotY = size.height * 0.62f
+            while (dotY < size.height * 0.96f) {
+                var dotX = dotStartX
+                while (dotX < size.width * 0.96f) {
+                    drawCircle(color = Color.White.copy(alpha = 0.18f), radius = 2.2.dp.toPx(), center = androidx.compose.ui.geometry.Offset(dotX, dotY))
+                    dotX += dotSpacing
+                }
+                dotY += dotSpacing
+            }
         }
         Layout(
             contents = listOf(
@@ -416,33 +458,46 @@ fun HeroHeader(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 18.dp)
+                            .padding(horizontal = 24.dp, vertical = 22.dp)
                             .then(expandedAlpha),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(greetingRes),
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
                                 style = MaterialTheme.typography.labelLarge,
                             )
                             Text(
                                 text = "tolist",
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 style = MaterialTheme.typography.displaySmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.ExtraBold,
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = formatDate(date),
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.onPrimary)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = summary,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                         DayProgressRing(
                             done = doneCount,
                             total = openCount + doneCount,
-                            description = summary,
                         )
                     }
                 },
@@ -534,7 +589,7 @@ fun EmptyState(title: String, body: String, actionLabel: String? = null, onActio
         }
         Box(
             modifier = Modifier
-                .size(72.dp)
+                .size(88.dp)
                 .graphicsLayer {
                     scaleX = pulse
                     scaleY = pulse
@@ -543,29 +598,30 @@ fun EmptyState(title: String, body: String, actionLabel: String? = null, onActio
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .offset(x = (-10).dp, y = 8.dp)
-                    .size(width = 46.dp, height = 40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .offset(x = (-14).dp, y = 10.dp)
+                    .size(width = 56.dp, height = 48.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
             )
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .offset(x = 8.dp, y = (-6).dp)
-                    .size(width = 46.dp, height = 40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .offset(x = 10.dp, y = (-8).dp)
+                    .size(width = 56.dp, height = 48.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 androidx.compose.material3.Icon(
                     imageVector = ToIcons.Check,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(26.dp),
                 )
             }
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(text = title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(text = title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = body,
@@ -698,8 +754,11 @@ fun TaskMetaLine(task: TaskEntity, categoryName: String?) {
     if (parts.isEmpty()) return
     Text(
         text = parts.joinToString(" - "),
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
     )
 }
 
@@ -747,7 +806,7 @@ fun CircleCheck(
     ) {
         Box(
             modifier = Modifier
-                .size(26.dp)
+                .size(28.dp)
                 .clip(CircleShape)
                 .background(fill)
                 .border(2.dp, borderColor, CircleShape),
@@ -758,7 +817,7 @@ fun CircleCheck(
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier
-                    .size(15.dp)
+                    .size(16.dp)
                     .graphicsLayer {
                         scaleX = checkScale
                         scaleY = checkScale
@@ -774,21 +833,28 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, trailing: @Composa
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            androidx.compose.material3.IconButton(onClick = onBack) {
-                androidx.compose.material3.Icon(
-                    imageVector = ToIcons.Back,
-                    contentDescription = stringResource(R.string.back_word),
-                )
+            androidx.compose.material3.Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.size(48.dp),
+            ) {
+                androidx.compose.material3.IconButton(onClick = onBack) {
+                    androidx.compose.material3.Icon(
+                        imageVector = ToIcons.Back,
+                        contentDescription = stringResource(R.string.back_word),
+                    )
+                }
             }
+            Spacer(modifier = Modifier.width(12.dp))
         }
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
         )
         if (trailing != null) trailing()

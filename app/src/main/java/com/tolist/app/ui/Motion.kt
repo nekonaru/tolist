@@ -39,9 +39,9 @@ object Motion {
     const val Medium = 250
     const val Slow = 400
 
-    val PressSpring = spring<Float>(dampingRatio = 0.65f, stiffness = 1100f)
-    val GentleSpring = spring<Float>(dampingRatio = 0.8f, stiffness = 380f)
-    val BouncySpring = spring<Float>(dampingRatio = 0.45f, stiffness = 520f)
+    val PressSpring = spring<Float>(dampingRatio = 0.7f, stiffness = 1400f)
+    val GentleSpring = spring<Float>(dampingRatio = 0.78f, stiffness = 450f)
+    val BouncySpring = spring<Float>(dampingRatio = 0.5f, stiffness = 560f)
 
     fun <T> fade(duration: Int = Medium) = tween<T>(durationMillis = duration)
 
@@ -60,7 +60,7 @@ object Motion {
     fun <T> exit() = tween<T>(durationMillis = Fast, easing = StandardEasing)
 
     /** Rows settling into a new place after an insert, removal or reorder. */
-    val ListPlacement = spring<IntOffset>(dampingRatio = 0.9f, stiffness = 340f)
+    val ListPlacement = spring<IntOffset>(dampingRatio = 0.85f, stiffness = 420f)
 }
 
 /**

@@ -14,6 +14,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
@@ -695,74 +696,101 @@ private fun ToListBottomBar(current: MainTab, onSelect: (MainTab) -> Unit) {
         Triple(MainTab.FOCUS, ToIcons.Clock, R.string.nav_focus),
         Triple(MainTab.MORE, ToIcons.More, R.string.nav_more),
     )
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 3.dp,
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Surface(
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 3.dp,
+            shadowElevation = 8.dp,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            ),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            tabs.forEach { (target, glyph, labelRes) ->
-                val selected = current == target
-                val pill by androidx.compose.animation.animateColorAsState(
-                    targetValue = if (selected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        androidx.compose.ui.graphics.Color.Transparent
-                    },
-                    animationSpec = androidx.compose.animation.core.tween(Motion.Medium),
-                    label = "navPill",
-                )
-                val content by androidx.compose.animation.animateColorAsState(
-                    targetValue = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    animationSpec = androidx.compose.animation.core.tween(Motion.Medium),
-                    label = "navContent",
-                )
-                val scale by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = if (selected) 1.06f else 1f,
-                    animationSpec = Motion.GentleSpring,
-                    label = "navScale",
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(pill)
-                        .clickable {
-                            if (!selected) {
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                                onSelect(target)
-                            }
-                        }
-                        .padding(vertical = 6.dp)
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEach { (target, glyph, labelRes) ->
+                    val selected = current == target
+                    val label = stringResource(labelRes)
+                    val pill by androidx.compose.animation.animateColorAsState(
+                        targetValue = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            androidx.compose.ui.graphics.Color.Transparent
                         },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    androidx.compose.material3.Icon(
-                        imageVector = glyph,
-                        contentDescription = null,
-                        tint = content,
-                        modifier = Modifier.size(22.dp),
+                        animationSpec = androidx.compose.animation.core.tween(Motion.Medium),
+                        label = "navPill",
                     )
-                    Text(
-                        text = stringResource(labelRes),
-                        color = content,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 2,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    val content by androidx.compose.animation.animateColorAsState(
+                        targetValue = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = androidx.compose.animation.core.tween(Motion.Medium),
+                        label = "navContent",
                     )
+                    val scale by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (selected) 1.04f else 1f,
+                        animationSpec = Motion.GentleSpring,
+                        label = "navScale",
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(24.dp))
+                            .selectable(
+                                selected = selected,
+                                role = androidx.compose.ui.semantics.Role.Tab,
+                                onClick = {
+                                    if (!selected) {
+                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                        onSelect(target)
+                                    }
+                                },
+                            )
+                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(pill)
+                                .padding(horizontal = 12.dp, vertical = 5.dp)
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            androidx.compose.material3.Icon(
+                                imageVector = glyph,
+                                contentDescription = null,
+                                tint = content,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = label,
+                            color = content,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
                 }
             }
         }
