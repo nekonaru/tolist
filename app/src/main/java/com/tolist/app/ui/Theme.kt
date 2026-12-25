@@ -34,13 +34,23 @@ internal fun lightScheme(skin: Skin): ColorScheme = lightColorScheme(
     secondaryContainer = lerp(skin.secondary, Color.White, 0.82f),
     onSecondaryContainer = lerp(skin.secondary, Color.Black, 0.35f),
     tertiary = skin.secondary,
+    tertiaryContainer = lerp(skin.secondary, Color.White, 0.82f),
+    onTertiaryContainer = lerp(skin.secondary, Color.Black, 0.35f),
     background = skin.lightBackground,
     onBackground = Color(0xFF111827),
     surface = Color.White,
     onSurface = Color(0xFF111827),
     surfaceVariant = lerp(skin.primary, Color.White, 0.92f),
     onSurfaceVariant = Color(0xFF4B5563),
+    surfaceDim = lerp(skin.primary, Color.White, 0.88f),
+    surfaceBright = Color.White,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = lerp(skin.primary, Color.White, 0.965f),
+    surfaceContainer = lerp(skin.primary, Color.White, 0.94f),
+    surfaceContainerHigh = lerp(skin.primary, Color.White, 0.915f),
+    surfaceContainerHighest = lerp(skin.primary, Color.White, 0.885f),
     outline = Color(0xFFCBD5E1),
+    outlineVariant = lerp(skin.primary, Color.White, 0.82f),
     error = Color(0xFFDC2626),
 )
 
@@ -56,13 +66,23 @@ internal fun darkScheme(skin: Skin): ColorScheme {
         secondaryContainer = lerp(skin.secondary, Color.Black, 0.45f),
         onSecondaryContainer = Color.White,
         tertiary = lerp(skin.secondary, Color.White, 0.22f),
+        tertiaryContainer = lerp(skin.secondary, Color.Black, 0.45f),
+        onTertiaryContainer = Color.White,
         background = skin.darkBackground,
         onBackground = Color(0xFFE5E7EB),
         surface = lerp(skin.darkBackground, Color.White, 0.07f),
         onSurface = Color(0xFFE5E7EB),
         surfaceVariant = lerp(skin.darkBackground, Color.White, 0.12f),
         onSurfaceVariant = Color(0xFF9CA3AF),
+        surfaceDim = skin.darkBackground,
+        surfaceBright = lerp(skin.darkBackground, Color.White, 0.16f),
+        surfaceContainerLowest = skin.darkBackground,
+        surfaceContainerLow = lerp(skin.darkBackground, Color.White, 0.045f),
+        surfaceContainer = lerp(skin.darkBackground, Color.White, 0.08f),
+        surfaceContainerHigh = lerp(skin.darkBackground, Color.White, 0.115f),
+        surfaceContainerHighest = lerp(skin.darkBackground, Color.White, 0.15f),
         outline = Color(0xFF475569),
+        outlineVariant = lerp(skin.darkBackground, Color.White, 0.2f),
         error = Color(0xFFF87171),
     )
 }
@@ -134,29 +154,36 @@ private fun ColorScheme.withAccent(accent: Color, dark: Boolean): ColorScheme {
 }
 
 private val ToListShapes = androidx.compose.material3.Shapes(
-    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-    small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-    medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-    large = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
-    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(36.dp),
 )
 
 private val ToListTypography = androidx.compose.material3.Typography().let { base ->
     base.copy(
         displaySmall = base.displaySmall.copy(
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
             letterSpacing = androidx.compose.ui.unit.TextUnit(-0.5f, androidx.compose.ui.unit.TextUnitType.Sp),
         ),
-        headlineMedium = base.headlineMedium.copy(
+        headlineSmall = base.headlineSmall.copy(
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
         ),
+        headlineMedium = base.headlineMedium.copy(
+            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+        ),
         titleLarge = base.titleLarge.copy(
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
         ),
         titleMedium = base.titleMedium.copy(
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        ),
+        titleSmall = base.titleSmall.copy(
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
         ),
         labelLarge = base.labelLarge.copy(
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
             letterSpacing = androidx.compose.ui.unit.TextUnit(0.2f, androidx.compose.ui.unit.TextUnitType.Sp),
         ),
     )
@@ -186,6 +213,13 @@ fun ToListTheme(settings: AppSettings, content: @Composable () -> Unit) {
             background = Color.Black,
             surface = Color(0xFF0A0A0A),
             surfaceVariant = Color(0xFF141414),
+            surfaceDim = Color.Black,
+            surfaceBright = Color(0xFF1C1C1C),
+            surfaceContainerLowest = Color.Black,
+            surfaceContainerLow = Color(0xFF050505),
+            surfaceContainer = Color(0xFF0A0A0A),
+            surfaceContainerHigh = Color(0xFF141414),
+            surfaceContainerHighest = Color(0xFF1C1C1C),
         )
     }
     MaterialTheme(

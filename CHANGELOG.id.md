@@ -2,6 +2,20 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.38.0
+
+Seluruh aplikasi mendapat tampilan ekspresif yang baru: bilah bawah pil melayang, kartu dan chip lebih bulat, hero Hari ini lebih kaya, dan pegas lebih responsif, tanpa mengubah fitur atau datamu.
+
+### Peningkatan
+
+- **Navigasi pil melayang.** Bilah bawah kini menjadi pil membulat melayang dengan bayangan dan border lembut, tab terpilih berada di indikator pil beranimasi dengan label tebal, dan TalkBack membaca tab sebagai tab.
+- **Permukaan lebih bulat di semua layar.** Kartu, sheet, dialog, dan menu Lainnya memakai radius sudut lebih besar dan tona wadah permukaan baru, sehingga skin terang dan gelap mendapat kedalaman tanpa warna baru.
+- **Hero Hari ini lebih kaya.** Header gradien mendapat perpaduan diagonal, ring luar tipis yang tenang dan bidang titik di satu sudut, pil ringkasan di bawah tanggal, dan ring kemajuan yang lebih tebal.
+- **Baris tugas lebih ramah.** Kartu tugas lebih bulat dengan border lembut, aksen kategori lebih tinggi, prioritas sebagai pil berwarna, jumlah subtugas sebagai pil, dan cakram berwarna di belakang tugas berbintang.
+- **Header dan chip lebih jelas.** Header layar memakai judul tebal dengan tombol kembali dalam lingkaran terisi, chip filter lebih tinggi dengan tanda centang pada yang terpilih, hitungan seksi berada di pil, serta tombol kembali, kolom pencarian, dan keadaan kosong mengikuti bentuk baru.
+- **Tombol Tambah diperluas.** Hari ini kini memakai satu tombol Tambah diperluas beserta labelnya, dan aksi sheet konteks berada di samping ubin ikon berwarna.
+- **Gerak lebih responsif.** Pegas tekan, chip, navigasi, dan penempatan daftar sedikit lebih kaku, jadi interaksi selesai lebih cepat sementara pengaturan gerak berkurang tetap dihormati.
+
 ## v2.37.0
 
 Satu tugas kini bisa punya beberapa pengingat, masing-masing dengan alarmnya sendiri, dan pengingat bisa ditunda 10 menit, 1 jam atau besok pagi.

@@ -107,6 +107,11 @@ fun TaskCard(
         animationSpec = Motion.fade(),
         label = "cardElevation",
     )
+    val cardBorder = if (selected || task.completed) {
+        null
+    } else {
+        androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+    }
     val accent = category?.colorHex?.toComposeColor() ?: MaterialTheme.colorScheme.primary
     val accentBar by animateColorAsState(
         targetValue = if (task.completed) accent.copy(alpha = 0.4f) else accent,
@@ -164,7 +169,8 @@ fun TaskCard(
             },
         colors = CardDefaults.cardColors(containerColor = cardColor),
         elevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
-        shape = RoundedCornerShape(AppRadii.row),
+        shape = RoundedCornerShape(AppRadii.card),
+        border = cardBorder,
     ) {
         Row(
             modifier = Modifier
@@ -175,9 +181,9 @@ fun TaskCard(
         ) {
             Box(
                 modifier = Modifier
-                    .width(3.dp)
-                    .height(24.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .width(4.dp)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(3.dp))
                     .background(accentBar),
             )
             Spacer(modifier = Modifier.width(AppSpacing.sm))
@@ -222,7 +228,7 @@ fun TaskCard(
                 Text(
                     text = task.title,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = if (task.completed) FontWeight.Medium else FontWeight.SemiBold,
                     maxLines = titleLines,
                     overflow = TextOverflow.Ellipsis,
                     textDecoration = if (task.completed) TextDecoration.LineThrough else null,
@@ -231,13 +237,30 @@ fun TaskCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Priority keeps its word and colour, never colour alone.
                     if (task.priority >= 2) {
-                        Text(
-                            text = priorityLabel(task.priority),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = priorityColor(task.priority),
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(modifier = Modifier.width(AppSpacing.xs))
+                        val prioColor = priorityColor(task.priority)
+                        // The tinted pill lightens its own background, so the
+                        // word shifts away from the surface to stay at AA.
+                        val onDarkSurface = MaterialTheme.colorScheme.background.red < 0.5f
+                        val prioText = if (onDarkSurface) {
+                            androidx.compose.ui.graphics.lerp(prioColor, Color.White, 0.3f)
+                        } else {
+                            androidx.compose.ui.graphics.lerp(prioColor, Color.Black, 0.2f)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(prioColor.copy(alpha = 0.14f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = priorityLabel(task.priority),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = prioText,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(AppSpacing.sm))
                     }
                     TaskMetaLine(task = task, categoryName = category?.name)
                 }
@@ -255,11 +278,19 @@ fun TaskCard(
                             .padding(horizontal = AppSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "$doneSubs/${subtasks.size}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = "$doneSubs/${subtasks.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Spacer(modifier = Modifier.width(AppSpacing.xs))
                         Icon(
                             imageVector = ToIcons.ChevronDown,
@@ -317,11 +348,21 @@ fun TaskCard(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                AnimatedStar(
-                    starred = task.starred,
-                    contentDescription = starLabel,
-                    modifier = Modifier.size(22.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (task.starred) Color(0xFFD97706).copy(alpha = 0.16f) else Color.Transparent,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AnimatedStar(
+                        starred = task.starred,
+                        contentDescription = starLabel,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
             if (dragHandle != null) {
                 Box(
@@ -390,7 +431,7 @@ fun SwipeableTaskCard(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = AppSpacing.md, vertical = 5.dp)
-                    .clip(RoundedCornerShape(AppRadii.row))
+                    .clip(RoundedCornerShape(AppRadii.card))
                     .background(background)
                     .padding(horizontal = 22.dp),
                 contentAlignment = Alignment.CenterStart,
