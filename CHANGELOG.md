@@ -2,6 +2,20 @@
 
 All notable changes to tolist are documented here. Newest first.
 
+## v2.38.1
+
+Follow-up fixes for the v2.38.0 visual redesign, to keep touch targets at the 48dp guideline and text contrast at WCAG AA.
+
+### Improvements
+
+- **Task metadata wraps.** Task rows now keep their time, category, reminder and repeat metadata on two lines instead of cutting it off.
+- **Hero summary pill contrast.** The summary pill under the date uses the tested primary and onPrimary colors, so its text meets WCAG AA.
+- **Touch target sizes.** Bottom bar tab cells are at least 48dp tall.
+
+### Bug fixes
+
+- **Priority label contrast.** Priority labels keep their original contrast with their color word.
+
 ## v2.38.0
 
 The whole app gets a fresh expressive look: a floating pill bottom bar, rounder cards and chips, a richer Today hero, and snappier springs, with every feature and your data unchanged.

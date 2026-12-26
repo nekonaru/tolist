@@ -2,6 +2,20 @@
 
 Semua perubahan penting di tolist dicatat di sini. Terbaru di atas.
 
+## v2.38.1
+
+Perbaikan lanjutan untuk redesen v2.38.0, agar target sentuh memenuhi batas 48dp dan kontras teks tetap memenuhi WCAG AA.
+
+### Peningkatan
+
+- **Metadata tugas melingkari.** Baris tugas kini mempertahankan metadata waktu, kategori, pengingat, dan pola pada dua baris, bukan memotongnya.
+- **Kontras pil ringkasan hero.** Pil ringkasan di bawah tanggal kini memakai warna primary dan onPrimary yang sudah diuji, sehingga teksnya memenuhi WCAG AA.
+- **Ukuran target sentuh.** Seluruh sel tab di bilah bawah minimal 48dp.
+
+### Perbaikan bug
+
+- **Kontras label prioritas.** Label prioritas kini kembali mempertahankan kontras aslinya dengan kata dan warnanya.
+
 ## v2.38.0
 
 Seluruh aplikasi mendapat tampilan ekspresif yang baru: bilah bawah pil melayang, kartu dan chip lebih bulat, hero Hari ini lebih kaya, dan pegas lebih responsif, tanpa mengubah fitur atau datamu.
