@@ -237,29 +237,13 @@ fun TaskCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Priority keeps its word and colour, never colour alone.
                     if (task.priority >= 2) {
-                        val prioColor = priorityColor(task.priority)
-                        // The tinted pill lightens its own background, so the
-                        // word shifts away from the surface to stay at AA.
-                        val onDarkSurface = MaterialTheme.colorScheme.background.red < 0.5f
-                        val prioText = if (onDarkSurface) {
-                            androidx.compose.ui.graphics.lerp(prioColor, Color.White, 0.3f)
-                        } else {
-                            androidx.compose.ui.graphics.lerp(prioColor, Color.Black, 0.2f)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(prioColor.copy(alpha = 0.14f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
-                        ) {
-                            Text(
-                                text = priorityLabel(task.priority),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = prioText,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                            )
-                        }
+                        Text(
+                            text = priorityLabel(task.priority),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = priorityColor(task.priority),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
                         Spacer(modifier = Modifier.width(AppSpacing.sm))
                     }
                     TaskMetaLine(task = task, categoryName = category?.name)

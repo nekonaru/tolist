@@ -175,7 +175,8 @@
 | **PIN lock** | Optional 4 to 6 digit lock, hashed with PBKDF2, with attempt backoff, a confirmed reset path, hidden previews while locked, and optional fingerprint or face unlock when the device supports it |
 | **Backup and restore** | Export your tasks, habits, notes and attachments as one ZIP file (JSON plus attachments) or as an encrypted .tlst file protected by a passphrase, import either with full validation. Settings and the PIN stay out of a backup |
 | **8 themes, Material You or custom** | Ocean, Forest, Sunset, Sakura, Grape, Teal, Coffee and Mono, each in light and dark, or follow the system, plus Material You wallpaper colors on Android 12+, a custom accent color, a fully custom theme you design yourself, and an AMOLED pure-black mode |
-| **Expressive redesign** | A floating pill bottom bar, rounder cards, chips and sheets, a richer gradient Today header with a summary pill and a thicker progress ring, tinted priority and subtask pills on task rows, bold screen headers, and stiffer spring motion that still respects reduced motion |
+| **Expressive redesign** | A floating pill bottom bar, rounder cards, chips and sheets, a richer gradient Today header with a summary pill and a thicker progress ring, priority and subtask pills on task rows, bold screen headers, and stiffer spring motion that still respects reduced motion |
+| **Redesign follow-up fixes** | Task metadata wraps to two lines, the hero summary pill uses the tested primary and onPrimary colors, bottom bar tab cells are at least 48dp, and priority labels keep their original contrast |
 | **English and Indonesian UI** | Switch language inside the app, English is the source language |
 | **Onboarding** | Three short intro pages on first launch, shown once |
 | **Contrast tested** | Every skin is measured against WCAG AA in unit tests |
