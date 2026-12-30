@@ -25,7 +25,7 @@ The whole app gets a fresh expressive look: a floating pill bottom bar, rounder 
 - **Floating pill navigation.** The bottom bar is now a floating rounded pill with a soft shadow and border, the selected tab sits in an animated pill indicator with a bold label, and TalkBack reads the tabs as tabs.
 - **Rounder surfaces everywhere.** Cards, sheets, dialogs and the More menu use larger corner radii and the new surface container tones, so light and dark skins gain depth without new colors.
 - **Richer Today hero.** The gradient header gains a diagonal blend, a quiet outlined ring and a dot field in one corner, a summary pill under the date, and a thicker progress ring.
-- **Friendlier task rows.** Task cards are rounder with a soft border, a taller category accent, priority as a tinted pill, the subtask count as a pill, and a tinted disc behind a starred task.
+- **Friendlier task rows.** Task cards are rounder with a soft border, a taller category accent, the subtask count as a pill, and a tinted disc behind a starred task.
 - **Clearer headers and chips.** Screen headers use a bold headline with the back action in a filled circle, filter chips are taller with a check on the selected one, section counts sit in pills, and the back button, search field and empty states match the new shapes.
 - **Extended Add button.** Today now uses one extended Add button with its label, and the context sheet actions sit beside tinted icon tiles.
 - **Snappier motion.** Press, chip, navigation and list placement springs are a little stiffer, so interactions settle faster while reduced motion settings are still respected.
